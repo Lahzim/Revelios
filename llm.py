@@ -6,6 +6,7 @@ With MOCK=1 nothing goes over the network: a canned answer is returned.
 
 Not for realtime voice: P1's browser talks to the Realtime API directly with a short-lived token.
 """
+
 import json
 import os
 import time
@@ -24,8 +25,10 @@ def _get_client():
         from openai import OpenAI
 
         if provider == "openrouter":
-            _client = OpenAI(api_key=os.environ["OPENROUTER_API_KEY"],
-                             base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"))
+            _client = OpenAI(
+                api_key=os.environ["OPENROUTER_API_KEY"],
+                base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
+            )
         elif provider == "openai":
             _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
         else:
@@ -44,9 +47,16 @@ def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
-def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | None = None,
-             model: str | None = None, temperature: float = 0.7, max_tokens: int = 400,
-             json_mode: bool = False) -> str:
+def complete(
+    messages: list[dict[str, str]],
+    *,
+    purpose: str,
+    session_id: str | None = None,
+    model: str | None = None,
+    temperature: float = 0.7,
+    max_tokens: int = 400,
+    json_mode: bool = False,
+) -> str:
     """Return the assistant text.
 
     `purpose` is required: patient | rater | grader | sim_student | checker | extractor.
@@ -58,7 +68,12 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
 
     client, provider = _get_client()
     model = model or _default_model(provider)
-    kwargs: dict[str, Any] = dict(model=model, messages=messages, temperature=temperature, max_tokens=max_tokens)
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
@@ -66,8 +81,15 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
     resp = client.with_options(timeout=60.0, max_retries=0).chat.completions.create(**kwargs)
     ms = (time.perf_counter() - t0) * 1000
     usage = getattr(resp, "usage", None)
-    store.log_llm_call(session_id, purpose, provider, getattr(resp, "model", model),
-                       getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0, ms)
+    store.log_llm_call(
+        session_id,
+        purpose,
+        provider,
+        getattr(resp, "model", model),
+        getattr(usage, "prompt_tokens", 0) or 0,
+        getattr(usage, "completion_tokens", 0) or 0,
+        ms,
+    )
     if resp.choices[0].finish_reason != "stop":
         raise ValueError("Incomplete model response")
     return resp.choices[0].message.content or ""

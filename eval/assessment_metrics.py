@@ -1,4 +1,5 @@
 """Compare educator labels to exported real assessment reports, with no model calls."""
+
 import argparse
 import json
 from pathlib import Path
@@ -35,7 +36,9 @@ def compare(labels, reports):
         "exact_status_and_score_matches": sum(a == b for a, b in pairs),
         "paired_rated_count": len(rated_pairs),
         "paired_score_agreement": (sum(a == b for a, b in rated_pairs) / len(rated_pairs)) if rated_pairs else None,
-        "paired_mean_absolute_error": (sum(abs(a-b) for a, b in rated_pairs) / len(rated_pairs)) if rated_pairs else None,
+        "paired_mean_absolute_error": (sum(abs(a - b) for a, b in rated_pairs) / len(rated_pairs))
+        if rated_pairs
+        else None,
         "model_abstentions": sum(b[0] == "unable_to_assess" for _, b in pairs),
         "educator_unassessable_count": len(compromised),
         "model_rated_educator_unassessable": sum(b[0] == "rated" for b in compromised),
@@ -47,5 +50,12 @@ if __name__ == "__main__":
     parser.add_argument("--labels", type=Path, required=True)
     parser.add_argument("--reports", type=Path, required=True)
     args = parser.parse_args()
-    print(json.dumps(compare(json.loads(args.labels.read_text(encoding="utf-8")),
-                             json.loads(args.reports.read_text(encoding="utf-8"))), indent=2))
+    print(
+        json.dumps(
+            compare(
+                json.loads(args.labels.read_text(encoding="utf-8")),
+                json.loads(args.reports.read_text(encoding="utf-8")),
+            ),
+            indent=2,
+        )
+    )

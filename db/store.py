@@ -1,4 +1,5 @@
 """All database access. Owner: P3. Everyone else calls these functions; nobody writes SQL elsewhere."""
+
 import json
 import os
 import sqlite3
@@ -41,8 +42,10 @@ def _query(sql: str, args: tuple = ()) -> list[dict[str, Any]]:
 # --- sessions -----------------------------------------------------------------
 def start_session(session_id: str, student_id: str, case_id: str, persona_id: str, mode: str) -> None:
     _exec("INSERT OR IGNORE INTO students (id) VALUES (?)", (student_id,))
-    _exec("INSERT INTO sessions (id, student_id, case_id, persona_id, mode) VALUES (?,?,?,?,?)",
-          (session_id, student_id, case_id, persona_id, mode))
+    _exec(
+        "INSERT INTO sessions (id, student_id, case_id, persona_id, mode) VALUES (?,?,?,?,?)",
+        (session_id, student_id, case_id, persona_id, mode),
+    )
 
 
 def end_session(session_id: str) -> None:
@@ -55,29 +58,37 @@ def log_turn(session_id: str, idx: int, role: str, text: str) -> None:
 
 
 def log_unlock(session_id: str, turn_idx: int, topic: str, fact_id: str | None, stage: str) -> None:
-    _exec("INSERT INTO unlocks (session_id, turn_idx, topic, fact_id, stage) VALUES (?,?,?,?,?)",
-          (session_id, turn_idx, topic, fact_id, stage))
+    _exec(
+        "INSERT INTO unlocks (session_id, turn_idx, topic, fact_id, stage) VALUES (?,?,?,?,?)",
+        (session_id, turn_idx, topic, fact_id, stage),
+    )
 
 
 def log_trust(session_id: str, turn_idx: int, value: float, delta: float, reason: str) -> None:
-    _exec("INSERT INTO trust_events (session_id, turn_idx, value, delta, reason) VALUES (?,?,?,?,?)",
-          (session_id, turn_idx, value, delta, reason))
+    _exec(
+        "INSERT INTO trust_events (session_id, turn_idx, value, delta, reason) VALUES (?,?,?,?,?)",
+        (session_id, turn_idx, value, delta, reason),
+    )
 
 
 def log_flag(session_id: str, turn_idx: int, type_: str, detail: str) -> None:
-    _exec("INSERT INTO flags (session_id, turn_idx, type, detail) VALUES (?,?,?,?)",
-          (session_id, turn_idx, type_, detail))
+    _exec(
+        "INSERT INTO flags (session_id, turn_idx, type, detail) VALUES (?,?,?,?)", (session_id, turn_idx, type_, detail)
+    )
 
 
 def log_latency(session_id: str, turn_idx: int, ms: float, path: str) -> None:
-    _exec("INSERT INTO latency (session_id, turn_idx, ms, path) VALUES (?,?,?,?)",
-          (session_id, turn_idx, ms, path))
+    _exec("INSERT INTO latency (session_id, turn_idx, ms, path) VALUES (?,?,?,?)", (session_id, turn_idx, ms, path))
 
 
-def log_llm_call(session_id: str | None, purpose: str, provider: str, model: str,
-                 input_tokens: int, output_tokens: int, ms: float) -> None:
-    _exec("INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
-          "VALUES (?,?,?,?,?,?,?)", (session_id, purpose, provider, model, input_tokens, output_tokens, ms))
+def log_llm_call(
+    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int, output_tokens: int, ms: float
+) -> None:
+    _exec(
+        "INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (session_id, purpose, provider, model, input_tokens, output_tokens, ms),
+    )
 
 
 def save_report(session_id: str, report: dict) -> None:
@@ -103,15 +114,19 @@ def get_report(session_id: str) -> dict | None:
 
 
 def get_student_reports(student_id: str) -> list[dict]:
-    rows = _query("SELECT r.json FROM reports r JOIN sessions s ON s.id = r.session_id "
-                  "WHERE s.student_id = ? ORDER BY r.t", (student_id,))
+    rows = _query(
+        "SELECT r.json FROM reports r JOIN sessions s ON s.id = r.session_id WHERE s.student_id = ? ORDER BY r.t",
+        (student_id,),
+    )
     return [json.loads(r["json"]) for r in rows]
 
 
 def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
-    return _query("SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
-                  "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose")
+    return _query(
+        "SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
+        "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose"
+    )
 
 
 def freeze_assessment(session_id: str, context: dict) -> dict:
@@ -136,8 +151,10 @@ def publish_assessment(session_id: str, report: dict) -> dict:
 
 def log_assessment_stage(session_id: str, stage: str, output: dict) -> None:
     """Restricted audit record, governed by the same retention policy as transcripts."""
-    _exec("INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
-          (session_id, stage, json.dumps(output)))
+    _exec(
+        "INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
+        (session_id, stage, json.dumps(output)),
+    )
 
 
 def claim_assessment(session_id: str) -> str | None:
@@ -165,9 +182,11 @@ def get_session_record(session_id: str) -> dict | None:
 
 
 def save_reflection(session_id: str, reflection: dict[str, str]) -> None:
-    _exec("INSERT INTO coaching_reflections(session_id,reflection_json) VALUES (?,?) "
-          "ON CONFLICT(session_id) DO UPDATE SET reflection_json=excluded.reflection_json, updated_at=datetime('now')",
-          (session_id, json.dumps(reflection)))
+    _exec(
+        "INSERT INTO coaching_reflections(session_id,reflection_json) VALUES (?,?) "
+        "ON CONFLICT(session_id) DO UPDATE SET reflection_json=excluded.reflection_json, updated_at=datetime('now')",
+        (session_id, json.dumps(reflection)),
+    )
 
 
 def get_reflection(session_id: str) -> dict | None:

@@ -1,4 +1,5 @@
 """Curated educational resources and offline station-release compilation."""
+
 import argparse
 import hashlib
 import json
@@ -24,7 +25,9 @@ class Resource(BaseModel):
     version: Text
     locator: Text
     kind: Literal["curriculum", "instrument", "communication", "research", "clinical"]
-    purpose: Literal["rubric_guidance", "curriculum_alignment", "conditional_guidance", "calibration_only", "clinical_reference"]
+    purpose: Literal[
+        "rubric_guidance", "curriculum_alignment", "conditional_guidance", "calibration_only", "clinical_reference"
+    ]
     summary: Text
     scope_limits: Text
     rights: Text
@@ -66,9 +69,14 @@ class ResourcePack(BaseModel):
 
 def research_pack() -> dict:
     records = {key: Resource.model_validate(value).model_dump() for key, value in SOURCES.items()}
-    return {"version": CATALOG_VERSION, "status": "draft_for_educator_review", "sources": records,
-            "resource_sha256": {key: digest(value) for key, value in records.items()}, "criteria": DRAFT_CARDS,
-            "approval_schema": Approval.model_json_schema()}
+    return {
+        "version": CATALOG_VERSION,
+        "status": "draft_for_educator_review",
+        "sources": records,
+        "resource_sha256": {key: digest(value) for key, value in records.items()},
+        "criteria": DRAFT_CARDS,
+        "approval_schema": Approval.model_json_schema(),
+    }
 
 
 def compile_release(station: dict, approvals: dict):
@@ -96,9 +104,13 @@ def compile_release(station: dict, approvals: dict):
     for source_id, reviewed in resources.items():
         resource, approval = reviewed.resource, reviewed.approval
         data["sources"][source_id] = {
-            "version": resource.version, "locator": resource.locator, "rights": approval.rights_record,
-            "rationale": approval.rationale, "approver": approval.approver,
-            "kind": resource.kind, "validation_status": "approved",
+            "version": resource.version,
+            "locator": resource.locator,
+            "rights": approval.rights_record,
+            "rationale": approval.rationale,
+            "approver": approval.approver,
+            "kind": resource.kind,
+            "validation_status": "approved",
             "resource_sha256": approval.resource_sha256,
         }
     return Release.model_validate(data)
@@ -116,8 +128,10 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "compile":
-            result = compile_release(json.loads(args.release.read_text(encoding="utf-8")),
-                                     json.loads(args.approvals.read_text(encoding="utf-8"))).model_dump()
+            result = compile_release(
+                json.loads(args.release.read_text(encoding="utf-8")),
+                json.loads(args.approvals.read_text(encoding="utf-8")),
+            ).model_dump()
         else:
             result = research_pack()
         serialized = json.dumps(result, indent=2, ensure_ascii=False) + "\n"

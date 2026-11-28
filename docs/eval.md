@@ -1,12 +1,14 @@
 # Assessment implementation and release procedure
 
+assessment.md preserves the original implementation brief. The automatic workflow below reflects the subsequent decision to assess conversations without per-session human approval. Institution-approved station releases remain an optional workflow.
+
 ## Automatic transcript assessment
 
 The default unpinned transcript workflow now assesses observable conversation behavior directly against the versioned educational resources. It requires no educator approval file or per-conversation human review. Its rubric is explicitly source-backed and uncalibrated. Existing pinned case releases remain supported. An invalid or mismatched pinned case release continues to fail clearly.
 
 The general profile covers opening, clarification, patient perspective, clear language and synthesis. It receives the full supplied persona_context, including disclosure and language behavior. A source symptom list supplies potential inquiry topics. Patient-specific facts remain established only by the transcript or a matching case. Without case truth the report labels case consistency as unverified.
 
-Prepare David's supplied transcript for a general automatic assessment without any model calls:
+Prepare David's supplied transcript using its selected chest-discomfort profile without any model calls:
 
     python -m grader.conversation --input fixtures/david_miller_interview.json --output prepared-interview.json --prepare-only
 
@@ -36,7 +38,7 @@ The scoring pass must retain every integrity finding from the first pass. Affect
 
 Avelios_Pitch_HackaTUM.pdf, pages 6–7, describes the feedback-coach direction and product criteria of naturalness, medical consistency, personality and a working live demo. These guide simulation quality. The learner rubric addresses observable history-taking behavior within the station objective.
 
-02_Reply_DeepDive.pdf, pages 7, 9 and 13, presents AI on Campus, a working prototype and project evaluation. Page 13 shows campus competition weights for project, quiz, social participation and treasure hunt. Those weights belong to the competition. Pages 21–27 describe provider and AWS options. The implementation uses the existing configurable OpenAI/OpenRouter wrapper.
+02_Reply_DeepDive.pdf, pages 16–19, asks for a real university learning, teaching or assessment problem and a complete learning experience including practice, feedback, reflection and progress. Its project criteria assign 40% to creativity and innovation and 20% each to impact, technical execution and presentation. Pages 21–27 describe provider and AWS options. The implementation uses the existing configurable OpenAI/OpenRouter wrapper.
 
 ## Reviewed research and draft teaching materials
 
@@ -83,7 +85,7 @@ MeMo trains a dedicated memory model on synthesized reflection question/answer m
 
 A future memory release needs a rights-cleared corpus, corpus fingerprints, source-to-example locators, synthesis prompts and dataset hashes, trained model identity, query protocol and held-out comparison against the criterion-card baseline. Memory answers must carry source provenance, obey a query budget and return an explicit missing-knowledge result. The rubric remains frozen. Enabling memory requires evidence of better grading and preserved abstention behavior. Training or provider evaluation requires the explicit run budget required by the repository.
 
-## Station release and integration
+## Optional institution-governed station release
 
 The trusted deployment supplies ASSESSMENT_RELEASE_FILE, a UTF-8 JSON document matching grader.assessment.Release. Print its schema with:
 
@@ -91,7 +93,7 @@ The trusted deployment supplies ASSESSMENT_RELEASE_FILE, a UTF-8 JSON document m
 
 The P2 engine must pin case_version, persona_version and assessment_release_sha256 at session creation. The digest identifies the exact release file bytes. The release contains a named educator approver, calibration record, task, level, symptom, case facts and disclosure rules, persona communication traits, source versions, criterion mappings and assessment prompt. Source records include a locator, rationale, rights record and approval. Only the release owner can attest that these records are authentic.
 
-TODO(medical) P2 and the educator must supply the station's clinical facts and expected history elements from cases/ and personas/. Those directories and contracts/ are absent from the current checkout. The engine stub also omits release pins and transcript_complete. Until those arrive, the existing session endpoint returns an explicit abstention. Grader internal artifacts preserve the existing provisional API. P2 owns the eventual public models.
+TODO(medical) P2 supplies case-specific clinical facts and expected history elements from cases/ and personas/. Those directories and contracts/ are absent from the current checkout. The engine stub also omits release pins and transcript_complete. These fields enable case-specific integrity checks. Unpinned non-mock sessions use automatic conversation assessment with case consistency labeled unverified. Grader internal artifacts preserve the existing provisional API. P2 owns the eventual public models.
 
 The engine must set transcript_complete after final speech transcription and logging have completed. Missing or unreliable material must be attested accordingly. The current database has no per-turn quality field. The integrator and P2 must coordinate closure of live turns to prevent transcript changes after the assessment snapshot. Assessment reads the frozen snapshot on retries.
 
@@ -121,7 +123,7 @@ The existing app lacks authentication. Keep the coach bound to loopback for loca
 
 Offline checks can run without model calls:
 
-    python -m unittest grader.test_assessment grader.test_mock_interview grader.test_pipeline grader.test_provenance
+    python -m unittest discover -s grader -p "test_*.py"
     python scripts/smoke.py
 
 Export educator labels and actual assessment reports as JSON lists with session_id and criteria. Each criterion contains status and score. Compare them with:

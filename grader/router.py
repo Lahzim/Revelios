@@ -1,7 +1,8 @@
 """Post-interview formative assessment and progress. Owner: P3."""
-from threading import Lock
+
 import os
 from pathlib import Path
+from threading import Lock
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -9,7 +10,6 @@ from pydantic import BaseModel, Field
 
 from db import store
 from engine import core
-
 from grader.assessment import assess, capture
 from grader.coaching import compare, debrief
 
@@ -43,11 +43,21 @@ def end_session(session_id: str, body: EndIn) -> dict:
                 return previous
             snapshot = store.freeze_assessment(session_id, capture(session))
             report = assess(snapshot)
-            report.update(diagnosis_given=body.diagnosis, diagnosis_correct=None, reflection=body.reflection,
-                          covered=[], missed=[], stub=snapshot["mock"],
-                          feedback=("Demo session. No measured scores." if snapshot["mock"] else
-                                    "See the criterion feedback." if report["status"] == "assessed" else
-                                    "Assessment requires review."))
+            report.update(
+                diagnosis_given=body.diagnosis,
+                diagnosis_correct=None,
+                reflection=body.reflection,
+                covered=[],
+                missed=[],
+                stub=snapshot["mock"],
+                feedback=(
+                    "Demo session. No measured scores."
+                    if snapshot["mock"]
+                    else "See the criterion feedback."
+                    if report["status"] == "assessed"
+                    else "Assessment requires review."
+                ),
+            )
             if "provider_unavailable" in report["reason_codes"]:
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
             return store.publish_assessment(session_id, report)
@@ -95,9 +105,13 @@ def coach_config() -> dict:
     capabilities = getattr(core, "practice_capabilities", None)
     if capabilities is not None:
         return capabilities()
-    return {"mock": os.getenv("MOCK") == "1", "can_start": False, "can_retry": False,
-            "start_reason": "A reviewed patient engine is required to start an interview. You can open a completed session.",
-            "retry_reason": "The patient engine in this checkout has no moment-restoration interface."}
+    return {
+        "mock": os.getenv("MOCK") == "1",
+        "can_start": False,
+        "can_retry": False,
+        "start_reason": "A reviewed patient engine is required to start an interview. You can open a completed session.",
+        "retry_reason": "The patient engine in this checkout has no moment-restoration interface.",
+    }
 
 
 @router.get("/sessions/{session_id}/debrief")
