@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import llm
 from db import store
 from engine import core
 from grader.assessment import assess, capture
@@ -22,6 +23,7 @@ _WEB = Path(__file__).resolve().parents[1] / "web"
 class EndIn(BaseModel):  # PROVISIONAL
     diagnosis: str = ""
     reflection: dict[str, str] = Field(default_factory=dict)  # question -> answer
+    transcript_complete: bool | None = None
 
 
 @router.post("/sessions/{session_id}/end")
@@ -41,14 +43,31 @@ def end_session(session_id: str, body: EndIn) -> dict:
             previous = store.get_report(session_id)
             if previous is not None:
                 return previous
-            snapshot = store.freeze_assessment(session_id, capture(session))
+            with session["lock"]:
+                session["closed"] = True
+                call_id = session.pop("call_id", None)
+                pending = bool(session.get("call_pending"))
+                context = capture(session)
+                if body.transcript_complete is not None:
+                    context["transcript_complete"] = body.transcript_complete
+                snapshot = store.freeze_assessment(session_id, context)
+            cleanup = "pending" if pending else "unavailable" if session["mode"] == "voice" else "not_applicable"
+            if call_id:
+                cleanup = "requested" if llm.hangup_call(call_id) else "failed"
+            unlocks = [item for item in store.get_unlocks(session_id) if item["fact_id"]]
             report = assess(snapshot)
             report.update(
                 diagnosis_given=body.diagnosis,
                 diagnosis_correct=None,
                 reflection=body.reflection,
-                covered=[],
+                covered=[
+                    {"fact_id": item["fact_id"], "stage": item["stage"], "evidence": "gate", "certain": False}
+                    for item in unlocks
+                ],
                 missed=[],
+                coverage_status="partial_uncertain" if unlocks else "unavailable",
+                transcript_complete=snapshot.get("transcript_complete"),
+                voice_cleanup=cleanup,
                 stub=snapshot["mock"],
                 feedback=(
                     "Demo session. No measured scores."
@@ -70,7 +89,12 @@ def progress(student_id: str) -> dict:
     reports = store.get_student_reports(student_id)
     history = []
     for report in reports:
-        entry = {"session_id": report["session_id"], "covered": len(report.get("covered", []))}
+        coverage = report.get("coverage_status", "unavailable")
+        entry = {
+            "session_id": report["session_id"],
+            "covered": len(report.get("covered", [])) if coverage == "partial_uncertain" else None,
+            "coverage_status": coverage,
+        }
         if "criteria" in report:
             entry.update(status=report["status"], mock=report["mock"], covered=None)
         history.append(entry)

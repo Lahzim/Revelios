@@ -97,7 +97,10 @@ def save_report(session_id: str, report: dict) -> None:
 
 # --- reads (grader, eval, progress) -------------------------------------------
 def get_turns(session_id: str) -> list[dict]:
-    return _query("SELECT * FROM turns WHERE session_id = ? ORDER BY idx, id", (session_id,))
+    return _query(
+        "SELECT * FROM turns WHERE session_id = ? ORDER BY idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id",
+        (session_id,),
+    )
 
 
 def get_unlocks(session_id: str) -> list[dict]:
@@ -136,7 +139,11 @@ def freeze_assessment(session_id: str, context: dict) -> dict:
         previous = conn.execute("SELECT snapshot FROM assessment_inputs WHERE session_id = ?", (session_id,)).fetchone()
         if previous:
             return json.loads(previous["snapshot"])
-        rows = conn.execute("SELECT id, idx, role, text, t FROM turns WHERE session_id = ? ORDER BY id", (session_id,))
+        rows = conn.execute(
+            "SELECT id, idx, role, text, t FROM turns WHERE session_id = ? "
+            "ORDER BY idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id",
+            (session_id,),
+        )
         snapshot = {**context, "session_id": session_id, "turns": [dict(row) for row in rows]}
         conn.execute("INSERT INTO assessment_inputs VALUES (?,?)", (session_id, json.dumps(snapshot)))
         return snapshot

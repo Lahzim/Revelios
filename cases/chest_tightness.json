@@ -1,0 +1,15 @@
+{
+  "id": "chest_tightness_draft",
+  "review_status": "TODO(medical): Avelios mentor to review; not clinically validated",
+  "identity": {"name": "David Miller", "age": 56, "note": "Fictional identity for simulation."},
+  "source": "Symptom and smoking facts are adapted from the Avelios challenge slides. No diagnosis is supplied.",
+  "facts": {
+    "complaint": {"id": "complaint", "text": "My chest has felt tight.", "stage": "opening"},
+    "onset": {"id": "onset", "text": "It started on Tuesday.", "stage": "follow_up"},
+    "trigger": {"id": "trigger", "text": "It happens when I climb stairs.", "stage": "follow_up"},
+    "radiation": {"id": "radiation", "text": "Sometimes the tightness spreads into my left arm.", "stage": "follow_up"},
+    "smoking": {"id": "smoking", "text": "I smoke twenty cigarettes a day, and have for thirty years.", "stage": "follow_up"},
+    "reason_for_visit": {"id": "reason_for_visit", "text": "My wife encouraged me to come and get checked.", "stage": "follow_up"}
+  },
+  "missing": "TODO(medical): medical history, medications, relevant negatives, severity and diagnosis require mentor review; do not infer them."
+}

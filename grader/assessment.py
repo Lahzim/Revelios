@@ -207,7 +207,7 @@ def capture(session: dict) -> dict:
         )
     }
     snapshot.update(
-        persona_context=session.get("persona_context") or {},
+        persona_context=session.get("persona_context") or session.get("persona") or {},
         assessment_profile=session.get("assessment_profile") or "general",
         learner_level=session.get("learner_level"),
     )
@@ -460,7 +460,8 @@ def assess(snapshot: dict) -> dict:
     ids = [turn.get("id") for turn in turns]
     case_mode = release is None or release.assessment_scope == "case"
     if (
-        (case_mode and snapshot.get("transcript_complete") is not True)
+        snapshot.get("transcript_complete") is False
+        or (case_mode and snapshot.get("transcript_complete") is not True)
         or {t.get("role") for t in turns} != {"student", "patient"}
         or any(type(i) is not int for i in ids)
         or len(set(ids)) != len(ids)
