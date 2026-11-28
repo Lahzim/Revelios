@@ -192,6 +192,9 @@ def prepare(snapshot: dict, profile: str) -> dict:
             "Use the pinned case release for this input, or explicitly prepare a separate conversation-only input"
         )
     prepared["release"] = build_context(prepared).model_dump()
+    from grader.scoring import grading_policy
+
+    prepared["grading_policy"] = grading_policy(prepared["release"]["criteria"])
     return prepared
 
 

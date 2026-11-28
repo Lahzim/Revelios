@@ -1,0 +1,148 @@
+"""Deterministic, versioned percentage aggregation. Never generates rubric judgments."""
+
+from fractions import Fraction
+
+VERSION = "bedside-weighted-closure-60-v1"
+SECTIONS = (
+    ("communication", "Communication", 15, frozenset({
+        "opening", "clarification", "patient_perspective", "clear_language", "patient_choice",
+    })),
+    ("history", "History-taking", 25, frozenset({
+        "relevant_history", "clinical_characterization", "clinical_timing", "clinical_radiation",
+        "clinical_triggers_relief", "clinical_associated_symptoms", "clinical_relevant_history",
+        "clinical_chest_discomfort", "clinical_breathlessness",
+    })),
+    ("closure", "Synthesis and closure", 60, frozenset({"synthesis"})),
+)
+# Reasoning is displayed separately. It must not change the requested closure weight.
+UNWEIGHTED = frozenset({"clinical_reasoning"})
+
+
+def grading_policy(criteria: dict) -> dict:
+    assigned = set().union(*(keys for _, _, _, keys in SECTIONS), UNWEIGHTED)
+    return {
+        "version": VERSION,
+        "sections": [
+            {"id": key, "title": title, "weight": weight,
+             "criterion_ids": [criterion for criterion in criteria if criterion in keys]}
+            for key, title, weight, keys in SECTIONS
+        ],
+        "unweighted_criteria": [key for key in criteria if key in UNWEIGHTED],
+        "unmapped_criteria": [key for key in criteria if key not in assigned],
+    }
+
+
+def rounded(value: Fraction) -> int:
+    """Round nonnegative percentages half up, once at the presentation boundary."""
+    return (2 * value.numerator + value.denominator) // (2 * value.denominator)
+
+
+def summarize(snapshot: dict, report: dict | None) -> dict:
+    # Imported here so assessment can attach this result without a module cycle.
+    from grader.assessment import Findings, Release, fingerprint, validate
+
+    release_data = snapshot.get("release")
+    release_data = release_data if isinstance(release_data, dict) else {}
+    cards = release_data.get("criteria")
+    cards = cards if isinstance(cards, dict) else {}
+    policy = grading_policy(cards)
+    reasons = []
+    publishable = False
+    if report is None:
+        reasons.append("Run the assessment to receive grades.")
+    elif report.get("mock") or snapshot.get("mock"):
+        reasons.append("Demonstration mode has no measured grades.")
+    elif snapshot.get("grading_policy") != policy:
+        reasons.append("This assessment has no matching weighted grading policy. Prepare a new assessment.")
+    elif report.get("input_sha256") != fingerprint(snapshot):
+        reasons.append("The report does not match the frozen assessment input.")
+    elif (
+        report.get("status") not in {"assessed", "needs_review"}
+        or (report.get("review") or {}).get("verdict") != "supported"
+        or report.get("validation_failure")
+        or report.get("provider_failure")
+        or any(code != "insufficient_or_compromised_evidence" for code in report.get("reason_codes", []))
+    ):
+        reasons.append("The assessment did not produce supported grades. See the assessment status.")
+    else:
+        try:
+            release = Release.model_validate(release_data)
+            findings = Findings.model_validate({
+                **{key: report[key] for key in ("criteria", "integrity_flags", "strengths", "actions")},
+                "diagnosis_claims": report.get("diagnosis_claims", []),
+            })
+            validate(findings, release, snapshot["turns"])
+            if any(
+                rating.status == "rated" and type(report["criteria"][key].get("score")) is not int
+                for key, rating in findings.criteria.items()
+            ):
+                raise ValueError("Scores must be integers")
+            # Recheck the excerpt rule at this boundary as well as in the assessor.
+            if snapshot.get("transcript_complete") is not True and any(
+                rating.score == 0 for rating in findings.criteria.values()
+            ):
+                raise ValueError("Unverified absence-based zero")
+            publishable = True
+        except (ValueError, TypeError, KeyError):
+            reasons.append("The report did not pass rubric and transcript evidence checks.")
+
+    ratings = findings.model_dump()["criteria"] if publishable else {}
+    percentages = {
+        key: rating["score"] * 50 if rating.get("status") == "rated" else None
+        for key, rating in ratings.items()
+    }
+    complete = snapshot.get("transcript_complete") is True
+    sections = []
+    exact = {}
+    for section in policy["sections"]:
+        keys = section["criterion_ids"]
+        excluded = [key for key in keys if ratings.get(key, {}).get("status") == "not_applicable"]
+        applicable = [key for key in keys if key not in excluded]
+        rated = [key for key in applicable if percentages.get(key) is not None]
+        percentage = None
+        if not keys:
+            status, reason = "not_applicable", "Outside this rubric. Its weight is not redistributed."
+        elif publishable and not applicable:
+            status, reason = "not_applicable", "No applicable criteria. Its weight is not redistributed."
+        elif not publishable:
+            status, reason = "unavailable", reasons[0]
+        elif not complete:
+            status, reason = "partial", "Interview completeness is unverified; section grade withheld."
+        elif len(rated) != len(applicable):
+            status, reason = "partial", "Some criteria lack reliable evidence; section grade withheld."
+        else:
+            exact[section["id"]] = Fraction(100 * sum(ratings[key]["score"] for key in rated), 2 * len(rated))
+            percentage = rounded(exact[section["id"]])
+            status, reason = "available", "Based on equally weighted applicable criteria in this section."
+        sections.append({
+            **section, "status": status, "percentage": percentage, "reason": reason,
+            "rated_count": len(rated), "applicable_count": len(applicable), "not_applicable_count": len(excluded),
+            "contribution": rounded(exact[section["id"]] * section["weight"]) / 100
+            if section["id"] in exact else None,
+        })
+
+    if publishable:
+        if not complete:
+            reasons.append("A complete interview is required for the final grade.")
+        if policy["unmapped_criteria"]:
+            reasons.append("Some rubric criteria have no section mapping; final grade withheld.")
+        for section in sections:
+            if section["percentage"] is None:
+                reasons.append(f'{section["title"]} ({section["weight"]}%) has no supported section grade.')
+        if report.get("integrity_flags"):
+            reasons.append("Unresolved interview integrity findings prevent a final grade.")
+        if any(rating["status"] == "unable_to_assess" for rating in ratings.values()):
+            reasons.append("Some required rubric criteria lack reliable evidence.")
+    overall = None
+    if publishable and not reasons and len(exact) == len(SECTIONS):
+        overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
+    return {
+        "policy_version": policy["version"], "policy_sha256": fingerprint(policy),
+        "status": "available" if overall is not None else "unavailable",
+        "percentage": overall, "sections": sections, "criterion_percentages": percentages,
+        "criterion_statuses": {key: rating["status"] for key, rating in ratings.items()},
+        "unweighted_criteria": policy["unweighted_criteria"], "unmapped_criteria": policy["unmapped_criteria"],
+        "reason": "Weighted from section scores before rounding." if overall is not None else " ".join(reasons),
+        "formula": "Closure × 60% + communication × 15% + history-taking × 25%",
+        "formative": True,
+    }

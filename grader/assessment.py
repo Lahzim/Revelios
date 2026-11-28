@@ -245,6 +245,9 @@ def capture(session: dict) -> dict:
         from grader.conversation import build_context
 
         snapshot["release"] = build_context(snapshot).model_dump()
+    from grader.scoring import grading_policy
+
+    snapshot["grading_policy"] = grading_policy(snapshot.get("release", {}).get("criteria", {}))
     return snapshot
 
 
@@ -439,6 +442,13 @@ def contain_invalid_evidence(
 
 
 def assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
+    from grader.scoring import summarize
+
+    report = _assess(snapshot, cached_stages=cached_stages)
+    return {**report, "grading": summarize(snapshot, report)}
+
+
+def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
     if not snapshot.get("release") and not snapshot.get("mock") and not snapshot.get("assessment_release_sha256"):
         from grader.conversation import build_context
 

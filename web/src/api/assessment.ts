@@ -12,6 +12,17 @@ export interface Rating {
   status: string; score: number | null; rationale: string; evidence: Citation[]
 }
 export interface Feedback { criterion: string; text: string; evidence: Citation[] }
+export interface GradeSection {
+  id: string; title: string; weight: number; criterion_ids: string[];
+  status: string; percentage: number | null; reason: string;
+  rated_count: number; applicable_count: number; not_applicable_count: number; contribution: number | null
+}
+export interface Grading {
+  policy_version: string; policy_sha256: string; status: string; percentage: number | null;
+  sections: GradeSection[]; criterion_percentages: Record<string, number | null>;
+  criterion_statuses: Record<string, string>;
+  unweighted_criteria: string[]; unmapped_criteria: string[]; reason: string; formula: string; formative: boolean
+}
 export interface Report {
   status: string; mock: boolean; reason_codes: string[]; criteria: Record<string, Rating>;
   strengths: Feedback[]; actions: Feedback[]; case_consistency?: string
@@ -19,9 +30,11 @@ export interface Report {
   provider_failure?: { stage: string; type: string; http_status?: number }
   validation_adjustments?: { kind: string; criterion?: string; index?: number; reason: string }[]
   review?: { verdict: string; reason_codes: string[] }
+  grading?: Grading
 }
 export interface LabView {
   run_id: string; preview_sha256: string;
+  grading: Grading;
   prepared: {
     assessment_profile: string;
     turns: Turn[]; model: string; provider: string; mock: boolean; transcript_complete: boolean | null;

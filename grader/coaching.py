@@ -1,6 +1,7 @@
 """Learner-facing evidence views and conservative comparisons of completed attempts."""
 
 from grader.assessment import Findings, Release, fingerprint, validate
+from grader.scoring import summarize
 
 
 def debrief(snapshot: dict, report: dict) -> dict:
@@ -57,6 +58,7 @@ def debrief(snapshot: dict, report: dict) -> dict:
         "assessment_scope": report.get("assessment_scope", "case"),
         "case_consistency": report.get("case_consistency", "unverified"),
         "diagnosis_claims": report.get("diagnosis_claims", []) if valid else [],
+        "grading": summarize(snapshot, report),
     }
 
 

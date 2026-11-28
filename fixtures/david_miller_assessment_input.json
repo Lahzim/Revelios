@@ -600,5 +600,44 @@
       ],
       "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
     }
+  },
+  "grading_policy": {
+    "version": "bedside-weighted-closure-60-v1",
+    "sections": [
+      {
+        "id": "communication",
+        "title": "Communication",
+        "weight": 15,
+        "criterion_ids": [
+          "opening",
+          "clarification",
+          "patient_perspective",
+          "clear_language"
+        ]
+      },
+      {
+        "id": "history",
+        "title": "History-taking",
+        "weight": 25,
+        "criterion_ids": [
+          "clinical_characterization",
+          "clinical_timing",
+          "clinical_radiation",
+          "clinical_triggers_relief",
+          "clinical_associated_symptoms",
+          "clinical_relevant_history"
+        ]
+      },
+      {
+        "id": "closure",
+        "title": "Synthesis and closure",
+        "weight": 60,
+        "criterion_ids": [
+          "synthesis"
+        ]
+      }
+    ],
+    "unweighted_criteria": [],
+    "unmapped_criteria": []
   }
 }

@@ -95,3 +95,45 @@ pre { font:11px/1.7 'IBM Plex Mono',Consolas,monospace; background:#f3f5ef; colo
 @media(max-width:1050px) { .lab-grid { grid-template-columns:1fr; } .context-body { height:500px; } .results-panel>.panel-heading { align-items:start; flex-direction:column; } }
 @media(max-width:650px) { .brand span { display:none; } h1 { font-size:32px; } .page-heading { align-items:start; flex-direction:column; gap:8px; } .rating-grid { grid-template-columns:1fr; } .panel-heading { padding:18px; } .small-actions { gap:0; } .small-actions button { padding:5px; font-size:11px; } main { padding:22px 4vw; } }
 @media(prefers-reduced-motion:reduce) { .spinner { animation:none; } * { scroll-behavior:auto !important; } }
+.assessment-grades { padding:22px; border-top:1px solid #dfe6d9; }
+.completion-setting { margin:0 22px 17px; }
+.completion-setting label { display:flex; align-items:center; gap:9px; font-size:12px; font-weight:600; }
+.completion-setting input { accent-color:#24553f; width:16px; height:16px; }
+.completion-setting p { margin:6px 0 0; font-size:11px; color:#6c7e65; }
+.grades-heading,.dive-heading { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-bottom:16px; }
+.grades-heading h3,.dive-heading h3 { margin:0; }
+.grades-heading p { color:#6c7c65; font-size:12px; margin:4px 0 0; }
+.grades-heading>span,.dive-heading>span { color:#6d7c66; font-size:11px; }
+.section-grades { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin-bottom:22px; }
+.section-grade { text-align:left; display:flex; flex-direction:column; gap:8px; padding:17px; color:#284e3b; background:#f3f6ed; border:1px solid #d2dec9; min-width:0; }
+.section-grade:hover { background:#eaf1e2; }
+.section-grade.selected { border:2px solid #315e46; padding:16px; background:#eaf1e2; }
+.section-grade>span { font-size:11px; font-weight:400; }
+.section-grade .section-title { font-size:15px; font-weight:650; }
+.section-grade .section-weight { color:#687d5c; }
+.section-grade strong { font:30px/1.15 Georgia,serif; overflow-wrap:anywhere; }
+.section-grade .section-link { margin-top:auto; padding-top:7px; font-weight:600; }
+.section-deep-dive,.additional-criteria { margin-bottom:22px; }
+.criterion-dive { margin-top:10px; border:1px solid #d5dfce; border-radius:7px; overflow:hidden; }
+.criterion-dive>summary { cursor:pointer; background:#f5f7ef; padding:13px 15px; display:flex; justify-content:space-between; gap:18px; font-size:13px; }
+.criterion-dive>summary strong { font-size:12px; text-align:right; }
+.criterion-body { padding:16px; font-size:13px; }
+.criterion-body h4 { margin:18px 0 6px; font-size:12px; }
+.criterion-body h4:first-of-type { margin-top:14px; }
+.matched-anchor { padding:10px 12px; background:#eef3e7; border-left:3px solid #869d70; }
+.dive-rubric { margin-top:16px; border-top:1px solid #dfe6d7; padding-top:12px; }
+.dive-rubric>summary { cursor:pointer; font-weight:600; font-size:12px; }
+.dive-rubric>.anchors { margin:12px 0; }
+.current-anchor { font-weight:700; color:#24583a; }
+.dive-source { margin-top:14px; padding-top:14px; border-top:1px solid #dce4d4; }
+.dive-source>a { font-weight:600; }
+.dive-source>p { margin-top:7px; }
+.dive-source small { color:#77816f; }
+.final-grade { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px 28px; padding:24px; border-radius:9px; background:#24553f; color:#fffefa; }
+.final-grade h3 { font:24px Georgia,serif; margin:0 0 6px; }
+.final-grade p { margin:0; color:#dde9d7; font-size:12px; }
+.final-grade>strong { font:54px/1.1 Georgia,serif; }
+.final-grade.grade-unavailable>strong { font-size:24px; }
+.final-grade .grade-formula { margin-top:10px; font-size:11px; }
+.final-grade .grade-reason { grid-column:1/-1; padding-top:12px; border-top:1px solid #ffffff30; font-size:12px; }
+@media(max-width:650px) { .assessment-grades { padding:18px; } .section-grades { grid-template-columns:1fr; gap:9px; } .section-grade { gap:5px; } .section-grade strong { font-size:26px; } .grades-heading { align-items:start; flex-direction:column; gap:6px; } .criterion-dive>summary { align-items:start; } .final-grade { grid-template-columns:1fr; padding:20px; } .final-grade>strong { font-size:44px; } }

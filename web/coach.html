@@ -33,11 +33,14 @@
         <div id="review-content" hidden>
           <div class="section-heading"><div><p class="eyebrow">Evidence &amp; feedback</p><h2 id="review-title">Your interview</h2></div><span id="assessment-status" class="status"></span></div>
           <div id="integrity" class="integrity" hidden></div>
+          <div id="section-grades" class="section-grades" aria-label="Assessment sections"></div>
+          <p id="section-grade-reason" class="muted"></p>
           <label for="criterion">Explore a skill</label><select id="criterion"></select>
           <div id="criterion-detail"></div>
           <button id="retry-button" hidden>Practise this moment</button>
           <p id="retry-explanation" class="muted"></p>
           <form id="compare-form"><label for="comparison-session">Compare this skill with another completed attempt</label><div class="inline"><input id="comparison-session" required placeholder="Other session ID" autocomplete="off"><button class="secondary">Compare</button></div></form>
+          <section id="final-grade" class="final-grade" aria-label="Final overall grade"></section>
         </div>
         <section id="comparison" hidden><p class="eyebrow">Before &amp; after</p><h2 id="comparison-title">What changed?</h2><div id="comparison-detail"></div></section>
       </aside>

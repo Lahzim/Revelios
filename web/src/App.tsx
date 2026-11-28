@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { request } from './api/assessment';
 import type { LabConfig, LabView } from './api/assessment';
+import AssessmentGrades from './components/AssessmentGrades';
 
 type Tab = 'sources' | 'rubric' | 'persona' | 'requests';
 const profiles = [
@@ -32,6 +33,13 @@ export default function App() {
   const processingFailure = failedValidation || !!view?.report?.provider_failure || view?.report?.reason_codes.includes('provider_unavailable');
   const reviewRejected = view?.report?.reason_codes.includes('review_flagged');
   const failedStage = view?.report?.validation_failure?.stage || view?.report?.provider_failure?.stage || view?.trace.at(-1)?.stage;
+  let completeInterview = false;
+  let validInput = false;
+  try {
+    const parsed = JSON.parse(input);
+    validInput = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+    completeInterview = validInput && parsed.transcript_complete === true;
+  } catch { /* The JSON editor remains usable while input is incomplete. */ }
 
   useEffect(() => {
     let active = true;
@@ -152,6 +160,9 @@ export default function App() {
           <select id="profile" value={profile} disabled={!!busy} onChange={(event) => setProfile(event.target.value)}>
             {profiles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
+          <div className="completion-setting"><label><input type="checkbox" checked={completeInterview} disabled={!!busy || !validInput} onChange={event => {
+            setInput(pretty({ ...JSON.parse(input), transcript_complete: event.target.checked ? true : null }));
+          }} />This is the complete interview</label><p>Leave unchecked for excerpts. Section and final percentages require a complete interview with supported ratings.</p></div>
           <div className="tabs small-tabs" aria-label="Input view">
             <button className={inputTab === 'json' ? 'active' : ''} onClick={() => setInputTab('json')}>JSON input</button>
             <button disabled={!view} className={inputTab === 'transcript' ? 'active' : ''} onClick={() => setInputTab('transcript')}>Previewed transcript {view && `(${view.prepared.turns.length})`}</button>
@@ -228,13 +239,9 @@ export default function App() {
           <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
           {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}
           {!!view.report.validation_adjustments?.length && <details className="json-details"><summary>Evidence checks and withheld proposals</summary><ul>{view.report.validation_adjustments.map((adjustment, index) => <li key={index}>{adjustment.criterion ? release?.criteria[adjustment.criterion]?.scope || readable(adjustment.criterion) : readable(adjustment.kind)} · {adjustment.reason}</li>)}</ul></details>}
-          {!!view.report.actions.length && <div className="next-steps"><h3>Next steps</h3><ul>{view.report.actions.map((action, i) => <li key={i}>{action.text}</li>)}</ul></div>}
-          {!processingFailure && !reviewRejected && <div className="rating-grid">{Object.entries(view.report.criteria).map(([id, rating]) => <article className="rating" key={id}>
-            <div className="rating-heading"><h3>{release?.criteria[id]?.scope || readable(id)}</h3><span>{rating.score === null ? readable(rating.status) : `${rating.score} / 2`}</span></div>
-            <p>{rating.rationale}</p>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => showTurn(ref.turn_id)}>“{ref.quote}”<small>View turn {ref.turn_id} ↗</small></button>)}
-          </article>)}</div>}
           <JsonDetails label="Full assessment report" value={view.report} />
         </>}
+        {view?.grading && release && <AssessmentGrades key={view.run_id} grading={view.grading} report={view.report} cards={release.criteria} sources={release.reference_context} onShowTurn={showTurn} />}
       </section>
     </main>
   </>;

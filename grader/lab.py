@@ -13,6 +13,7 @@ import llm
 from db import store
 from grader.assessment import assess, fingerprint
 from grader.conversation import PROFILES, prepare
+from grader.scoring import summarize
 
 
 def local_only(request: Request):
@@ -46,6 +47,7 @@ def view(run_id: str) -> dict:
         "report": run["report"],
         "preview_sha256": fingerprint(run["snapshot"]),
         "trace": store.get_assessment_trace(run_id),
+        "grading": summarize(run["snapshot"], run["report"]),
     }
 
 
