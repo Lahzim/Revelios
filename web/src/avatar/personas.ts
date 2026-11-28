@@ -13,7 +13,7 @@ export interface AvatarPersona {
 // Keys are P2's persona ids (personas/*.json "id").
 export const PERSONAS: Record<string, AvatarPersona> = {
   // Anxious and talkative → worried resting face.
-  anxious_talker: { restingMood: 'worried', defaultSex: 'F' },
+  anxious_talker: { restingMood: 'worried', defaultSex: 'M' }, // all 4 patients on main are men (Hazem, 22:56)
   // Reserved downplayer with dry humour → calm resting face (amusement comes from P2's tags).
   reserved_downplayer: { restingMood: 'neutral', defaultSex: 'M' },
   // Added on main by Hazem (PR #3). Both rest on a calm face; reactions come from P2's tags.
@@ -27,6 +27,11 @@ const ALIASES: Record<string, string> = {
   reserved: 'reserved_downplayer',
   friendly: 'friendly_sociable',
   skeptical: 'skeptical_questioning',
+  // The patient ids the backend and P4's screens use since main 43db987 (engine/core.py PERSONAS).
+  patient_01: 'reserved_downplayer',
+  patient_02: 'anxious_talker',
+  patient_03: 'friendly_sociable',
+  patient_04: 'skeptical_questioning',
 }
 
 export function getPersona(id: string): AvatarPersona {

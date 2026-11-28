@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Avatar } from '../avatar'
 import { navigate } from '../app/router'
 import { PATIENTS, readSelection } from '../api/patients'
 import Conversation from '../components/practise/Conversation'
@@ -30,6 +31,8 @@ export default function PractiseScreen() {
   const [muted, setMuted] = useState(false)
   const [savedSessions, setSavedSessions] = useState<{ id: string; label: string }[]>([])
   const [savedSession, setSavedSession] = useState('')
+  // The patient's voice stream from the voice client's <audio>; the avatar only listens (lip sync).
+  const [voiceStream, setVoiceStream] = useState<MediaStream | null>(null)
 
   const doc = () => frame.current?.contentDocument
   const button = (id: string) => doc()?.getElementById(id) as HTMLButtonElement | null
@@ -37,6 +40,11 @@ export default function PractiseScreen() {
     const d = doc()
     if (!d) return
     setStatus(d.getElementById('status')?.textContent || 'Voice client unavailable')
+    const audio = d.getElementById('audio') as HTMLAudioElement | null
+    // duck-typed: the stream comes from the frame's window, so instanceof MediaStream is false here
+    const src = audio?.srcObject as MediaStream | null | undefined
+    const remote = src && typeof src.getAudioTracks === 'function' ? src : null
+    setVoiceStream((prev) => (prev === remote ? prev : remote))
     setCanStart(!button('connect')?.disabled)
     setCanEnd(!button('end')?.disabled)
     setCanSend(!button('send')?.disabled)
@@ -105,8 +113,10 @@ export default function PractiseScreen() {
       <div className="relative flex flex-1 flex-wrap gap-5 px-8 pt-2 pb-7">
         <PatientFile no={patient.no} fields={patient.fields} />
         <section className="flex min-w-0 flex-[999_1_440px] flex-col items-center justify-center gap-5 text-center">
-          <div role="img" aria-label="Patient avatar placeholder" className="flex size-[200px] items-center justify-center rounded-full border border-white/90 bg-[linear-gradient(135deg,#ffffff,#e9e6ff)]">
-            <svg width="96" height="96" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#64748d" strokeWidth="1.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+          <div className="relative size-[200px] overflow-hidden rounded-full border border-white/90 bg-[linear-gradient(135deg,#ffffff,#e9e6ff)]">
+            {/* 3D patient (web/src/avatar, owner p5-avatar). Age from the patient list; all four patients are
+                men, the case file has no sex field yet. */}
+            <Avatar className="absolute inset-0" patient={{ age: Number(patient.sub) || null, sex: 'M' }} persona={patient.id} stream={voiceStream} />
           </div>
           {last && <p aria-live="polite" className="glass m-0 max-w-[600px] rounded-panel px-6 py-4 text-xl">{`${last.role === 'patient' ? patient.name : 'You'}: ${last.text}`}</p>}
           <p role="status" className="m-0 text-sm text-ink-secondary">{status}</p>
