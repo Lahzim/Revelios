@@ -22,7 +22,8 @@ async function api(path, body) {
   try {
     const response = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST', signal: controller.signal,
-      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        'X-Medlearn-Token': byId('access-token').value },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await response.json();

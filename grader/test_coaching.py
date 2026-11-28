@@ -1,5 +1,6 @@
 """Evidence visibility and conservative attempt comparisons, with offline test artifacts."""
 import copy
+import os
 import sqlite3
 import unittest
 from unittest.mock import patch
@@ -68,11 +69,16 @@ class CoachingRoutes(unittest.TestCase):
         conn = sqlite3.connect(":memory:", check_same_thread=False)
         conn.row_factory = sqlite3.Row
         self.addCleanup(conn.close)
-        with patch.object(store, "_conn", conn), TestClient(app) as client:
+        tokens = '{"student":"test-access-token-12345"}'
+        with patch.object(store, "_conn", conn), patch.dict(os.environ, MEDLEARN_STUDENT_TOKENS=tokens), TestClient(
+            app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000),
+            headers={"X-Medlearn-Token": "test-access-token-12345"},
+        ) as client:
             self.assertEqual(client.get("/coach").status_code, 200)
             self.assertEqual(client.get("/coach/assets/coach.js").status_code, 200)
             self.assertEqual(client.get("/coach/assets/unknown.py").status_code, 404)
             store.start_session("stored", "student", "test", "test", "text")
+            self.assertEqual(client.get("/sessions/stored/debrief", headers={"X-Medlearn-Token": "wrong"}).status_code, 403)
             self.assertEqual(client.get("/sessions/stored/debrief").status_code, 409)
             snapshot, report = completed()
             for turn in snapshot["turns"]:
