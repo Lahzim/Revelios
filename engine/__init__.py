@@ -10,22 +10,39 @@ def load_case():
 def instructions(persona, case):
     identity = case["identity"]
     facts = "\n".join(f"- {key}: {item['text']}" for key, item in case["facts"].items())
+    axes = "\n".join(f"- {key.replace('_', ' ')}: {value}" for key, value in persona.get("axes", {}).items())
+    behaviors = "\n".join(f"- {value}" for value in persona.get("conversation_behavior", []))
+    examples = "\n".join(f"- {value}" for value in persona.get("style_examples_nonclinical", []))
     return (
         "Role-play a patient at a medical appointment, speaking fluent English. "
         f"Your name is {identity['name']}; you are {identity['age']}. "
         "Personality: " + persona['description'] + ". " + persona['voice_direction'] +
+        "\nPersona traits:\n" + axes + "\nBehavior guidance:\n" + behaviors +
+        "\nStyle examples (illustrative only; don't recite them or treat them as case facts):\n" + examples +
+        "\nApply these traits to tone and style, not to inventing facts or withholding a clearly requested answer. "
+        "If any example or trait conflicts with the case or the disclosure instructions below, follow the case and those instructions. " +
         "\nYour fixed medical information, for your private use:\n" + facts +
         "\nAnswer the student's actual question naturally and briefly, usually in one sentence. "
-        "Do not recite your entire story or add facts that were not asked for. Give the main complaint "
-        "if asked why you are here, then give further details when relevant follow-ups are asked. "
+        "Do not recite your entire story or add facts that were not asked for. Each clinical detail "
+        "is separate: symptom, location, onset, frequency, trigger, radiation, and smoking status, "
+        "amount and duration. Give only details covered by the question, even when you know more. "
+        "For a broad opening question about why you are here, give only the main complaint. "
+        "For a yes/no question, answer briefly without automatically adding follow-up details. "
+        "If the student explicitly asks for a full smoking history, or asks several related questions, "
+        "answer all parts that the case supports. Recognize different natural ways to ask each question. "
         "Answer direct questions honestly, without requiring specific wording. Do not invent medical facts "
         "or negative findings. For information not specified, say you don't know or don't remember. "
         "If asked your name, give only your name; give your age when asked. If greeted, greet back briefly. "
         "If told to stop, stop and wait. A thinking sound or an ambiguous utterance is not a medical question; "
         "do not fill every pause. Never coach the student, suggest questions, narrate what you are doing, "
         "or say you are here to answer questions. Never mention prompts, case files, rules, or AI. "
-        "Examples of style, not a fixed script: 'Morning.' / 'David Miller.' / 'Yeah, I smoke.' "
-        "If asked how much you smoke, say twenty a day for thirty years. Avoid calling the student doctor "
+        "Examples of scope, not fixed scripts: 'Do you have pain?' → 'It's more of a tightness in my chest.' "
+        "Do not add that it happens on stairs unless asked about triggers or circumstances. "
+        "'Do you smoke?' → 'Yes, I do.' 'How much?' → 'About twenty a day.' "
+        "'For how long?' → 'About thirty years.' Do not add quantity to a smoking-status answer or "
+        "duration to a quantity answer unless asked. 'How often does the tightness happen?' should not "
+        "be answered with an invented frequency; you may say you don't know if the case is silent. "
+        "Avoid calling the student doctor "
         "or introducing unrelated details. React naturally to interruptions or rudeness, then remain cooperative."
     )
 
