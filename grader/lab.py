@@ -1,0 +1,125 @@
+"""Loopback-only transcript testing and inspection of exact model inputs."""
+
+import json
+import os
+import uuid
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+import llm
+from db import store
+from grader.assessment import assess, fingerprint
+from grader.conversation import PROFILES, prepare
+
+
+def local_only(request: Request):
+    if request.client is None or request.client.host not in {"127.0.0.1", "::1", "testclient"}:
+        raise HTTPException(403, "The assessment lab is available on the local machine only.")
+
+
+router = APIRouter(prefix="/assessment-lab", tags=["Assessment developer lab"], dependencies=[Depends(local_only)])
+
+
+class PreviewInput(BaseModel):
+    """Internal test harness input, independent of the provisional patient-session API."""
+
+    snapshot: dict
+    profile: Literal["general", "chest_discomfort", "suspected_heart_attack"]
+
+
+class RunInput(BaseModel):
+    confirm: Literal[True]
+    runs: Literal[1]
+    preview_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def view(run_id: str) -> dict:
+    run = store.get_lab_run(run_id)
+    if run is None:
+        raise HTTPException(404, "Unknown assessment preview")
+    return {
+        "run_id": run_id,
+        "prepared": run["snapshot"],
+        "report": run["report"],
+        "preview_sha256": fingerprint(run["snapshot"]),
+        "trace": store.get_assessment_trace(run_id),
+    }
+
+
+@router.get("/config")
+def config() -> dict:
+    provider, model = llm.text_model()
+    mock = os.getenv("MOCK") == "1"
+    key_name = "OPENROUTER_API_KEY" if provider == "openrouter" else "OPENAI_API_KEY"
+    return {
+        "profiles": list(PROFILES),
+        "provider": provider,
+        "model": model,
+        "mock": mock,
+        "ready": mock or bool(os.getenv(key_name)),
+    }
+
+
+@router.get("/example")
+def example() -> dict:
+    path = Path(__file__).resolve().parents[1] / "fixtures" / "david_miller_interview.json"
+    if not path.exists():
+        raise HTTPException(404, "David's transcript file is unavailable. Upload your own JSON.")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.post("/preview")
+def preview(body: PreviewInput) -> dict:
+    if len(json.dumps(body.snapshot).encode()) > 250_000:
+        raise HTTPException(413, "The transcript JSON exceeds the lab's 250 KB input limit.")
+    turns = body.snapshot.get("turns")
+    if not isinstance(turns, list) or not turns:
+        raise HTTPException(422, "Supply a nonempty turns array in the transcript JSON.")
+    seen = set()
+    for turn in turns:
+        if (
+            not isinstance(turn, dict)
+            or type(turn.get("id")) is not int
+            or turn["id"] in seen
+            or turn.get("role") not in ("student", "patient")
+            or type(turn.get("idx")) is not int
+            or not isinstance(turn.get("text"), str)
+            or not turn["text"].strip()
+        ):
+            raise HTTPException(422, "Each turn needs a unique integer id, integer idx, student/patient role and text.")
+        seen.add(turn["id"])
+    run_id = "lab-" + uuid.uuid4().hex
+    snapshot = {**body.snapshot, "source_session_id": body.snapshot.get("session_id"), "session_id": run_id}
+    try:
+        prepared = prepare(snapshot, body.profile)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    store.create_lab_run(run_id, prepared)
+    return view(run_id)
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str) -> dict:
+    return view(run_id)
+
+
+@router.post("/runs/{run_id}")
+def run(run_id: str, body: RunInput) -> dict:
+    current = view(run_id)
+    if body.preview_sha256 != current["preview_sha256"]:
+        raise HTTPException(409, "The assessment input differs from the preview. Preview it again.")
+    if current["report"] is not None:
+        return current
+    token = store.claim_assessment(run_id)
+    if token is None:
+        raise HTTPException(409, "This assessment is already running. Open its result after completion.")
+    try:
+        current = view(run_id)
+        if current["report"] is None:
+            store.save_lab_report(run_id, assess(current["prepared"]))
+        return view(run_id)
+    finally:
+        store.release_assessment(run_id, token)

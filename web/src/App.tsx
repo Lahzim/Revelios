@@ -1,7 +1,190 @@
+import { useEffect, useRef, useState } from 'react';
+import { request } from './api/assessment';
+import type { LabConfig, LabView } from './api/assessment';
+
+type Tab = 'sources' | 'rubric' | 'persona' | 'requests';
+const profiles = [
+  ['chest_discomfort', 'Chest discomfort'], ['general', 'General interview'],
+  ['suspected_heart_attack', 'Suspected heart attack exercise'],
+];
+const pretty = (value: unknown) => JSON.stringify(value, null, 2);
+const readable = (value: string) => value.replaceAll('_', ' ');
+
+function JsonDetails({ value, label }: { value: unknown; label: string }) {
+  return <details className="json-details"><summary>{label}</summary><pre>{pretty(value)}</pre></details>;
+}
+
 export default function App() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50">
-      <h1 className="text-5xl font-semibold tracking-tight text-slate-900">Bedside</h1>
+  const [config, setConfig] = useState<LabConfig | null>(null);
+  const [input, setInput] = useState('');
+  const [profile, setProfile] = useState('chest_discomfort');
+  const [view, setView] = useState<LabView | null>(null);
+  const [stamp, setStamp] = useState('');
+  const [tab, setTab] = useState<Tab>('sources');
+  const [busy, setBusy] = useState<'loading' | 'preview' | 'run' | null>('loading');
+  const [error, setError] = useState('');
+  const [selectedTurn, setSelectedTurn] = useState<number | null>(null);
+  const [inputTab, setInputTab] = useState<'json' | 'transcript'>('json');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dirty = stamp !== input + profile;
+  const release = view?.prepared.release;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([request<LabConfig>('/config'), request<Record<string, unknown>>('/example')])
+      .then(([settings, example]) => {
+        if (!active) return;
+        setConfig(settings);
+        setInput(pretty(example));
+        setProfile(typeof example.assessment_profile === 'string' ? example.assessment_profile : 'general');
+      })
+      .catch((failure: Error) => { if (active) setError(failure.message); })
+      .finally(() => { if (active) setBusy(null); });
+    return () => { active = false; };
+  }, []);
+
+  async function preview() {
+    setError(''); setBusy('preview');
+    try {
+      const snapshot: unknown = JSON.parse(input);
+      const next = await request<LabView>('/preview', { snapshot, profile });
+      setView(next); setStamp(input + profile); setSelectedTurn(null); setTab('sources');
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to prepare the input.'); }
+    finally { setBusy(null); }
+  }
+
+  async function run() {
+    if (!view || dirty) return;
+    setError(''); setBusy('run');
+    try {
+      const result = await request<LabView>(`/runs/${view.run_id}`, {
+        confirm: true, runs: 1, preview_sha256: view.preview_sha256,
+      });
+      setView(result);
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'The assessment request failed.';
+      setError(`${message} The preview ID is ${view.run_id}. Use “Check result” before starting another run.`);
+    } finally { setBusy(null); }
+  }
+
+  async function checkResult() {
+    if (!view) return;
+    setBusy('loading'); setError('');
+    try { setView(await request<LabView>(`/runs/${view.run_id}`)); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to retrieve the result.'); }
+    finally { setBusy(null); }
+  }
+
+  function download() {
+    if (!view) return;
+    const url = URL.createObjectURL(new Blob([pretty(view)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = `${view.run_id}.json`; link.click(); URL.revokeObjectURL(url);
+  }
+
+  function showTurn(turnId: number) {
+    setSelectedTurn(turnId); setInputTab('transcript');
+    setTimeout(() => document.getElementById(`turn-${turnId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+  }
+
+  return <>
+    <header className="app-header"><a href="/" className="brand">Bedside<span>Assessment lab</span></a>
+      <span className="connection">{config ? config.mock ? 'Mock mode · scores unavailable' : `${config.provider} / ${config.model}` : 'Connecting to backend…'}</span></header>
+    <main>
+      <div className="page-heading"><div><h1>Inspect an assessment.</h1><p>Choose an interview, inspect its context, then run the assessor.</p></div>
+        <a className="text-link" href="http://127.0.0.1:8000/coach" target="_blank" rel="noreferrer">Open interview review ↗</a></div>
+      {error && <div className="alert error" role="alert">{error}</div>}
+      {config && !config.ready && <div className="alert">Input preview is available. Configure the backend provider key in .env to run an assessment.</div>}
+      <div className="lab-grid">
+        <section className="panel input-panel">
+          <div className="panel-heading"><h2>Conversation</h2><div className="small-actions">
+            <button className="quiet" disabled={!!busy} onClick={async () => {
+              setBusy('loading'); setError('');
+              try { const example = await request<Record<string, unknown>>('/example'); setInput(pretty(example)); setProfile(String(example.assessment_profile || 'general')); }
+              catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to load David.'); }
+              finally { setBusy(null); }
+            }}>Load David</button>
+            <button className="quiet" disabled={!!busy} onClick={() => fileInput.current?.click()}>Upload JSON</button>
+            <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={async (event) => {
+              const file = event.target.files?.[0]; if (!file) return;
+              if (file.size > 250_000) { setError('Choose a JSON file smaller than 250 KB.'); return; }
+              try { const text = await file.text(); const data = JSON.parse(text); setInput(text); setError(''); if (typeof data.assessment_profile === 'string') setProfile(data.assessment_profile); }
+              catch { setError('The uploaded file contains invalid JSON.'); }
+              event.target.value = '';
+            }} />
+          </div></div>
+          <label htmlFor="profile">Assessment focus</label>
+          <select id="profile" value={profile} disabled={!!busy} onChange={(event) => setProfile(event.target.value)}>
+            {profiles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <div className="tabs small-tabs" aria-label="Input view">
+            <button className={inputTab === 'json' ? 'active' : ''} onClick={() => setInputTab('json')}>JSON input</button>
+            <button disabled={!view} className={inputTab === 'transcript' ? 'active' : ''} onClick={() => setInputTab('transcript')}>Previewed transcript {view && `(${view.prepared.turns.length})`}</button>
+          </div>
+          {inputTab === 'json' ? <textarea className="json-editor" aria-label="Conversation JSON" spellCheck={false} value={input} disabled={!!busy} onChange={(event) => setInput(event.target.value)} />
+            : <ol className="transcript">{view?.prepared.turns.map((turn) => <li id={`turn-${turn.id}`} key={turn.id} className={selectedTurn === turn.id ? 'selected' : ''}>
+              <small>{turn.role === 'student' ? 'Student' : 'Patient'} · Turn {turn.id}</small><p>{turn.text}</p>
+              {turn.transcription_quality === 'interrupted_or_unverified' && <span className="quality">Interrupted or unverified</span>}
+            </li>)}</ol>}
+          <div className="input-footer"><button className="secondary" disabled={!!busy || !input.trim()} onClick={preview}>{busy === 'preview' ? 'Preparing…' : 'Preview assessment input'}</button>
+            <span>{view && dirty ? 'Input changed · preview again' : view ? `${view.prepared.turns.length} turns prepared` : 'Preview uses no model calls'}</span></div>
+        </section>
+
+        <section className="panel context-panel">
+          <div className="panel-heading"><div><h2>What the assessor receives</h2><p className="subtle">Selected source summaries, rubric and patient context.</p></div>
+            {view && <span className="version">{release?.rubric_version}</span>}</div>
+          {dirty && view && <div className="inline-note">Showing the last preview. Preview your changes before running.</div>}
+          <div className="tabs" role="tablist" aria-label="Assessment context">{([
+            ['sources', `Sources${release ? ` · ${Object.keys(release.reference_context).length}` : ''}`],
+            ['rubric', `Rubric${release ? ` · ${Object.keys(release.criteria).length}` : ''}`],
+            ['persona', 'Persona'], ['requests', 'Exact model inputs'],
+          ] as [Tab, string][]).map(([id, label]) => <button role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} key={id} onClick={() => setTab(id)}>{label}</button>)}</div>
+          <div className="context-body" role="tabpanel">
+            {!release && <div className="empty"><h3>Start with a preview</h3><p>Prepare the conversation to see the exact resources and criteria selected for it.</p></div>}
+            {release && tab === 'sources' && <><p className="inline-note">The model receives the summaries below. Source links open the original documents.</p>
+              {Object.entries(release.reference_context).map(([id, source]) => <article className="source-card" key={id}>
+                <span className="category">{readable(source.purpose)}</span><h3><a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a></h3>
+                <p>{source.summary}</p><p className="scope">{source.scope_limits}</p>
+                <details><summary>Section, version and reuse notes</summary><p>{source.locator}</p><p>{source.version}</p><p>{source.rights}</p></details>
+              </article>)}
+            </>}
+            {release && tab === 'rubric' && Object.entries(release.criteria).map(([id, card]) => <article className="source-card" key={id}>
+              <h3>{card.scope}</h3><p>{card.observable}</p><ol className="anchors" start={0}>{card.anchors.map((anchor, i) => <li key={i}>{anchor}</li>)}</ol>
+              <details><summary>Applicability and abstention</summary><p>{card.applicability}</p><p>{card.abstain_when}</p><p className="mono">{card.source_ids.join(', ')}</p></details>
+            </article>)}
+            {release && tab === 'persona' && <><p className="inline-note">This is the full patient persona included in the frozen assessment context.</p><pre>{pretty(release.persona_context)}</pre></>}
+            {release && tab === 'requests' && <>
+              <p className="inline-note">Requests appear after a model call is attempted. Each stage includes the full conversation and frozen context.</p>
+              {!view?.trace.length && <p className="subtle">Run the assessment to inspect its exact messages.</p>}
+              {view?.trace.map((stage, i) => <article className="source-card" key={i}><h3>{readable(stage.stage)}</h3>
+                {stage.messages?.map((message, j) => <details key={j}><summary>{message.role} message</summary><pre>{message.content}</pre></details>)}
+                <JsonDetails label="Model response" value={stage.output} />
+              </article>)}
+              <JsonDetails label="Frozen prepared input" value={view?.prepared} />
+            </>}
+          </div>
+        </section>
+      </div>
+
+      <section className="panel results-panel" aria-live="polite">
+        <div className="panel-heading"><div><h2>Assessment result</h2><p className="subtle">Formative feedback with exact transcript evidence.</p></div><div className="result-actions">
+          {view && <button className="quiet" disabled={!!busy} onClick={download}>Download inspection JSON</button>}
+          {view && <button className="secondary" disabled={!!busy} onClick={checkResult}>Check result</button>}
+          <button disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : view?.report ? 'Assessment complete' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
+        </div></div>
+        {busy === 'run' && <div className="running"><span className="spinner" />Checking simulation integrity, scoring criteria and reviewing evidence. This may take up to three minutes.</div>}
+        {!view?.report && busy !== 'run' && <p className="empty-result">{view ? 'The input is ready. Running uses the backend provider configured above.' : 'Preview an interview to enable assessment.'}</p>}
+        {view?.report && <>
+          <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
+          {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}
+          {!!view.report.actions.length && <div className="next-steps"><h3>Next steps</h3><ul>{view.report.actions.map((action, i) => <li key={i}>{action.text}</li>)}</ul></div>}
+          <div className="rating-grid">{Object.entries(view.report.criteria).map(([id, rating]) => <article className="rating" key={id}>
+            <div className="rating-heading"><h3>{release?.criteria[id]?.scope || readable(id)}</h3><span>{rating.score === null ? readable(rating.status) : `${rating.score} / 2`}</span></div>
+            <p>{rating.rationale}</p>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => showTurn(ref.turn_id)}>“{ref.quote}”<small>View turn {ref.turn_id} ↗</small></button>)}
+          </article>)}</div>
+          <JsonDetails label="Full assessment report" value={view.report} />
+        </>}
+      </section>
     </main>
-  )
+  </>;
 }

@@ -1,5 +1,17 @@
 # Assessment implementation and release procedure
 
+## Local assessment lab
+
+Start the backend with python -m uvicorn app.main:app --host 127.0.0.1 --port 8000. In web/, run npm ci once and npm run dev -- --host 127.0.0.1. Open http://127.0.0.1:5173. The Vite development proxy forwards /api requests to the existing backend.
+
+The lab loads David's supplied transcript and offers JSON upload, profile selection and an editable input. Preview assessment input freezes the transcript, persona, rubric and selected source summaries without making model calls. Sources shows the exact authored summaries and their locators, versions and scope limits. Rubric shows all score anchors and abstention rules. Persona shows the full supplied patient context.
+
+Run assessment explicitly requests one assessment with up to three provider calls. It uses the backend's existing .env provider configuration. The page disables running when credentials are unavailable and labels MOCK=1 clearly. The run uses the frozen preview and checks its fingerprint. Repeating the same run ID returns its existing result. Preview again to intentionally start another assessment. Check result retrieves an existing result after a browser request failure.
+
+Exact model inputs displays the stored system and user messages for each attempted integrity, grading and review call, together with its returned output. Each stage adds its own output schema and, where applicable, preceding integrity findings and proposed ratings. These messages document what was sent to the model. The linked papers remain external documents. The runtime consumes the embedded summaries. Failed provider attempts retain the attempted messages and error type, without storing exception text or credentials.
+
+The report shows criterion scores or abstentions, next steps, and clickable transcript quotations. Download inspection JSON exports the frozen input, report and stage trace. The /assessment-lab endpoints accept only loopback clients. Uploaded inputs and full model requests are stored in SQLite under the same retention and access requirements as transcripts. This developer inspection interface exposes private context and should stay local. Existing databases receive the request_json audit column during init_db().
+
 assessment.md preserves the original implementation brief. The automatic workflow below reflects the subsequent decision to assess conversations without per-session human approval. Institution-approved station releases remain an optional workflow.
 
 ## Automatic transcript assessment

@@ -500,15 +500,21 @@ def assess(snapshot: dict) -> dict:
         # Conservative UTF-8 byte bound includes policy, prompt, schema and the full transcript.
         if len(json.dumps(messages).encode()) > 48000:
             raise OverflowError("context_limit")
-        result = llm.complete_json(
-            messages,
-            purpose=purpose,
-            session_id=snapshot["session_id"],
-            model=snapshot["model"],
-            temperature=0,
-            max_tokens=4000,
-        )
-        store.log_assessment_stage(snapshot["session_id"], stage, result)
+        try:
+            result = llm.complete_json(
+                messages,
+                purpose=purpose,
+                session_id=snapshot["session_id"],
+                model=snapshot["model"],
+                temperature=0,
+                max_tokens=4000,
+            )
+        except Exception as error:
+            store.log_assessment_stage(
+                snapshot["session_id"], stage, {"error_type": type(error).__name__}, messages=messages
+            )
+            raise
+        store.log_assessment_stage(snapshot["session_id"], stage, result, messages=messages)
         report["stages"].append({"stage": stage, "output_sha256": fingerprint(result)})
         return result
 

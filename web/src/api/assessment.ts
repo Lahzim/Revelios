@@ -1,0 +1,42 @@
+export interface Citation { turn_id: number; quote: string }
+export interface Turn { id: number; idx: number; role: string; text: string; transcription_quality?: string }
+export interface Card {
+  scope: string; observable: string; applicability: string; abstain_when: string;
+  anchors: string[]; source_ids: string[]
+}
+export interface Resource {
+  title: string; url: string; version: string; locator: string; summary: string;
+  scope_limits: string; rights: string; purpose: string
+}
+export interface Rating {
+  status: string; score: number | null; rationale: string; evidence: Citation[]
+}
+export interface Feedback { criterion: string; text: string; evidence: Citation[] }
+export interface Report {
+  status: string; mock: boolean; reason_codes: string[]; criteria: Record<string, Rating>;
+  strengths: Feedback[]; actions: Feedback[]; case_consistency?: string
+}
+export interface LabView {
+  run_id: string; preview_sha256: string;
+  prepared: {
+    turns: Turn[]; model: string; provider: string; mock: boolean; transcript_complete: boolean | null;
+    release: { criteria: Record<string, Card>; reference_context: Record<string, Resource>;
+      persona_context: Record<string, unknown>; rubric_version: string }
+  };
+  report: Report | null;
+  trace: { stage: string; messages: { role: string; content: string }[] | null; output: unknown }[]
+}
+export interface LabConfig { provider: string; model: string; mock: boolean; ready: boolean }
+
+export async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/assessment-lab${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the JSON fields and try again.');
+  }
+  return data as T;
+}

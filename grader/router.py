@@ -13,10 +13,12 @@ from db import store
 from engine import core
 from grader.assessment import assess, capture
 from grader.coaching import compare, debrief
+from grader.lab import router as lab_router
 
 _session_locks = [Lock() for _ in range(64)]
 
 router = APIRouter(tags=["grader (P3)"])
+router.include_router(lab_router)
 _WEB = Path(__file__).resolve().parents[1] / "web"
 
 

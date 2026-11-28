@@ -104,7 +104,14 @@ CREATE TABLE IF NOT EXISTS assessment_stages (
   session_id TEXT NOT NULL,
   stage TEXT NOT NULL,
   output_json TEXT NOT NULL,
+  request_json TEXT,
   created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS assessment_lab_runs (
+  id TEXT PRIMARY KEY,
+  input_json TEXT NOT NULL,
+  report_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS assessment_leases (

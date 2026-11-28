@@ -25,6 +25,9 @@ def _db() -> sqlite3.Connection:
 def init_db() -> None:
     with _lock:
         _db().executescript(_SCHEMA.read_text(encoding="utf-8"))
+        columns = {row["name"] for row in _db().execute("PRAGMA table_info(assessment_stages)")}
+        if "request_json" not in columns:
+            _db().execute("ALTER TABLE assessment_stages ADD COLUMN request_json TEXT")
         _db().commit()
 
 
@@ -156,12 +159,44 @@ def publish_assessment(session_id: str, report: dict) -> dict:
         return json.loads(row["json"])
 
 
-def log_assessment_stage(session_id: str, stage: str, output: dict) -> None:
+def log_assessment_stage(session_id: str, stage: str, output: dict, *, messages: list[dict] | None = None) -> None:
     """Restricted audit record, governed by the same retention policy as transcripts."""
     _exec(
-        "INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
-        (session_id, stage, json.dumps(output)),
+        "INSERT INTO assessment_stages(session_id,stage,output_json,request_json) VALUES (?,?,?,?)",
+        (session_id, stage, json.dumps(output), json.dumps(messages) if messages is not None else None),
     )
+
+
+def get_assessment_trace(session_id: str) -> list[dict]:
+    rows = _query(
+        "SELECT stage,request_json,output_json FROM assessment_stages WHERE session_id=? ORDER BY id", (session_id,)
+    )
+    return [
+        {
+            "stage": row["stage"],
+            "messages": json.loads(row["request_json"]) if row["request_json"] else None,
+            "output": json.loads(row["output_json"]),
+        }
+        for row in rows
+    ]
+
+
+def create_lab_run(run_id: str, snapshot: dict) -> None:
+    _exec("INSERT INTO assessment_lab_runs(id,input_json) VALUES (?,?)", (run_id, json.dumps(snapshot)))
+
+
+def get_lab_run(run_id: str) -> dict | None:
+    rows = _query("SELECT input_json,report_json FROM assessment_lab_runs WHERE id=?", (run_id,))
+    if not rows:
+        return None
+    return {
+        "snapshot": json.loads(rows[0]["input_json"]),
+        "report": json.loads(rows[0]["report_json"]) if rows[0]["report_json"] else None,
+    }
+
+
+def save_lab_report(run_id: str, report: dict) -> None:
+    _exec("UPDATE assessment_lab_runs SET report_json=? WHERE id=?", (json.dumps(report), run_id))
 
 
 def claim_assessment(session_id: str) -> str | None:
