@@ -1,5 +1,6 @@
 {
   "id": "friendly_sociable",
+  "identity": {"name": "Michael Bennett", "age": 52},
   "version": 1,
   "label": "Friendly and sociable",
   "description": "An approachable, warm person who enjoys friendly conversation and wants to cooperate with the appointment.",

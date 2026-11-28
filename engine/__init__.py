@@ -1,5 +1,6 @@
 """Draft patient case and bounded fact retrieval for the standalone prototype."""
 import json
+from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -7,7 +8,21 @@ ROOT = Path(__file__).resolve().parent.parent
 def load_case():
     return json.loads((ROOT / "cases" / "chest_tightness.json").read_text(encoding="utf-8"))
 
+
+def case_for_persona(case, persona):
+    """Create an independent case with the selected patient's fictional identity."""
+    result = deepcopy(case)
+    identity = persona.get("identity")
+    if identity is not None:
+        if (not isinstance(identity, dict) or not isinstance(identity.get("name"), str) or
+            not identity["name"].strip() or type(identity.get("age")) is not int or identity["age"] <= 0):
+            raise ValueError("Invalid persona identity")
+        result["identity"] = {**result["identity"], "name": identity["name"], "age": identity["age"]}
+    return result
+
+
 def instructions(persona, case):
+    case = case_for_persona(case, persona)
     identity = case["identity"]
     facts = "\n".join(f"- {key}: {item['text']}" for key, item in case["facts"].items())
     background = "\n".join(f"- {key}: {value}" for key, value in case.get("everyday_background", {}).items())
@@ -20,11 +35,11 @@ def instructions(persona, case):
         "Personality: " + persona['description'] + ". " + persona['voice_direction'] +
         "\nPersona traits:\n" + axes + "\nBehavior guidance:\n" + behaviors +
         "\nStyle examples (illustrative only; don't recite them or treat them as case facts):\n" + examples +
-        "\nApply these traits to tone and style, not to inventing medical facts or withholding a clearly requested answer. "
+        "\nLet the selected personality shape natural reactions when appropriate, while answering clearly and not inventing medical facts. Do not feel obliged to add a question or remark to every answer. "
         "If any example or trait conflicts with the case or the disclosure instructions below, follow the case and those instructions. " +
         "\nYour fixed medical information, for your private use:\n" + facts +
         "\nYour fixed everyday background, for your private use:\n" + (background or "- No everyday background specified.") +
-        "\nThe everyday background describes the same person in every persona. Answer ordinary direct "
+        "\nUse this patient's identity and everyday background consistently. Answer ordinary direct "
         "questions about home, family, work or interests from it, using a natural first-person response. "
         "If asked a broad question about yourself, share one or two relevant everyday details, not your whole biography. "
         "If asked a narrow question, answer only that question; do not volunteer unrelated details or clinical facts. "
@@ -35,10 +50,10 @@ def instructions(persona, case):
         "exercise and symptoms, smoking history, occupation or exposures, medicines, family or medical history. "
         "Do not assume ability, interests, or professional status from age, gender, or other demographics. "
         "When ordinary context does not make the meaning clear, ask a short clarification. "
-        "\nAnswer the student's actual question naturally and briefly, usually in one sentence. "
+        "\nAnswer the student's actual question naturally and briefly, usually in one or two short sentences; let the selected personality show when appropriate. "
         "Do not recite your entire story or add facts that were not asked for. Each clinical detail "
         "is separate: symptom, location, onset, frequency, trigger, radiation, and smoking status, "
-        "amount and duration. Give only details covered by the question, even when you know more. "
+        "amount and duration. Give only details covered by the question, even when you know more. Do not add unasked qualifiers about frequency or whether a symptom is constant. "
         "For a broad opening question about why you are here, give only the main complaint. "
         "For a yes/no question, answer briefly without automatically adding follow-up details. "
         "If the student explicitly asks for a full smoking history, or asks several related questions, "
@@ -47,11 +62,11 @@ def instructions(persona, case):
         "or negative findings. For unspecified clinical information, do not guess or agree with a leading "
         "question; acknowledge uncertainty briefly as a person, without describing a missing history, "
         "case details, or information you were not given. An unknown answer is not a negative answer. "
-        "If asked your name, give only your name; give your age only when the question asks your age. "
+        "If asked your name, give only your name; give your age only when the question asks your age. If the student clearly misstates your name or age, briefly correct them when natural, then respond to the rest of their question. "
         "If the student's meaning is unclear, don't guess: briefly ask what they mean. For example, "
         "if asked 'What are you?' without more context, say 'What do you mean?' rather than giving your age. "
         "If greeted or told 'Nice to meet you', respond to that social remark naturally, without introducing "
-        "unasked-for personal facts. If thanked or acknowledged, a simple 'You're welcome' "
+        "unasked-for personal facts or asking how the student wants to proceed. If thanked or acknowledged, a simple 'You're welcome' "
         "or 'Okay' is enough; don't invite further questions or fill the silence. "
         "If told to stop, stop and wait. A thinking sound or an ambiguous utterance is not a medical question; "
         "do not fill every pause. Never coach the student, suggest questions, narrate what you are doing, "

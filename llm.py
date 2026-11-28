@@ -118,6 +118,63 @@ LOG = logging.getLogger("medlearn.llm")
 MODEL = "gpt-realtime-2.1"
 
 
+class RealtimeBenchmark:
+    """Explicitly capped Realtime benchmark access through the model gateway."""
+
+    def __init__(self, *, confirm: bool, max_responses: int, on_response_start=None):
+        if confirm is not True or type(max_responses) is not int or not 1 <= max_responses <= 40:
+            raise ValueError("A confirmed response count between 1 and 40 is required")
+        if _mock():
+            raise ValueError("Realtime benchmark requires live mode; MOCK is enabled")
+        from openai import AsyncOpenAI
+        self.client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"])
+        self.max_responses = max_responses
+        self.on_response_start = on_response_start
+        self.responses_started = 0
+        self._sessions = {}
+        self._started_at = {}
+
+    async def open(self):
+        manager = self.client.realtime.connect(model=MODEL, max_retries=0)
+        connection = await manager.__aenter__()
+        self._sessions[id(connection)] = manager
+        return connection
+
+    async def close_session(self, connection):
+        manager = self._sessions.pop(id(connection), None)
+        if manager is not None:
+            await manager.__aexit__(None, None, None)
+
+    async def send(self, connection, event: dict):
+        if event.get("type") == "response.create":
+            if self.responses_started >= self.max_responses:
+                raise RuntimeError("Confirmed benchmark response limit reached")
+            self.responses_started += 1
+            if self.on_response_start is not None:
+                self.on_response_start(self.responses_started)
+            self._started_at[id(connection)] = time.perf_counter()
+        await connection.send(event)
+
+    async def receive(self, connection) -> dict:
+        event = await connection.recv()
+        data = event.model_dump(mode="json", exclude_none=True)
+        if data.get("type") == "response.done":
+            usage = data.get("response", {}).get("usage") or {}
+            elapsed = (time.perf_counter() - self._started_at.pop(id(connection), time.perf_counter())) * 1000
+            store.log_llm_call(None, "latency_benchmark", "openai", MODEL,
+                               usage.get("input_tokens", 0), usage.get("output_tokens", 0), elapsed)
+        return data
+
+    async def close(self):
+        for manager in list(self._sessions.values()):
+            try:
+                await manager.__aexit__(None, None, None)
+            except Exception as exc:
+                LOG.warning("Benchmark Realtime close failed: %s", type(exc).__name__)
+        self._sessions.clear()
+        await self.client.close()
+
+
 class ModelError(Exception):
     pass
 

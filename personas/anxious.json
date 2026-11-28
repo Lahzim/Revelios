@@ -1,5 +1,6 @@
 {
   "id": "anxious_talker",
+  "identity": {"name": "James Carter", "age": 61},
   "version": 2,
   "label": "Anxious and talkative",
   "description": "An expressive person who is uneasy about the appointment and what the chest tightness could mean, and appreciates a clear, calm explanation.",
