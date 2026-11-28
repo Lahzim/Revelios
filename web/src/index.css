@@ -1,1 +1,177 @@
 @import "tailwindcss";
+
+/* Revelios tokens, from web/design-ref/README.md. `static` emits every variable, so screens can use
+   var(--color-*) inline (e.g. SVG fill) even when no utility class references the token. */
+@theme static {
+  /* Brand */
+  --color-primary: #533afd;
+  --color-primary-deep: #4434d4;
+  --color-primary-press: #2e2b8c;
+  --color-primary-soft: #665efd;
+  --color-pale: #b9b9f9;
+  --color-pale-soft: #e9e6ff;
+  --color-brand-dark: #1c1e54;
+
+  /* Text */
+  --color-ink: #0d253d;
+  --color-ink-secondary: #273951;
+  --color-ink-mute: #64748d;
+  --color-ink-faint: #8a97a8; /* placeholder ink, paperclip; used across the designs, not in README */
+
+  /* Surfaces and lines */
+  --color-canvas: #ffffff;
+  --color-canvas-soft: #f6f9fc;
+  --color-canvas-cream: #f5e9d4;
+  --color-hairline: #e3e8ee;
+  --color-hairline-input: #a8c3de;
+
+  /* Mesh only */
+  --color-ruby: #ea2261;
+  --color-magenta: #f96bee;
+
+  /* Patient folder */
+  --color-folder: #f5e9d4;
+  --color-folder-tab: #e8d6b5;
+  --color-folder-photo: #efe4cf;
+  --color-folder-silhouette: #c9b48e;
+  --color-folder-locked: #dfe6ee;
+  --color-folder-locked-tab: #cfd8e3;
+  --color-folder-locked-photo: #e3e8ee;
+  --color-folder-locked-silhouette: #c3cdd9;
+  --color-paper: #fffdf8;
+  --color-paper-line: #eadfcb;
+
+  /* Type */
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-hand: Caveat, cursive;
+
+  /* Radii (buttons are always rounded-full) */
+  --radius-input: 6px;
+  --radius-paper: 3px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-sheet: 20px;
+
+  /* Shadows */
+  --shadow-card: 0 8px 24px rgba(0, 55, 112, 0.08), 0 2px 6px rgba(0, 55, 112, 0.04);
+  --shadow-lift: 0 12px 32px rgba(0, 55, 112, 0.12);
+  --shadow-soft: 0 1px 3px rgba(0, 55, 112, 0.08);
+  --shadow-folder: 0 18px 40px rgba(0, 55, 112, 0.18);
+  --shadow-folder-flat: 0 8px 24px rgba(0, 55, 112, 0.12), 0 2px 6px rgba(0, 55, 112, 0.06);
+  --shadow-sheet: 0 24px 50px rgba(0, 55, 112, 0.22);
+  --shadow-paper: 0 2px 6px rgba(0, 0, 0, 0.08);
+  --shadow-knob: 0 1px 3px rgba(0, 55, 112, 0.2);
+  --shadow-ring: 0 0 0 3px rgba(83, 58, 253, 0.15);
+
+  --ease-smooth: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Animations: `animate-<name>`. Override delay with [animation-delay:...] or style. */
+  --animate-drift1: drift1 20s ease-in-out infinite;
+  --animate-drift2: drift2 24s ease-in-out infinite;
+  --animate-drift3: drift3 26s ease-in-out infinite;
+  --animate-rise: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-word: word 0.4s ease-out both;
+  --animate-sweep: sweep 0.9s cubic-bezier(0.4, 0, 0.2, 1) 2.2s both;
+  --animate-bar: bar 0.9s ease-in-out infinite;
+  --animate-draw: draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+  --animate-halo: halo 1.8s ease-out infinite;
+  --animate-talk-ring: talk-ring 1.4s ease-out infinite;
+  --animate-deal: deal 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-in-right: in-right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-highlight: highlight 1.6s ease-out both;
+  --animate-sheet: sheet 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-bar-fill: bar-fill 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
+  --animate-dot: dot 1.2s infinite;
+  --animate-play: play 12s linear both;
+  --animate-toast: toast 2.2s ease both;
+  --animate-pop: pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Keyframes live outside @theme so they are always emitted. Names follow the designs, except
+   pulse -> talk-ring (Tailwind ships its own `pulse`), fill -> bar-fill, inR -> in-right, hl -> highlight. */
+@keyframes drift1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(120px, 50px) scale(1.12); } }
+@keyframes drift2 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-140px, 40px); } }
+@keyframes drift3 { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(80px, -50px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes word { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
+@keyframes sweep { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes bar { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+@keyframes draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
+@keyframes halo { 0% { box-shadow: 0 0 0 0 rgba(83, 58, 253, 0.35); } 100% { box-shadow: 0 0 0 10px rgba(83, 58, 253, 0); } }
+@keyframes talk-ring { 0% { box-shadow: 0 0 0 0 rgba(83, 58, 253, 0.35); } 100% { box-shadow: 0 0 0 36px rgba(83, 58, 253, 0); } }
+@keyframes deal { from { opacity: 0; transform: translateY(80px); } to { opacity: 1; transform: none; } }
+@keyframes in-right { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes highlight { from { background: #e9e6ff; } to { background: transparent; } }
+@keyframes sheet { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes bar-fill { from { width: 0; } }
+@keyframes dot { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+@keyframes play { from { width: 0; } to { width: 100%; } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 15%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+
+/* Frosted panel. Designs use .74-.8 alpha: override with [--glass-alpha:.74]. */
+@utility glass {
+  background: rgb(255 255 255 / var(--glass-alpha, 0.8));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-card);
+}
+
+/* Folder flip (ChoosePatient): put `flip` on the rotating element, `face` on both sides. */
+@utility flip {
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-style: preserve-3d;
+}
+@utility face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@utility rounded-folder {
+  border-radius: 4px 14px 14px 14px;
+}
+
+/* Home: highlighter sweep behind a row, and a drawn SVG line. */
+@utility sweep {
+  background-image: linear-gradient(#e9e6ff, #e9e6ff);
+  background-repeat: no-repeat;
+  animation: var(--animate-sweep);
+}
+@utility draw {
+  stroke-dasharray: 1200;
+  animation: var(--animate-draw);
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--color-canvas-soft);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 300;
+    font-feature-settings: 'ss01';
+  }
+  a { color: var(--color-primary); }
+  a:hover { color: var(--color-primary-press); }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--color-primary) !important;
+    box-shadow: var(--shadow-ring);
+  }
+  input[type='range'] { accent-color: var(--color-primary); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
