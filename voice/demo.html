@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bedside voice demo</title>
+<style>body{font:16px system-ui;max-width:850px;margin:2rem auto;padding:0 1rem;background:#f5f8fb;color:#1b2738}section{background:white;border:1px solid #d9e1e8;border-radius:10px;padding:1rem;margin:1rem 0}button,select,input{font:inherit;padding:.55rem;border:1px solid #aab7c5;border-radius:6px}button:disabled{opacity:.5}#conversation{height:280px;overflow:auto;white-space:pre-wrap}#conversation div{padding:.5rem;border-bottom:1px solid #eef1f4}.error{color:#a21d27}#log{max-height:200px;overflow:auto;font:13px monospace}form{display:flex;gap:.5rem}input{flex:1;min-width:0}</style></head>
+<body>
+<h1>Bedside voice demo</h1><p>Shared FastAPI session · demonstration case is not medically reviewed. Text transcripts are stored in the local session database. Five-minute limit; this is not a spending cap.</p>
+<section><label>Patient <select id="persona"><option value="reserved">Reserved, downplays concerns</option><option value="anxious">Anxious and talkative</option></select></label> <button id="connect">Start session</button> <button id="end" disabled>End session</button> <button id="mic" disabled>Mute microphone</button><p id="status">Not connected</p></section>
+<section><div id="conversation" aria-live="polite"></div><form id="form"><input id="message" placeholder="Type a question" maxlength="4000"><button id="send" disabled>Send</button></form><audio id="audio" autoplay></audio><p>Allow microphone access and speak naturally or type. A headset helps reduce echo.</p></section>
+<section><strong>Activity and errors</strong><div id="log" aria-live="polite"></div></section>
+<script>
+const $ = id => document.getElementById(id);
+let active = null;
+
+function log(text, error = false) {
+  const d = document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + ' ' + text;
+  if (error) d.className = 'error';
+  $('log').prepend(d);
+}
+function state(s) {
+  const ready = !!s && s.ready && !s.stopping;
+  $('send').disabled = !ready;
+  $('mic').disabled = !ready;
+  $('end').disabled = !s || s.stopping;
+  $('connect').disabled = !!s;
+  $('persona').disabled = !!s;
+  $('status').textContent = !s ? 'Not connected' : ready ? 'Connected · shared session' : 'Connecting…';
+}
+function display(role, text, idx) {
+  const d = document.createElement('div');
+  d.textContent = role + ': ' + text;
+  if (idx) {
+    d.dataset.turn = String(idx);
+    d.dataset.role = role === 'Student' ? '0' : '1';
+    const next = [...$('conversation').children].find(node => node.dataset.turn &&
+      (+node.dataset.turn > idx || (+node.dataset.turn === idx && +node.dataset.role > +d.dataset.role)));
+    $('conversation').insertBefore(d, next || null);
+  } else $('conversation').append(d);
+  $('conversation').scrollTop = $('conversation').scrollHeight;
+}
+async function post(url, body, options = {}) {
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:AbortSignal.timeout(10000), ...options});
+  const data = await r.json();
+  if (!r.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Request failed (HTTP ' + r.status + ')');
+  return data;
+}
+function queueRecord(s, role, text, idx) {
+  if (!idx) { s.incomplete = true; log('Transcript could not be matched to a turn; not saved.', true); return; }
+  const id = s.id;
+  s.posts = s.posts.then(() => post('/sessions/' + encodeURIComponent(id) + '/' + (role === 'student' ? 'turn' : 'patient_turn'), {text, turn_idx:idx}))
+    .catch(e => { s.incomplete = true; log('Transcript could not be saved: ' + e.message, true); });
+}
+function saveStudent(s, itemId, text) {
+  const idx = s.inputItems.get(itemId);
+  if (!idx) { s.earlyTranscripts.set(itemId, text); return; }
+  s.pendingInputs.delete(itemId);
+  display('Student', text, idx);
+  queueRecord(s, 'student', text, idx);
+}
+function onEvent(s, event) {
+  let e; try { e = JSON.parse(event.data); } catch { s.incomplete = true; log('Unreadable Realtime event.', true); return; }
+  switch (e.type) {
+    case 'session.created': log('Realtime session created.'); break;
+    case 'session.updated': log('Realtime session configured.'); break;
+    case 'input_audio_buffer.speech_started': log('Student speech detected.'); break;
+    case 'input_audio_buffer.speech_stopped': s.speechStoppedAt = performance.now(); log('Student stopped speaking.'); break;
+    case 'input_audio_buffer.committed': {
+      const idx = ++s.nextTurn; s.currentTurn = idx; s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx); s.pendingInputs.add(e.item_id);
+      if (s.earlyTranscripts.has(e.item_id)) { const text=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,text); }
+      break;
+    }
+    case 'output_audio_buffer.started':
+      if (s.speechStoppedAt !== null) { log('Speech-stop to audio-start event: ' + Math.round(performance.now()-s.speechStoppedAt) + ' ms (approximate).'); s.speechStoppedAt=null; }
+      break;
+    case 'conversation.item.input_audio_transcription.completed':
+      if (e.item_id && e.transcript) saveStudent(s, e.item_id, e.transcript);
+      else { s.incomplete=true; log('Student transcription was empty or missing an item ID.',true); }
+      break;
+    case 'conversation.item.input_audio_transcription.failed':
+      s.pendingInputs.delete(e.item_id); s.incomplete=true; log('Input transcription failed.',true); break;
+    case 'response.created':
+      if (e.response?.id && s.pendingTurns.length === 1) s.responseTurns.set(e.response.id, s.pendingTurns.shift());
+      else { s.incomplete=true; s.pendingTurns=[]; log('Could not unambiguously associate a patient response with a question.',true); }
+      log('Patient response started.'); break;
+    case 'response.output_audio_transcript.done':
+      if (e.response_id && e.transcript) s.responseText.set(e.response_id, e.transcript);
+      else { s.incomplete=true; log('Patient transcript missing response ID or text.',true); }
+      break;
+    case 'response.done': {
+      const response=e.response||{}, idx=s.responseTurns.get(response.id), text=s.responseText.get(response.id);
+      const usage=response.usage;
+      log('Patient response ' + (response.status || 'completed') + (usage ? ' · input tokens ' + usage.input_tokens + ', output tokens ' + usage.output_tokens : ''));
+      if (response.status === 'completed' && text && idx) { display('Patient',text,idx); queueRecord(s,'patient',text,idx); }
+      else if (response.status !== 'completed' || !text || !idx) {
+        s.incomplete=true;
+        if (text) display('Patient (interrupted or unverified)',text,idx);
+        log('Patient transcript not saved as a complete answer; response was interrupted, incomplete or unassociated.',true);
+      }
+      s.responseText.delete(response.id); s.responseTurns.delete(response.id);
+      break;
+    }
+    case 'error': s.incomplete=true; log('OpenAI error: ' + (e.error?.message || 'unknown error'), true); break;
+  }
+}
+async function finish(s, reason) {
+  if (!s || s.stopping) return;
+  s.stopping=true; s.ready=false; clearTimeout(s.timer); s.abort.abort();
+  if (s.dc) { s.dc.onclose=null; s.dc.close(); }
+  if (s.pc) { s.pc.onconnectionstatechange=null; s.pc.close(); }
+  if (s.stream) s.stream.getTracks().forEach(t => t.stop());
+  if (active === s) { active=null; $('audio').srcObject=null; $('mic').textContent='Mute microphone'; state(null); }
+  if (reason) log(reason);
+  if (s.pendingInputs.size || s.earlyTranscripts.size || s.responseText.size || s.pendingTurns.length || s.responseTurns.size) s.incomplete=true;
+  if (s.id) {
+    await s.posts;
+    try {
+      const report=await post('/sessions/'+encodeURIComponent(s.id)+'/end', {diagnosis:'',reflection:{},transcript_complete:s.incomplete ? false : null});
+      log(s.incomplete ? 'Session ended; transcript is incomplete. Feedback is not yet implemented.' :
+        (report.stub ? 'Session ended. Feedback is not yet implemented; transcript completeness has not been verified.' : 'Session ended.'));
+      if(report.voice_cleanup==='pending')log('Voice call cleanup is pending on the server; check server logs for failures.');
+      if(report.voice_cleanup==='failed'||report.voice_cleanup==='unavailable')log('Unable to confirm server-side call cleanup. Check server logs and usage.',true);
+    } catch (e) { log('Could not close session: '+e.message,true); }
+  }
+}
+$('connect').onclick=async()=>{
+  if (active) return;
+  const s={ready:false,stopping:false,id:null,stream:null,pc:null,dc:null,abort:new AbortController(),posts:Promise.resolve(),incomplete:false,nextTurn:0,currentTurn:0,pendingTurns:[],inputItems:new Map(),earlyTranscripts:new Map(),pendingInputs:new Set(),responseTurns:new Map(),responseText:new Map(),speechStoppedAt:null};
+  active=s; $('conversation').replaceChildren(); state(s);
+  s.timer=setTimeout(()=>{s.incomplete=true;finish(s,'Setup timed out. A pending upstream call will be ended if possible.');},30000);
+  try {
+    s.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    if (s.stopping) { s.stream.getTracks().forEach(t=>t.stop()); return; }
+    s.pc=new RTCPeerConnection();
+    s.pc.ontrack=e=>{if(s.stopping)return;$('audio').srcObject=e.streams[0];$('audio').play().catch(()=>log('Audio playback blocked.',true));log('Patient audio track received.')};
+    s.pc.onconnectionstatechange=()=>{if(!s.stopping&&s.pc.connectionState==='failed'){s.incomplete=true;finish(s,'Voice connection failed.')}};
+    s.stream.getAudioTracks().forEach(track=>s.pc.addTrack(track,s.stream));
+    s.dc=s.pc.createDataChannel('oai-events');
+    s.dc.onopen=()=>{if(s.stopping)return;clearTimeout(s.timer);s.ready=true;state(s);log('Realtime connected. Microphone active.');s.timer=setTimeout(()=>finish(s,'Five-minute session limit reached.'),300000)};
+    s.dc.onclose=()=>{if(!s.stopping){s.incomplete=true;finish(s,'Realtime data channel closed.')}};
+    s.dc.onerror=()=>{s.incomplete=true;log('Realtime data channel error.',true)};
+    s.dc.onmessage=e=>onEvent(s,e);
+    const offer=await s.pc.createOffer(); if(s.stopping)return;
+    await s.pc.setLocalDescription(offer); if(s.stopping)return;
+    const session=await post('/sessions',{student_id:'demo-student',case_id:'chest_tightness_draft',persona_id:$('persona').value,mode:'voice'});
+    s.id=session.session_id;
+    if(s.stopping){await post('/sessions/'+encodeURIComponent(s.id)+'/end',{diagnosis:'',reflection:{},transcript_complete:false});return}
+    log('Shared session created. Connecting to Realtime…');
+    const result=await post('/voice/realtime',{session_id:s.id,sdp:offer.sdp},{signal:s.abort.signal});
+    if(s.stopping)return;
+    await s.pc.setRemoteDescription({type:'answer',sdp:result.sdp});
+    log('Session accepted using '+result.model+'.');
+  } catch(e) { if(!s.stopping){s.incomplete=true;log('Could not start session: '+e.message,true);await finish(s);} }
+};
+$('end').onclick=()=>finish(active,'Session ended.');
+$('mic').onclick=()=>{const s=active;if(!s?.stream)return;const track=s.stream.getAudioTracks()[0];track.enabled=!track.enabled;$('mic').textContent=track.enabled?'Mute microphone':'Unmute microphone';log(track.enabled?'Microphone unmuted.':'Microphone muted.')};
+$('form').onsubmit=e=>{e.preventDefault();const s=active,text=$('message').value.trim();if(!text||!s?.ready||s.dc.readyState!=='open')return;const idx=++s.nextTurn;s.currentTurn=idx;s.pendingTurns.push(idx);s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));s.dc.send(JSON.stringify({type:'response.create'}));display('Student',text,idx);queueRecord(s,'student',text,idx);$('message').value='';log('Text sent to Realtime.')};
+fetch('/health').then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(()=>log('Shared backend ready.')).catch(e=>log('Backend health check failed: '+e.message,true));
+window.addEventListener('pagehide',()=>{const s=active;if(!s)return;s.stopping=true;s.abort.abort();if(s.stream)s.stream.getTracks().forEach(t=>t.stop());if(s.pc)s.pc.close();if(s.id)navigator.sendBeacon('/sessions/'+encodeURIComponent(s.id)+'/end',new Blob([JSON.stringify({diagnosis:'',reflection:{},transcript_complete:false})],{type:'application/json'}));});
+</script></body></html>

@@ -5,10 +5,11 @@ keeps the paths. Changing a path or field name = tell the team first.
 """
 import asyncio
 import json
+import os
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from engine import core
 
@@ -34,6 +35,7 @@ class RecallIn(BaseModel):  # PROVISIONAL
 
 class TextIn(BaseModel):  # PROVISIONAL
     text: str
+    turn_idx: int | None = Field(default=None, ge=1, le=100000)
 
 
 def _require(session_id: str) -> None:
@@ -45,13 +47,21 @@ def _require(session_id: str) -> None:
 
 @router.post("/sessions", response_model=CreateSessionOut)
 def create_session(body: CreateSessionIn) -> CreateSessionOut:
-    s = core.create_session(body.student_id, body.case_id, body.persona_id, body.mode)
-    return CreateSessionOut(session_id=s["id"], instructions=core.patient_instructions(s["id"]), voice="cedar")
+    try:
+        s = core.create_session(body.student_id, body.case_id, body.persona_id, body.mode)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    # Keep the provisional field for compatibility, but never send hidden case facts to the learner.
+    return CreateSessionOut(session_id=s["id"], instructions="", voice=s["voice"])
 
 
 @router.post("/sessions/{session_id}/recall")
 def recall(session_id: str, body: RecallIn) -> dict:
     _require(session_id)
+    # There is no authenticated trusted-tool caller yet. The voice model uses a direct prompt,
+    # so exposing this route would allow a learner to retrieve hidden case details.
+    if os.getenv("MOCK", "0") != "1":
+        raise HTTPException(403, "Recall is unavailable to browser clients until trusted caller authentication exists")
     return core.recall(session_id, body.topic)
 
 
@@ -59,7 +69,7 @@ def recall(session_id: str, body: RecallIn) -> dict:
 def student_turn(session_id: str, body: TextIn) -> dict:
     """Voice mode: P1 forwards the student's transcript here (trust rating happens here later)."""
     _require(session_id)
-    core.record_student(session_id, body.text)
+    core.record_student(session_id, body.text, body.turn_idx)
     return {"ok": True}
 
 
@@ -67,7 +77,7 @@ def student_turn(session_id: str, body: TextIn) -> dict:
 def patient_turn(session_id: str, body: TextIn) -> dict:
     """Voice mode: P1 forwards the patient's spoken transcript here (consistency check happens here later)."""
     _require(session_id)
-    core.record_patient(session_id, body.text)
+    core.record_patient(session_id, body.text, body.turn_idx)
     return {"ok": True}
 
 
@@ -85,12 +95,15 @@ async def events(session_id: str) -> StreamingResponse:
     q = core.subscribe(session_id)
 
     async def gen():
-        yield "event: ready\ndata: {}\n\n"
-        while True:
-            try:
-                ev = await asyncio.wait_for(q.get(), timeout=15)
-                yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
-            except asyncio.TimeoutError:
-                yield ": keep-alive\n\n"
+        try:
+            yield "event: ready\ndata: {}\n\n"
+            while True:
+                try:
+                    ev = await asyncio.wait_for(q.get(), timeout=15)
+                    yield f"event: {ev['type']}\ndata: {json.dumps(ev)}\n\n"
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+        finally:
+            core.unsubscribe(session_id, q)
 
     return StreamingResponse(gen(), media_type="text/event-stream")

@@ -84,7 +84,8 @@ def save_report(session_id: str, report: dict) -> None:
 
 # --- reads (grader, eval, progress) -------------------------------------------
 def get_turns(session_id: str) -> list[dict]:
-    return _query("SELECT * FROM turns WHERE session_id = ? ORDER BY idx, id", (session_id,))
+    return _query("SELECT * FROM turns WHERE session_id = ? "
+                  "ORDER BY idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id", (session_id,))
 
 
 def get_unlocks(session_id: str) -> list[dict]:
