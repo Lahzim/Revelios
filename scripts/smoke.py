@@ -16,6 +16,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
 
+# Keep the mock smoke test independent of any local shared-access configuration.
+os.environ.pop("MEDLEARN_STUDENT_TOKENS", None)
+
 
 def check(cond: bool, msg: str) -> None:
     print(("  ok   " if cond else "  FAIL ") + msg)
@@ -25,7 +28,7 @@ def check(cond: bool, msg: str) -> None:
 
 def main() -> None:
     print("smoke test (MOCK=1)")
-    with TestClient(app) as c:
+    with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 50000)) as c:
         check(c.get("/health").status_code == 200, "health")
         r = c.post("/sessions", json={"mode": "text"})
         check(r.status_code == 200 and "session_id" in r.json(), "create session")

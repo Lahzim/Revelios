@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#ffffff}
+a{color:#533afd}a:hover{color:#2e2b8c}
+button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,40px) scale(1.15)}}
+@keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-140px,60px) scale(.9)}}
+@keyframes drift3{0%,100%{transform:translate(0,0)}50%{transform:translate(80px,-50px)}}
+.m1{animation:drift1 18s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 22s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m3{animation:drift3 26s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}.rise{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes word{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:none}}.w{display:inline-block;animation:word .4s ease-out both}
+@keyframes sweep{from{background-size:0% 100%}to{background-size:100% 100%}}.sweep{background-image:linear-gradient(#e9e6ff,#e9e6ff);background-repeat:no-repeat;animation:sweep .9s cubic-bezier(.4,0,.2,1) 2.2s both}
+@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}.wv span{animation:bar .9s ease-in-out infinite;transform-origin:bottom}.wv span:nth-child(2n){animation-delay:.15s}.wv span:nth-child(3n){animation-delay:.3s}
+@keyframes draw{from{stroke-dashoffset:1200}to{stroke-dashoffset:0}}.draw{stroke-dasharray:1200;animation:draw 1.6s cubic-bezier(.4,0,.2,1) .4s both}
+.tab{transition:color .2s,background-color .2s,box-shadow .2s}.lift{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}.lift:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(0,55,112,.12)}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #ffffff; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; position: relative; overflow: hidden">
+  <svg aria-hidden="true" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 560px">
+    <defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"></feGaussianBlur></filter></defs>
+    <g filter="url(#blur)" opacity="0.9">
+      <circle class="m1" cx="180" cy="80" r="240" fill="#f5e9d4"></circle>
+      <circle class="m2" cx="620" cy="40" r="230" fill="#f96bee" opacity="0.55"></circle>
+      <circle class="m3" cx="980" cy="120" r="260" fill="#665efd" opacity="0.75"></circle>
+      <circle class="m1" cx="1320" cy="40" r="220" fill="#ea2261" opacity="0.45"></circle>
+      <circle class="m2" cx="420" cy="260" r="180" fill="#b9b9f9" opacity="0.7"></circle>
+    </g>
+  </svg>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 380px; height: 200px; background: linear-gradient(rgba(255,255,255,0), #ffffff)"></div>
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+    <span style="font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</span>
+    <nav style="display: flex; align-items: center; gap: 8px">
+      <a href="D-Login.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 16px; color: #0d253d; text-decoration: none; font-size: 15px; font-weight: 400">Sign in</a>
+      <a href="D-Login.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 9999px; background: #1c1e54; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 400">Get started</a>
+    </nav>
+  </header>
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 40px 24px 48px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+    <section style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+      <span class="rise" style="align-self: flex-start; padding: 4px 10px; border-radius: 9999px; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 400; color: #4434d4">History-taking practice · voice patients</span>
+      <h1 class="rise" style="margin: 0; font-size: 56px; font-weight: 300; line-height: 1.03; letter-spacing: -1.4px; animation-delay: .08s">Practise the conversation before the real one.</h1>
+      <p class="rise" style="margin: 0; max-width: 480px; font-size: 18px; line-height: 1.5; color: #273951; animation-delay: .16s">An AI patient who only tells the truth when you ask well. Feedback with the exact quotes. Your supervisor follows along.</p>
+      <div class="rise" style="display: flex; flex-wrap: wrap; gap: 12px; animation-delay: .24s">
+        <a href="D-Login.dc.html" style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 400">Start practising <span aria-hidden="true">→</span></a>
+        <a href="D-Practise.dc.html" style="display: flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; text-decoration: none; font-size: 16px; font-weight: 400">See a session</a>
+      </div>
+    </section>
+    <section aria-label="Product tour" class="rise" style="flex: 1 1 520px; min-width: 0; animation-delay: .2s">
+      <div role="tablist" aria-label="Tour steps" style="display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 9999px; background: rgba(255,255,255,.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 1px 3px rgba(0,55,112,.08)">
+        <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+          <button type="button" role="tab" class="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 0; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; background: {{ t.bg }}; color: {{ t.fg }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+      <div class="lift" style="border-radius: 16px; background: rgba(255,255,255,.78); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 8px 24px rgba(0,55,112,.08), 0 2px 6px rgba(0,55,112,.04); padding: 24px; min-height: 340px; box-sizing: border-box">
+        <sc-if value="{{ isPractise }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; justify-content: space-between; font-size: 13px; color: #64748d"><span>Klaus, 58 · truck driver</span><span style="font-feature-settings: 'tnum'">00:19</span></div>
+            <div style="display: flex; align-items: center; gap: 16px">
+              <div aria-hidden="true" style="flex: none; width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg,#b9b9f9,#f5e9d4)"></div>
+              <div class="wv" aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 28px"><span style="width: 3px; height: 26px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 16px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 28px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 12px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 22px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 18px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 26px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 10px; border-radius: 2px; background: #533afd"></span></div>
+            </div>
+            <p style="margin: 0; font-size: 22px; font-weight: 300; line-height: 1.35; letter-spacing: -0.22px">“<span class="w" style="animation-delay:.2s">A</span> <span class="w" style="animation-delay:.32s">tightness</span> <span class="w" style="animation-delay:.44s">in</span> <span class="w" style="animation-delay:.56s">my</span> <span class="w" style="animation-delay:.68s">chest.</span> <span class="w" style="animation-delay:.9s">Mostly</span> <span class="w" style="animation-delay:1.02s">on</span> <span class="w" style="animation-delay:1.14s">the</span> <span class="w" style="animation-delay:1.26s">stairs</span> <span class="w" style="animation-delay:1.38s">at</span> <span class="w" style="animation-delay:1.5s">the</span> <span class="w" style="animation-delay:1.62s">depot.”</span></p>
+            <div style="border-top: 1px solid #e3e8ee; padding-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+              <div class="sweep" style="display: flex; justify-content: space-between; padding: 6px 8px; margin: 0 -8px; border-radius: 6px"><span style="font-weight: 400">Presenting complaint</span><span style="color: #4434d4; font-weight: 400">filled · partial</span></div>
+              <div style="display: flex; justify-content: space-between; color: #64748d"><span>Past medical history</span><span>not asked yet</span></div>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isAssess }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <span style="font-size: 13px; color: #64748d">Feedback · with evidence</span>
+            <div class="rise" style="padding: 14px; border-radius: 12px; background: #f6f9fc; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 15px; font-weight: 400">Covered · presenting complaint</span><span style="font-size: 14px; color: #273951">“A tightness in my chest…” · turn 4</span></div>
+            <div class="rise" style="padding: 14px; border-radius: 12px; background: #f5e9d4; display: flex; flex-direction: column; gap: 4px; animation-delay: .1s"><span style="font-size: 15px; font-weight: 400">Needs review · smoking</span><span style="font-size: 14px; color: #273951">“Now and then.” — ask for the amount next time</span></div>
+            <div class="rise" style="padding: 14px; border-radius: 12px; border: 1px dashed #a8c3de; color: #273951; font-size: 14px; animation-delay: .2s">Missed topics appear after the session — from the case file.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isReflect }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 18px">
+            <span style="font-size: 13px; color: #64748d">Progress with Klaus</span>
+            <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 56px; font-weight: 300; letter-spacing: -1.4px; font-feature-settings: 'tnum'">2</span><span style="font-size: 20px; font-weight: 300; color: #64748d">of 8 history sections explored</span></div>
+            <svg viewBox="0 0 480 60" role="img" aria-label="Sections explored over sessions" style="width: 100%; height: 60px"><path class="draw" d="M0 52 C 80 50, 120 44, 160 40 S 260 30, 320 22 S 420 10, 480 6" fill="none" stroke="#533afd" stroke-width="2.5" stroke-linecap="round"></path></svg>
+            <span style="font-size: 14px; color: #273951">Three reflection questions after every patient keep the loop honest.</span>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+  </main>
+  <section style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 8px 24px 40px">
+    <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid #e3e8ee">
+      <li style="flex: 1 1 260px; padding: 20px 24px 0 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #533afd; font-feature-settings: 'tnum'">01</span><span style="font-size: 18px">Practise with AI patients</span><span style="font-size: 15px; color: #64748d">Speak — the patient answers.</span></li>
+      <li style="flex: 1 1 260px; padding: 20px 24px 0 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #533afd; font-feature-settings: 'tnum'">02</span><span style="font-size: 18px">Assess</span><span style="font-size: 15px; color: #64748d">Evidence-based feedback.</span></li>
+      <li style="flex: 1 1 260px; padding: 20px 24px 0 0; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #533afd; font-feature-settings: 'tnum'">03</span><span style="font-size: 18px">Reflect</span><span style="font-size: 15px; color: #64748d">Three questions, then progress.</span></li>
+    </ol>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'practise' }; }
+  renderVals() {
+    const t = this.state.tab;
+    const tabs = [['practise', 'Practise'], ['assess', 'Assess'], ['reflect', 'Reflect']].map(([id, label]) => ({ label,
+      on: t === id ? 'true' : 'false', bg: t === id ? '#533afd' : 'transparent', fg: t === id ? '#ffffff' : '#273951', pick: () => this.setState({ tab: id }) }));
+    return { tabs, isPractise: t === 'practise', isAssess: t === 'assess', isReflect: t === 'reflect' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Feedback</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(130px,40px) scale(1.12)}}@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-150px,50px)}}
+.m1{animation:drift1 20s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 24s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}.rise{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.acc{display:grid;transition:grid-template-rows .35s cubic-bezier(.2,.8,.2,1)}.acc>div{overflow:hidden}
+.row{transition:background-color .2s,transform .2s}.row:hover{transform:translateX(3px)}
+@keyframes fill{from{width:0}}.fill{animation:fill 1.2s cubic-bezier(.2,.8,.2,1) .3s both}
+@keyframes bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}.wv span{animation:bar .9s ease-in-out infinite;transform-origin:bottom}.wv span:nth-child(2n){animation-delay:.15s}
+@keyframes dot{0%,80%,100%{opacity:.2}40%{opacity:1}}.dots span{animation:dot 1.2s infinite}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1500px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden">
+  <svg aria-hidden="true" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 520px">
+    <defs><filter id="bf" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"></feGaussianBlur></filter></defs>
+    <g filter="url(#bf)"><circle class="m1" cx="220" cy="60" r="240" fill="#f5e9d4"></circle><circle class="m2" cx="720" cy="40" r="240" fill="#b9b9f9"></circle><circle class="m1" cx="1180" cy="90" r="250" fill="#665efd" opacity=".6"></circle><circle class="m2" cx="1400" cy="20" r="180" fill="#ea2261" opacity=".35"></circle></g>
+  </svg>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 320px; height: 200px; background: linear-gradient(rgba(246,249,252,0), #f6f9fc)"></div>
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 18px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+    <span style="font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</span>
+    <nav class="glass" aria-label="Finish steps" style="display: flex; gap: 4px; padding: 4px; border-radius: 9999px">
+      <sc-for list="{{ steps }}" as="s" hint-placeholder-count="3"><button type="button" onClick="{{ s.go }}" aria-current="{{ s.cur }}" style="min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 0; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; background: {{ s.bg }}; color: {{ s.fg }}; transition: background-color .2s">{{ s.label }}</button></sc-for>
+    </nav>
+    <span style="font-size: 14px; color: #273951">Klaus, 58 · session 1</span>
+  </header>
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 24px">
+
+    <sc-if value="{{ isConclusion }}" hint-placeholder-val="{{ false }}">
+      <section class="glass rise" style="max-width: 720px; padding: 32px; border-radius: 16px; display: flex; flex-direction: column; gap: 18px">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 300; letter-spacing: -0.64px">What do you think is going on?</h1>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Most likely diagnosis<input type="text" placeholder="Your working diagnosis" style="min-height: 46px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Which answers point there?<textarea rows="3" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></textarea></label>
+        <button type="button" onClick="{{ toReflection }}" style="align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 16px; font-weight: 400; cursor: pointer">Continue to reflection</button>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isReflection }}" hint-placeholder-val="{{ false }}">
+      <section class="glass rise" style="max-width: 720px; padding: 32px; border-radius: 16px; display: flex; flex-direction: column; gap: 18px">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 300; letter-spacing: -0.64px">Three quick questions</h1>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">1. What went well?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; font: inherit; font-size: 15px"></textarea></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">2. What would you ask differently?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; font: inherit; font-size: 15px"></textarea></label>
+        <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; font-weight: 400; margin-bottom: 8px">3. How confident are you?</legend>
+          <div style="display: flex; gap: 8px"><sc-for list="{{ conf }}" as="c" hint-placeholder-count="5"><button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="width: 48px; height: 48px; border-radius: 9999px; font: inherit; font-size: 15px; font-weight: 400; font-feature-settings: 'tnum'; cursor: pointer; background: {{ c.bg }}; color: {{ c.fg }}; border: 1px solid {{ c.line }}">{{ c.n }}</button></sc-for></div></fieldset>
+        <button type="button" onClick="{{ toFeedback }}" style="align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 16px; font-weight: 400; cursor: pointer">See my feedback</button>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isFeedback }}" hint-placeholder-val="{{ true }}">
+      <section class="rise" style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px">
+        <div style="display: flex; flex-direction: column; gap: 10px; max-width: 760px">
+          <span style="align-self: flex-start; padding: 4px 10px; border-radius: 9999px; background: rgba(255,255,255,.7); font-size: 13px; font-weight: 400; color: #4434d4">Assessment · tutor agent</span>
+          <h1 style="margin: 0; font-size: 48px; font-weight: 300; line-height: 1.1; letter-spacing: -0.96px">Good opening. Two topics found, more still hidden.</h1>
+        </div>
+        <button type="button" class="glass" onClick="{{ toggleListen }}" aria-pressed="{{ listenStr }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 22px; border-radius: 9999px; font: inherit; font-size: 15px; font-weight: 400; color: #0d253d; cursor: pointer">
+          <sc-if value="{{ listening }}" hint-placeholder-val="{{ false }}"><span class="wv" aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 18px"><span style="width: 3px; height: 16px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 10px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 18px; border-radius: 2px; background: #533afd"></span><span style="width: 3px; height: 8px; border-radius: 2px; background: #533afd"></span></span></sc-if>{{ listenLabel }}</button>
+      </section>
+
+      <section style="display: flex; flex-wrap: wrap; gap: 20px">
+        <div class="glass rise" style="flex: 1 1 440px; min-width: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px; animation-delay: .08s">
+          <h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 300; letter-spacing: -0.2px">Covered · with evidence</h2>
+          <sc-for list="{{ covered }}" as="c" hint-placeholder-count="2">
+            <div style="border-radius: 12px; background: {{ c.bg }}">
+              <button type="button" class="row" onClick="{{ c.toggle }}" aria-expanded="{{ c.openStr }}" style="width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 0; background: transparent; font: inherit; color: #0d253d; text-align: left; cursor: pointer">
+                <span style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-size: 16px; font-weight: 400">{{ c.k }}</span><span style="display: flex; align-items: center; gap: 10px"><span style="padding: 3px 9px; border-radius: 9999px; background: {{ c.tagBg }}; color: {{ c.tagFg }}; font-size: 12px; font-weight: 400">{{ c.stage }}</span><span aria-hidden="true" style="transition: transform .3s; transform: {{ c.chev }}; color: #533afd">⌄</span></span></span>
+                <span style="font-size: 15px; color: #273951">“{{ c.quote }}”</span>
+              </button>
+              <div class="acc" style="grid-template-rows: {{ c.rows }}"><div><div style="padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px">
+                <sc-for list="{{ c.ctx }}" as="x" hint-placeholder-count="2"><div style="display: flex; gap: 10px; font-size: 14px; line-height: 1.45"><span style="flex: none; width: 54px; color: #64748d; font-feature-settings: 'tnum'">turn {{ x.n }}</span><span style="color: {{ x.c }}"><strong style="font-weight: 400">{{ x.who }}:</strong> {{ x.text }}</span></div></sc-for>
+                <span style="font-size: 14px; color: #273951">{{ c.note }}</span>
+                <a href="D-Practise.dc.html" style="font-size: 14px; font-weight: 400; text-decoration: none">Replay this moment →</a>
+              </div></div></div>
+            </div>
+          </sc-for>
+        </div>
+        <div class="glass rise" style="flex: 1 1 440px; min-width: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px; animation-delay: .16s">
+          <h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 300; letter-spacing: -0.2px">Missed · worth asking next time</h2>
+          <sc-for list="{{ missed }}" as="m" hint-placeholder-count="3">
+            <div style="border-radius: 12px; background: {{ m.bg }}">
+              <button type="button" class="row" onClick="{{ m.toggle }}" aria-expanded="{{ m.openStr }}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 400; color: #0d253d; text-align: left; cursor: pointer">{{ m.k }}<span aria-hidden="true" style="transition: transform .3s; transform: {{ m.chev }}; color: #533afd">⌄</span></button>
+              <div class="acc" style="grid-template-rows: {{ m.rows }}"><div><div style="padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #273951">
+                <span>A question that would have opened it: <em>[from the case file · P2]</em></span>
+                <a href="D-Practise.dc.html" style="font-weight: 400; text-decoration: none">Practise this topic →</a>
+              </div></div></div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-wrap: wrap; gap: 20px">
+        <div class="glass rise" style="flex: 1 1 440px; min-width: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 14px; animation-delay: .24s">
+          <div role="tablist" style="display: flex; gap: 4px"><sc-for list="{{ coachTabs }}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="min-height: 40px; padding: 0 14px; border-radius: 9999px; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer; background: {{ t.bg }}; color: {{ t.fg }}; border: 1px solid {{ t.line }}">{{ t.label }}</button></sc-for></div>
+          <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #0d253d">{{ coach.text }}</p>
+          <button type="button" onClick="{{ toggleExample }}" style="align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer">{{ exampleLabel }}</button>
+          <div class="acc" style="grid-template-rows: {{ exampleRows }}"><div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <div style="padding: 14px; border-radius: 12px; background: #f5e9d4"><span style="display: block; font-size: 12px; color: #273951; margin-bottom: 4px">Weaker</span>{{ coach.weak }}</div>
+            <div style="padding: 14px; border-radius: 12px; background: #e9e6ff"><span style="display: block; font-size: 12px; color: #2e2b8c; margin-bottom: 4px">Stronger</span>{{ coach.strong }}</div>
+          </div></div></div>
+        </div>
+        <div class="rise" style="flex: 1 1 440px; min-width: 0; padding: 24px; border-radius: 16px; background: #1c1e54; color: #ffffff; display: flex; flex-direction: column; gap: 14px; animation-delay: .32s">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 300; letter-spacing: -0.2px">Ask your tutor about this interview</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ chips }}" as="q" hint-placeholder-count="3"><button type="button" onClick="{{ q.ask }}" style="min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: #ffffff; font: inherit; font-size: 14px; font-weight: 300; cursor: pointer">{{ q.q }}</button></sc-for></div>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 110px; max-height: 260px; overflow-y: auto">
+            <sc-for list="{{ chat }}" as="m" hint-placeholder-count="2"><p class="rise" style="margin: 0; align-self: {{ m.align }}; max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; background: {{ m.bg }}">{{ m.text }}</p></sc-for>
+            <sc-if value="{{ thinking }}" hint-placeholder-val="{{ false }}"><span class="dots" aria-label="Tutor is answering" style="display: flex; gap: 4px; padding: 10px 0"><span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff"></span><span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff"></span><span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff"></span></span></sc-if>
+          </div>
+          <button type="button" style="align-self: flex-start; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>Hold to ask</button>
+        </div>
+      </section>
+
+      <section class="glass rise" style="padding: 28px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px; animation-delay: .4s">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px"><h2 style="margin: 0; font-size: 20px; font-weight: 300; letter-spacing: -0.2px">Your progress</h2><span style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 40px; font-weight: 300; letter-spacing: -0.8px; font-feature-settings: 'tnum'">2</span><span style="font-size: 15px; color: #273951">of 8 history sections explored with Klaus</span></span></div>
+        <div role="img" aria-label="2 of 8 sections" style="height: 8px; border-radius: 9999px; background: #e3e8ee; overflow: hidden"><span class="fill" style="display: block; width: 25%; height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #533afd, #665efd)"></span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ sections }}" as="s" hint-placeholder-count="8"><button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="min-height: 40px; padding: 0 14px; border-radius: 9999px; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; background: {{ s.bg }}; color: {{ s.fg }}; border: 1px solid {{ s.line }}">{{ s.k }}</button></sc-for></div>
+        <p aria-live="polite" style="margin: 0; min-height: 22px; font-size: 15px; color: #273951">{{ sectionNote }}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <a href="D-ChoosePatient.dc.html" style="display: flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 400">Practise again</a>
+          <a href="D-Practise.dc.html" style="display: flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; text-decoration: none; font-size: 16px; font-weight: 400">Read the guide on vague answers</a>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props);
+    this.state = { phase: 'feedback', conf: 3, listen: false, openC: 0, openM: -1, coach: 'well', example: false, chat: [], thinking: false, sec: null }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state;
+    const steps = [['conclusion', '1 Conclusion'], ['reflection', '2 Reflection'], ['feedback', '3 Feedback & progress']].map(([id, label]) => ({ label, cur: st.phase === id ? 'step' : 'false',
+      bg: st.phase === id ? '#533afd' : 'transparent', fg: st.phase === id ? '#ffffff' : '#273951', go: () => this.setState({ phase: id }) }));
+    const conf = [1, 2, 3, 4, 5].map((n) => { const on = n === st.conf; return { n, on: on ? 'true' : 'false', bg: on ? '#533afd' : '#ffffff', fg: on ? '#ffffff' : '#0d253d', line: on ? '#533afd' : '#a8c3de', pick: () => this.setState({ conf: n }) }; });
+    const cov = [
+      { k: 'Presenting complaint', stage: 'partial', tagBg: '#e9e6ff', tagFg: '#2e2b8c', quote: 'A tightness in my chest. Mostly on the stairs at the depot.',
+        ctx: [{ n: 3, who: 'You', text: 'What does ‘nothing’ feel like?', c: '#533afd' }, { n: 4, who: 'Klaus', text: 'A tightness in my chest. Mostly on the stairs at the depot.', c: '#0d253d' }],
+        note: 'You picked up his cue — that is what opened this topic.' },
+      { k: 'Smoking', stage: 'needs review', tagBg: '#f5e9d4', tagFg: '#273951', quote: 'Now and then.',
+        ctx: [{ n: 5, who: 'You', text: 'Do you smoke?', c: '#533afd' }, { n: 6, who: 'Klaus', text: 'Now and then.', c: '#0d253d' }],
+        note: 'The topic came up, but the answer is vague: it may not count as covered.' } ];
+    const covered = cov.map((c, i) => { const o = st.openC === i; return { ...c, openStr: o ? 'true' : 'false', rows: o ? '1fr' : '0fr', chev: o ? 'rotate(180deg)' : 'none', bg: o ? '#ffffff' : 'rgba(246,249,252,.8)', toggle: () => this.setState({ openC: o ? -1 : i }) }; });
+    const missed = ['[Key fact 1 · from case file]', '[Key fact 2 · from case file]', '[Key fact 3 · from case file]'].map((k, i) => { const o = st.openM === i;
+      return { k, openStr: o ? 'true' : 'false', rows: o ? '1fr' : '0fr', chev: o ? 'rotate(180deg)' : 'none', bg: o ? '#ffffff' : 'rgba(245,233,212,.55)', toggle: () => this.setState({ openM: o ? -1 : i }) }; });
+    const coachData = { well: { text: 'You asked an open question and picked up his cue — he called it “nothing”, you asked what “nothing” feels like.', weak: 'OK. Anything else?', strong: 'You said “nothing” — what does it feel like?' },
+      next: { text: 'When an answer stays vague (“now and then”), ask for amount and frequency before moving on.', weak: 'OK, now and then.', strong: 'How many on a usual day?' } };
+    const coachTabs = [['well', 'What went well'], ['next', 'Try next time']].map(([id, label]) => { const on = st.coach === id; return { label, on: on ? 'true' : 'false', bg: on ? '#0d253d' : '#ffffff', fg: on ? '#ffffff' : '#0d253d', line: on ? '#0d253d' : '#e3e8ee', pick: () => this.setState({ coach: id }) }; });
+    const answers = { 'Why is “now and then” vague?': 'It names no amount and no time frame. Ask: “How many on a usual day, and since when?”',
+      'How do I open sensitive topics?': 'Say why you ask and that you ask everyone, then ask one neutral, open question.',
+      'What should I ask first next time?': 'Start open, then follow the patient’s own words before switching topic.' };
+    const chips = Object.keys(answers).map((q) => ({ q, ask: () => { clearTimeout(this.t); this.setState({ chat: [...this.state.chat, { me: true, text: q }], thinking: true });
+      this.t = setTimeout(() => this.setState({ thinking: false, chat: [...this.state.chat, { me: false, text: answers[q] }] }), 800); } }));
+    const chat = st.chat.map((m) => ({ text: m.text, align: m.me ? 'flex-end' : 'flex-start', bg: m.me ? '#533afd' : 'rgba(255,255,255,.1)' }));
+    const secs = [['Presenting complaint', 'Covered (partial) at turn 4.'], ['Onset & character', 'Not asked yet — try it next session.'], ['Past medical history', 'Not asked yet.'], ['Medication', 'Not asked yet.'], ['Allergies', 'Not asked yet.'], ['Social · smoking', 'Came up at turn 6, answer still vague.'], ['Social · alcohol', 'Not asked yet.'], ['Family history', 'Not asked yet.']];
+    const done = ['Presenting complaint', 'Social · smoking'];
+    const sections = secs.map(([k]) => { const on = st.sec === k, d = done.includes(k);
+      return { k, on: on ? 'true' : 'false', bg: on ? '#0d253d' : d ? '#e9e6ff' : '#ffffff', fg: on ? '#ffffff' : d ? '#2e2b8c' : '#273951', line: on ? '#0d253d' : d ? '#b9b9f9' : '#e3e8ee', pick: () => this.setState({ sec: on ? null : k }) }; });
+    const pickedSec = secs.find(([k]) => k === st.sec);
+    return { steps, conf, covered, missed, coachTabs, coach: coachData[st.coach], chips, chat, thinking: st.thinking, sections,
+      sectionNote: pickedSec ? pickedSec[0] + ': ' + pickedSec[1] : 'Select a section to see where you stand.',
+      isConclusion: st.phase === 'conclusion', isReflection: st.phase === 'reflection', isFeedback: st.phase === 'feedback',
+      toReflection: () => this.setState({ phase: 'reflection' }), toFeedback: () => this.setState({ phase: 'feedback' }),
+      listening: st.listen, listenStr: st.listen ? 'true' : 'false', listenLabel: st.listen ? 'Pause feedback' : 'Listen to feedback', toggleListen: () => this.setState({ listen: !st.listen }),
+      exampleRows: st.example ? '1fr' : '0fr', exampleLabel: st.example ? 'Hide example' : 'Show an example', toggleExample: () => this.setState({ example: !st.example }) };
+  }
+}
+</script>
+</body>
+</html>

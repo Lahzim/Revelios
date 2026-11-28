@@ -14,7 +14,7 @@ import engine
 ROOT = Path(__file__).resolve().parent
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 LOG = logging.getLogger("medlearn")
-PERSONAS = {"reserved": ROOT / "personas" / "reserved.json", "anxious": ROOT / "personas" / "anxious.json"}
+PERSONAS = {name: ROOT / "personas" / f"{name}.json" for name in ("reserved", "anxious", "friendly", "skeptical")}
 SESSIONS = {}
 SESSION_LOCK = threading.Lock()
 
@@ -91,7 +91,7 @@ class Handler(BaseHTTPRequestHandler):
             instruction = engine.instructions(persona, case)
             LOG.info("Starting Realtime session model=%s persona=%s", llm.MODEL, persona_id)
             started = time.monotonic()
-            answer = llm.create_call(offer, instruction, "cedar" if persona_id == "reserved" else "marin")
+            answer = llm.create_call(offer, instruction, "marin" if persona_id == "anxious" else "cedar")
             LOG.info("Realtime session created in %d ms", (time.monotonic() - started) * 1000)
             session_id = secrets.token_urlsafe(24)
             with SESSION_LOCK:

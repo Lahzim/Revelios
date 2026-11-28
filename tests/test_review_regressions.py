@@ -15,8 +15,9 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store, "_conn", None)
     from app.main import app
+    monkeypatch.delenv("MEDLEARN_STUDENT_TOKENS", raising=False)
 
-    with TestClient(app, raise_server_exceptions=False) as test_client:
+    with TestClient(app, base_url='http://127.0.0.1', raise_server_exceptions=False, client=('127.0.0.1', 50000)) as test_client:
         yield test_client
     if store._conn is not None:
         store._conn.close()
@@ -43,11 +44,12 @@ def test_failed_text_turn_does_not_duplicate_and_coverage_is_unavailable(client)
     from db import store
 
     sid = client.post("/sessions", json={"mode": "text"}).json()["session_id"]
+    message = {"text": "Do you smoke?", "event_id": "retry-question"}
     with patch("engine.core.llm.complete", side_effect=RuntimeError("simulated")):
-        assert client.post(f"/sessions/{sid}/text_turn", json={"text": "Do you smoke?"}).status_code == 500
-    assert store.get_turns(sid) == []
+        assert client.post(f"/sessions/{sid}/text_turn", json=message).status_code == 500
+    assert [turn["text"] for turn in store.get_turns(sid)] == ["Do you smoke?"]
     with patch("engine.core.llm.complete", return_value="Yes."):
-        assert client.post(f"/sessions/{sid}/text_turn", json={"text": "Do you smoke?"}).status_code == 200
+        assert client.post(f"/sessions/{sid}/text_turn", json=message).status_code == 200
     assert [turn["text"] for turn in store.get_turns(sid)] == ["Do you smoke?", "Yes."]
     assert client.post(f"/sessions/{sid}/end", json={}).json()["coverage_status"] == "unavailable"
     assert client.get("/students/demo-student/progress").json()["history"][-1]["covered"] is None

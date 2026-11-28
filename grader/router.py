@@ -1,17 +1,24 @@
-"""End of session + progress. Owner: P3.
+"""Post-interview formative assessment and progress. Owner: P3."""
 
-PROVISIONAL models; P2's contracts replace them later (paths stay).
-The report is still a stub: coverage = facts that came out through the gate, marked 'uncertain'
-because an unlock alone does not prove the topic was asked or spoken.
-"""
-from fastapi import APIRouter, HTTPException
+import os
+from pathlib import Path
+from threading import Lock
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import llm
 from db import store
 from engine import core
+from grader.assessment import assess, capture, fingerprint
+from grader.coaching import compare, debrief
+from engine.router import authorize_session, authorize_student
+
+_session_locks = [Lock() for _ in range(64)]
 
 router = APIRouter(tags=["grader (P3)"])
+_WEB = Path(__file__).resolve().parents[1] / "web"
 
 
 class EndIn(BaseModel):  # PROVISIONAL
@@ -20,44 +27,186 @@ class EndIn(BaseModel):  # PROVISIONAL
     transcript_complete: bool | None = None
 
 
-@router.post("/sessions/{session_id}/end")
-def end_session(session_id: str, body: EndIn) -> dict:
-    try:
-        s = core.get_session(session_id)
-    except KeyError:
-        raise HTTPException(404, "unknown session")
-    with s["lock"]:
-        s["closed"] = True
-        call_id = s.pop("call_id", None)
-        pending = bool(s.get("call_pending"))
-    cleanup = "pending" if pending else ("unavailable" if s["mode"] == "voice" else "not_applicable")
-    if call_id:
-        cleanup = "requested" if llm.hangup_call(call_id) else "failed"
-    store.end_session(session_id)
-    unlocks = [u for u in store.get_unlocks(session_id) if u["fact_id"]]
-    report = {
-        "session_id": session_id,
-        "case_id": s["case_id"],
-        "diagnosis_given": body.diagnosis,
-        "diagnosis_correct": None,          # TODO(P3): compare with the case's correct diagnosis
-        "covered": [{"fact_id": u["fact_id"], "stage": u["stage"], "evidence": "gate", "certain": False}
-                    for u in unlocks],
-        "missed": [],                       # TODO(P3): key facts list minus covered
-        "coverage_status": "partial_uncertain" if unlocks else "unavailable",
-        "transcript_complete": body.transcript_complete,
-        "voice_cleanup": cleanup,
-        "reflection": body.reflection,
-        "feedback": "[stub] Feedback will appear here.",
-        "stub": True,
-    }
-    store.save_report(session_id, report)
+def _mark_incomplete(session_id: str, report: dict, body: EndIn) -> dict:
+    if body.transcript_complete is False and report.get("transcript_complete") is not False:
+        return store.mark_report_incomplete(session_id) or report
     return report
 
 
+@router.post("/sessions/{session_id}/end")
+def end_session(session_id: str, body: EndIn, request: Request) -> dict:
+    record = authorize_session(request, session_id)
+    with _session_locks[hash(session_id) % len(_session_locks)]:
+        previous = store.get_report(session_id)
+        if previous is not None:
+            try:
+                session = core.get_session(session_id)
+            except KeyError:
+                session = None
+            if session is not None and session.get("call_id"):
+                cleanup = core.cleanup_call(session)
+                store.update_voice_cleanup(session_id, cleanup)
+                previous = store.get_report(session_id)
+            return _mark_incomplete(session_id, previous, body)
+        try:
+            session = core.get_session(session_id)
+        except KeyError:
+            session = None
+        if session is None and store.get_assessment_input(session_id) is None:
+            raise HTTPException(404, "No live session or frozen assessment input is available")
+        if session is not None:
+            with session["lock"]:
+                session["closed"] = True
+            # Failed hangups retain their ID for a later retry while the server is running.
+            cleanup = core.cleanup_call(session)
+        else:
+            cleanup = "unavailable" if record["mode"] == "voice" else "not_applicable"
+        token = store.claim_assessment(session_id)
+        if token is None:
+            raise HTTPException(409, "Assessment is already running for this session.")
+        try:
+            previous = store.get_report(session_id)
+            if previous is not None:
+                return _mark_incomplete(session_id, previous, body)
+            snapshot = store.get_assessment_input(session_id)
+            if snapshot is None and session is not None:
+                with session["lock"]:
+                    context = capture(session)
+                    if body.transcript_complete is not None:
+                        context["transcript_complete"] = body.transcript_complete
+                    context["end_request"] = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                    context["voice_cleanup"] = cleanup
+                    snapshot = store.freeze_assessment(session_id, context)
+            if snapshot is None:
+                raise HTTPException(404, "No frozen assessment input is available")
+            if session is None:
+                if snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
+                    cleanup = snapshot["voice_cleanup"]
+            end_request = snapshot.get("end_request")
+            if not isinstance(end_request, dict):
+                end_request = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                submission_source = "retry_request" if session is None else "current_request"
+            else:
+                submission_source = "frozen_snapshot"
+            unlocks = [item for item in store.get_unlocks(session_id) if item["fact_id"]]
+            latest_record = store.get_session_record(session_id)
+            incomplete = body.transcript_complete is False or snapshot.get("transcript_complete") is False or bool(latest_record and latest_record.get("assessment_stale"))
+            assessment_input = {**snapshot, "transcript_complete": False} if incomplete else snapshot
+            report = assess(assessment_input)
+            if assessment_input is not snapshot and "input_sha256" in report:
+                # The frozen input stays immutable; this result reflects a later conservative completeness signal.
+                report["input_sha256"] = fingerprint(snapshot)
+            report.update(
+                diagnosis_given=end_request.get("diagnosis", ""),
+                diagnosis_correct=None,
+                reflection=end_request.get("reflection", {}),
+                submission_details_source=submission_source,
+                covered=[
+                    {"fact_id": item["fact_id"], "stage": item["stage"], "evidence": "gate", "certain": False}
+                    for item in unlocks
+                ],
+                missed=[],
+                coverage_status="partial_uncertain" if unlocks else "unavailable",
+                transcript_complete=False if incomplete else snapshot.get("transcript_complete"),
+                voice_cleanup=session.get("voice_cleanup", cleanup) if session is not None else cleanup,
+                stub=snapshot["mock"],
+                feedback=(
+                    "Demo session. No measured scores."
+                    if snapshot["mock"]
+                    else "See the criterion feedback."
+                    if report["status"] == "assessed"
+                    else "Assessment requires review."
+                ),
+            )
+            if "provider_unavailable" in report["reason_codes"]:
+                raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
+            published = store.publish_assessment(session_id, report)
+            # A call can finish its delayed setup between building and publishing the report.
+            if session is not None:
+                with session["lock"]:
+                    latest_cleanup = session.get("voice_cleanup")
+            else:
+                latest_cleanup = None
+            if latest_cleanup and published.get("voice_cleanup") != latest_cleanup:
+                store.update_voice_cleanup(session_id, latest_cleanup)
+                published = store.get_report(session_id)
+            return published
+        finally:
+            store.release_assessment(session_id, token)
+
+
 @router.get("/students/{student_id}/progress")
-def progress(student_id: str) -> dict:
+def progress(student_id: str, request: Request) -> dict:
+    authorize_student(request, student_id)
     reports = store.get_student_reports(student_id)
-    return {"student_id": student_id, "sessions": len(reports),
-            "history": [{"session_id": r["session_id"],
-                         "covered": len(r.get("covered", [])) if r.get("coverage_status") == "partial_uncertain" else None,
-                         "coverage_status": r.get("coverage_status", "unavailable")} for r in reports]}
+    history = []
+    for report in reports:
+        coverage = report.get("coverage_status", "unavailable")
+        entry = {
+            "session_id": report["session_id"],
+            "covered": len(report.get("covered", [])) if coverage == "partial_uncertain" else None,
+            "coverage_status": coverage,
+        }
+        if "criteria" in report:
+            entry.update(status=report["status"], mock=report["mock"], covered=None)
+        history.append(entry)
+    return {"student_id": student_id, "sessions": len(reports), "history": history}
+
+
+def _completed(session_id: str, request: Request) -> tuple[dict, dict]:
+    record = authorize_session(request, session_id)
+    report = store.get_report(session_id)
+    snapshot = store.get_assessment_input(session_id)
+    if record["ended_at"] is None or report is None or snapshot is None:
+        raise HTTPException(409, "Finish this interview before opening its evidence review.")
+    return snapshot, report
+
+
+@router.get("/coach", include_in_schema=False)
+def coach_page():
+    return FileResponse(_WEB / "coach.html")
+
+
+@router.get("/coach/assets/{filename}", include_in_schema=False)
+def coach_asset(filename: str):
+    if filename not in {"coach.css", "coach.js"}:
+        raise HTTPException(404, "Unknown asset")
+    return FileResponse(_WEB / filename)
+
+
+@router.get("/coach/config")
+def coach_config() -> dict:
+    capabilities = getattr(core, "practice_capabilities", None)
+    if capabilities is not None:
+        return capabilities()
+    return {
+        "mock": os.getenv("MOCK") == "1",
+        "can_start": False,
+        "can_retry": False,
+        "start_reason": "A reviewed patient engine is required to start an interview. You can open a completed session.",
+        "retry_reason": "The patient engine in this checkout has no moment-restoration interface.",
+    }
+
+
+@router.get("/sessions/{session_id}/debrief")
+def session_debrief(session_id: str, request: Request) -> dict:
+    snapshot, report = _completed(session_id, request)
+    return {**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})}
+
+
+@router.post("/sessions/{session_id}/reflection")
+def save_reflection(session_id: str, body: EndIn, request: Request) -> dict:
+    _completed(session_id, request)
+    if len(body.reflection) > 10 or any(len(k) > 200 or len(v) > 2000 for k, v in body.reflection.items()):
+        raise HTTPException(422, "Keep reflection to ten short answers of at most 2000 characters.")
+    store.save_reflection(session_id, body.reflection)
+    return {"session_id": session_id, "reflection": body.reflection}
+
+
+@router.get("/sessions/{before_id}/compare/{after_id}")
+def compare_attempts(before_id: str, after_id: str, criterion_id: str, request: Request) -> dict:
+    before = _completed(before_id, request)
+    after = _completed(after_id, request)
+    if store.get_session_record(before_id)["student_id"] != store.get_session_record(after_id)["student_id"]:
+        raise HTTPException(409, "The attempts belong to different students.")
+    return compare(*before, *after, criterion_id)

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+input:focus,select:focus{outline:none;border-color:#533afd !important;box-shadow:0 0 0 3px rgba(83,58,253,.15)}button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-140px,40px)}}
+.m1{animation:drift1 20s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 24s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}.rise{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(83,58,253,.35)}100%{box-shadow:0 0 0 10px rgba(83,58,253,0)}}.cur{animation:halo 1.8s ease-out infinite}
+.knob{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.pill{transition:background-color .2s,color .2s,border-color .2s}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden">
+  <svg aria-hidden="true" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 520px">
+    <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"></feGaussianBlur></filter></defs>
+    <g filter="url(#bl)"><circle class="m1" cx="200" cy="60" r="240" fill="#f5e9d4"></circle><circle class="m2" cx="760" cy="30" r="240" fill="#b9b9f9"></circle><circle class="m1" cx="1260" cy="80" r="240" fill="#665efd" opacity=".55"></circle></g>
+  </svg>
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 320px; height: 200px; background: linear-gradient(rgba(246,249,252,0), #f6f9fc)"></div>
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
+    <span style="font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</span>
+    <nav aria-label="Progress" style="flex: 1 1 480px; max-width: 560px">
+      <ol style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none">
+        <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+          <li style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px">
+            <span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #a8c3de; display: {{ s.line }}"></span>
+            <span aria-hidden="true" class="{{ s.cls }}" style="position: relative; width: 28px; height: 28px; border-radius: 50%; background: {{ s.halo }}; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 2px solid {{ s.ring }}; background: {{ s.fill }}"></span></span>
+            <span style="font-size: 13px; font-weight: {{ s.weight }}; color: {{ s.color }}">{{ s.label }}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </nav>
+    <span style="font-size: 14px; color: #273951; font-feature-settings: 'tnum'">Step 1 of 4</span>
+  </header>
+  <main style="position: relative; max-width: 620px; margin: 0 auto; box-sizing: border-box; padding: 48px 24px; display: flex; flex-direction: column; gap: 24px">
+    <div class="rise" style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 48px; font-weight: 300; line-height: 1.1; letter-spacing: -0.96px">Your practice profile</h1>
+      <p style="margin: 0; font-size: 17px; color: #273951">Thirty seconds. Your supervisor uses it to follow your sessions. Nothing here is graded.</p>
+    </div>
+    <form class="glass rise" style="padding: 32px; border-radius: 16px; display: flex; flex-direction: column; gap: 20px; animation-delay: .1s">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">First name<input type="text" value="Lena" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Last name<input type="text" placeholder="Last name" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+      </div>
+      <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; font-weight: 400; margin-bottom: 10px">Year of study</legend>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ years }}" as="y" hint-placeholder-count="6"><button type="button" class="pill" onClick="{{ y.pick }}" aria-pressed="{{ y.on }}" style="min-height: 40px; padding: 0 16px; border-radius: 9999px; font: inherit; font-size: 14px; font-weight: 400; font-feature-settings: 'tnum'; cursor: pointer; background: {{ y.bg }}; color: {{ y.fg }}; border: 1px solid {{ y.line }}">{{ y.label }}</button></sc-for></div>
+      </fieldset>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Supervising physician
+        <select style="min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"><option>[Supervisor name] · Internal medicine</option><option>No supervisor yet</option></select></label>
+      <button type="button" onClick="{{ toggleShare }}" aria-pressed="{{ shareStr }}" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 0 16px; border-radius: 12px; border: 1px solid #e3e8ee; background: #ffffff; font: inherit; color: #0d253d; cursor: pointer; text-align: left">
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 400">Share sessions with my supervisor</span><span style="font-size: 13px; color: #64748d">Transcript, audio and feedback · change any time</span></span>
+        <span aria-hidden="true" style="flex: none; width: 44px; height: 26px; border-radius: 9999px; background: {{ track }}; padding: 3px; box-sizing: border-box; transition: background-color .2s"><span class="knob" style="display: block; width: 20px; height: 20px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,55,112,.2); transform: {{ knob }}"></span></span>
+      </button>
+      <a href="D-ChoosePatient.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 400">Choose my first patient <span aria-hidden="true">→</span></a>
+    </form>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { year: 3, share: true }; }
+  renderVals() {
+    const active = 0;
+    const steps = ['Profile', 'Patient', 'Practise', 'Feedback'].map((label, i) => { const d = i < active, c = i === active;
+      return { label, line: i < 3 ? 'block' : 'none', cls: c ? 'cur' : '', halo: c ? 'rgba(83,58,253,.14)' : 'transparent', ring: d || c ? '#533afd' : '#a8c3de', fill: d || c ? '#533afd' : '#ffffff', color: c ? '#0d253d' : '#64748d', weight: c ? '400' : '300' }; });
+    const years = [1, 2, 3, 4, 5, 6].map((n) => { const on = n === this.state.year;
+      return { label: 'Year ' + n, on: on ? 'true' : 'false', bg: on ? '#533afd' : '#ffffff', fg: on ? '#ffffff' : '#0d253d', line: on ? '#533afd' : '#e3e8ee', pick: () => this.setState({ year: n }) }; });
+    const sh = this.state.share;
+    return { steps, years, shareStr: sh ? 'true' : 'false', track: sh ? '#533afd' : '#a8c3de', knob: sh ? 'translateX(18px)' : 'translateX(0)', toggleShare: () => this.setState({ share: !sh }) };
+  }
+}
+</script>
+</body>
+</html>

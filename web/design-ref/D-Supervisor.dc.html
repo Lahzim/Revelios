@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Supervisor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+textarea:focus{outline:none;border-color:#533afd !important;box-shadow:0 0 0 3px rgba(83,58,253,.15)}button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}.m1{animation:drift1 22s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+.rail{transition:width .3s cubic-bezier(.2,.8,.2,1)}.rowb{transition:background-color .2s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}.rise{animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes play{from{width:0}to{width:100%}}.playing{animation:play 12s linear both}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}15%,85%{opacity:1;transform:none}100%{opacity:0}}.toast{animation:toast 2.2s ease both}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1100px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden; display: flex">
+  <svg aria-hidden="true" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 400px"><defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"></feGaussianBlur></filter></defs><g filter="url(#bl)"><circle class="m1" cx="900" cy="20" r="260" fill="#b9b9f9"></circle><circle cx="1300" cy="60" r="200" fill="#f5e9d4"></circle></g></svg>
+  <nav class="glass rail" aria-label="Supervisor" style="position: relative; flex: none; width: {{ railW }}; margin: 16px 0 16px 16px; box-sizing: border-box; padding: 16px 12px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px; overflow: hidden">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 6px">
+      <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span style="font-weight: 500; font-size: 18px; letter-spacing: -0.4px; white-space: nowrap">Revelios</span></sc-if>
+      <button type="button" onClick="{{ toggle }}" aria-label="{{ toggleLabel }}" aria-expanded="{{ openStr }}" style="flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #e3e8ee; background: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#0d253d" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+    </div>
+    <a href="D-Supervisor.dc.html" title="My students" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #e9e6ff; color: #2e2b8c; text-decoration: none; font-size: 15px; font-weight: 400; white-space: nowrap"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2 20c1-4 3.5-6 7-6s6 2 7 6M16 4a3.5 3.5 0 0 1 0 7M18 14c2 .5 3.5 2.5 4 6"></path></svg><sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span>My students</span></sc-if></a>
+    <a href="D-CreatePatient.dc.html" title="Create a patient" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 400; white-space: nowrap"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg><sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span>Create a patient</span></sc-if></a>
+  </nav>
+  <main style="position: relative; flex: 1; min-width: 0; box-sizing: border-box; padding: 32px 36px; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px"><h1 style="margin: 0; font-size: 48px; font-weight: 300; letter-spacing: -0.96px">My students</h1><span style="font-size: 14px; color: #273951">Only sessions students chose to share.</span></div>
+    <div class="glass" style="border-radius: 16px; overflow-x: auto">
+      <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 15px">
+        <thead><tr style="text-align: left; font-size: 13px; color: #64748d"><th style="padding: 14px 20px; font-weight: 400">Student</th><th style="padding: 14px; font-weight: 400">Year</th><th style="padding: 14px; font-weight: 400">Sessions</th><th style="padding: 14px; font-weight: 400">Last patient</th><th style="padding: 14px; font-weight: 400; width: 220px">Sections explored</th></tr></thead>
+        <tbody><sc-for list="{{ students }}" as="s" hint-placeholder-count="3">
+          <tr class="rowb" style="border-top: 1px solid #e3e8ee; background: {{ s.bg }}">
+            <td style="padding: 8px 20px"><button type="button" onClick="{{ s.pick }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 400; color: #0d253d; cursor: pointer">{{ s.name }}</button></td>
+            <td style="padding: 8px 14px; font-feature-settings: 'tnum'">{{ s.year }}</td><td style="padding: 8px 14px; font-feature-settings: 'tnum'">{{ s.sessions }}</td><td style="padding: 8px 14px">{{ s.last }}</td>
+            <td style="padding: 8px 14px"><div style="display: flex; align-items: center; gap: 10px"><span style="flex: 1; height: 6px; border-radius: 9999px; background: #e3e8ee; overflow: hidden"><span style="display: block; height: 100%; width: {{ s.pct }}; background: #533afd"></span></span><span style="font-size: 13px; font-feature-settings: 'tnum'; color: #64748d">{{ s.frac }}</span></div></td>
+          </tr></sc-for></tbody>
+      </table>
+    </div>
+    <section style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+      <div class="glass rise" style="flex: 1 1 360px; min-width: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><h2 style="margin: 0; font-size: 22px; font-weight: 300; letter-spacing: -0.22px">{{ sel.name }} with Klaus</h2><span style="font-size: 13px; color: #64748d">session 1</span></div>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <button type="button" onClick="{{ togglePlay }}" aria-label="{{ playLabel }}" style="flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #533afd; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center"><sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"></path></svg></sc-if><sc-if value="{{ paused }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg></sc-if></button>
+          <div aria-hidden="true" style="position: relative; flex: 1; height: 32px; display: flex; align-items: center; gap: 3px; overflow: hidden">
+            <sc-for list="{{ wave }}" as="w" hint-placeholder-count="40"><span style="flex: none; width: 3px; height: {{ w }}; border-radius: 2px; background: #b9b9f9"></span></sc-for>
+            <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><span class="playing" style="position: absolute; left: 0; top: 0; bottom: 0; background: rgba(83,58,253,.18); border-right: 2px solid #533afd"></span></sc-if>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45">
+          <p style="margin: 0"><span style="font-size: 12px; color: #64748d; font-feature-settings: 'tnum'">03 </span><span style="color: #533afd; font-weight: 400">{{ sel.name }}:</span> What does ‘nothing’ feel like?</p>
+          <p style="margin: 0"><span style="font-size: 12px; color: #64748d; font-feature-settings: 'tnum'">04 </span><span style="font-weight: 400">Klaus:</span> A tightness in my chest. Mostly on the stairs at the depot.</p>
+          <p style="margin: 0"><span style="font-size: 12px; color: #64748d; font-feature-settings: 'tnum'">05 </span><span style="color: #533afd; font-weight: 400">{{ sel.name }}:</span> Do you smoke?</p>
+          <p style="margin: 0"><span style="font-size: 12px; color: #64748d; font-feature-settings: 'tnum'">06 </span><span style="font-weight: 400">Klaus:</span> Now and then.</p>
+        </div>
+      </div>
+      <div class="glass rise" style="flex: 999 1 520px; min-width: 0; padding: 28px; border-radius: 16px; display: flex; flex-direction: column; gap: 18px; animation-delay: .08s">
+        <h2 style="margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.26px">Tutor feedback</h2>
+        <div role="tablist" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <sc-for list="{{ secs }}" as="s" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{ s.on }}" onClick="{{ s.pick }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border-radius: 12px; font: inherit; text-align: left; cursor: pointer; background: {{ s.bg }}; border: 1px solid {{ s.line }}; color: #0d253d; transition: background-color .2s, border-color .2s"><span style="font-size: 13px; color: #273951">{{ s.label }}</span><span style="font-size: 26px; font-weight: 300; font-feature-settings: 'tnum'">{{ s.score }}</span></button></sc-for>
+        </div>
+        <div class="rise" style="display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.55">
+          <p style="margin: 0"><span style="font-weight: 400">Strength · </span>{{ cur.good }}</p>
+          <p style="margin: 0"><span style="font-weight: 400">Gap · </span>{{ cur.gap }}</p>
+          <p style="margin: 0; color: #64748d">Student reflection: [from the 3 reflection answers]</p>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Your comment to {{ sel.name }}<textarea rows="3" placeholder="e.g. Good cue pick-up. Next: quantify smoking." style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></textarea></label>
+        <div style="display: flex; align-items: center; gap: 14px">
+          <button type="button" onClick="{{ send }}" style="min-height: 46px; padding: 0 22px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer">Send comment</button>
+          <sc-if value="{{ sent }}" hint-placeholder-val="{{ false }}"><span class="toast" style="font-size: 14px; color: #4434d4">Sent to {{ sel.name }} ✓</span></sc-if>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 0, open: true, playing: false, sec: 0, sent: 0 }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state;
+    const rows = [{ name: 'Lena', year: 'Year 3', sessions: '1', last: 'Klaus, 58', n: 2 }, { name: '[Student name]', year: '[Year]', sessions: '—', last: '—', n: 0 }, { name: '[Student name]', year: '[Year]', sessions: '—', last: '—', n: 0 }];
+    const students = rows.map((r, i) => ({ ...r, frac: r.n + '/8', pct: (r.n / 8 * 100) + '%', bg: i === st.sel ? 'rgba(233,230,255,.6)' : 'transparent', pick: () => this.setState({ sel: i }) }));
+    const secData = [
+      { label: 'Communication', score: '—%', good: 'picked up the patient’s cue (turn 3 → 4).', gap: 'moved on after a vague answer on smoking (turn 6).' },
+      { label: 'History-taking', score: '—%', good: 'got a first symptom description in the patient’s words (turn 4).', gap: 'onset, duration and relevant history not explored yet.' },
+      { label: 'Synthesis', score: 'n/a', good: 'not assessed — no summary in this interview.', gap: 'close with a summary and invite corrections.' } ];
+    const secs = secData.map((s, i) => { const on = i === st.sec; return { ...s, on: on ? 'true' : 'false', bg: on ? '#ffffff' : 'rgba(255,255,255,.5)', line: on ? '#533afd' : '#e3e8ee', pick: () => this.setState({ sec: i }) }; });
+    const hs = [8, 14, 22, 30, 18, 10, 24, 32, 20, 12, 8, 16, 26, 18, 10, 6, 12, 22, 28, 16, 10, 20, 30, 24, 14, 8, 18, 26, 14, 8, 6, 12, 20, 16, 10, 22, 18, 12, 8, 6];
+    const open = st.open;
+    return { students, sel: rows[st.sel], secs, cur: secData[st.sec], wave: hs.map((h) => h + 'px'),
+      open, openStr: open ? 'true' : 'false', railW: open ? '236px' : '68px', toggleLabel: open ? 'Collapse menu' : 'Expand menu', toggle: () => this.setState({ open: !open }),
+      playing: st.playing, paused: !st.playing, playLabel: st.playing ? 'Pause recording' : 'Play recording', togglePlay: () => this.setState({ playing: !st.playing }),
+      sent: st.sent > 0, send: () => { clearTimeout(this.t); this.setState({ sent: st.sent + 1 }); this.t = setTimeout(() => this.setState({ sent: 0 }), 2200); } };
+  }
+}
+</script>
+</body>
+</html>

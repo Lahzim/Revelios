@@ -4,12 +4,14 @@
   grok was added by Cursor: text eval/grader/sim students only; voice stays on the OpenAI Realtime key.
 - Every call is logged (purpose, provider, model, tokens, duration, estimated cost if prices are set) in
   db.llm_calls, so we can watch the shared key budget. Prompt and answer text are never logged here.
-- Timeouts and bounded retries come from the OpenAI client (LLM_TIMEOUT_S, LLM_MAX_RETRIES).
+- Timeouts and bounded retries come from the OpenAI client (LLM_TIMEOUT_S default 60, LLM_MAX_RETRIES default 0,
+  as on main, so 3 grader calls stay inside the 300 s assessment lease).
 - MOCK=1: no network, canned answer (same convention as the routers: MOCK unset means real).
 
 The Realtime voice functions at the bottom (create_call, hangup_call) were added by Hazem on main and are
 kept unchanged here; moving them to voice/ is an open team decision.
 """
+
 import json
 import logging
 import os
@@ -31,6 +33,10 @@ class LLMError(Exception):
     """A text-LLM call failed after the client's own retries. The message is safe to show (no secrets)."""
 
 
+class IncompleteResponse(LLMError, ValueError):
+    """The model stopped early (finish_reason != "stop"). Also a ValueError, as on main."""
+
+
 _client = None
 _client_key: tuple | None = None
 
@@ -50,8 +56,8 @@ def _get_client(http_client=None):
     """Create (or reuse) the client. `http_client` is only for tests (fake transport, no network)."""
     global _client, _client_key
     provider = _provider()
-    timeout = float(os.getenv("LLM_TIMEOUT_S", "30"))
-    retries = int(os.getenv("LLM_MAX_RETRIES", "2"))
+    timeout = float(os.getenv("LLM_TIMEOUT_S", "60"))  # main: 60 s
+    retries = int(os.getenv("LLM_MAX_RETRIES", "0"))  # main: no retries (assessment lease 300 s)
     key = (provider, timeout, retries, id(http_client))
     if _client is None or key != _client_key:
         from openai import OpenAI
@@ -107,7 +113,12 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
 
     client, provider = _get_client(_http_client)
     model = model or _default_model(provider)
-    kwargs: dict[str, Any] = dict(model=model, messages=messages, temperature=temperature, max_tokens=max_tokens)
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
@@ -133,9 +144,15 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
     usage = getattr(resp, "usage", None)
     tin = getattr(usage, "prompt_tokens", 0) or 0
     tout = getattr(usage, "completion_tokens", 0) or 0
-    store.log_llm_call(session_id, purpose, provider, model, tin, tout, ms, estimate_cost(tin, tout))
+    # Log the model the provider actually served (main), plus our cost estimate.
+    store.log_llm_call(session_id, purpose, provider, getattr(resp, "model", None) or model, tin, tout, ms,
+                       estimate_cost(tin, tout))
     if not resp.choices:
         raise LLMError("The language model returned no answer.")
+    if resp.choices[0].finish_reason != "stop":
+        # main: a cut-off answer is not used. Subclass of ValueError, so callers that catch
+        # ValueError (grader: unsupported_assessment) behave exactly as on main.
+        raise IncompleteResponse("Incomplete model response")
     return resp.choices[0].message.content or ""
 
 
@@ -148,29 +165,53 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
         return {"_parse_error": True, "raw": raw}
 
 
+def text_model() -> tuple[str, str]:
+    provider = _provider()
+    return provider, _default_model(provider)
+
+
 # --- Realtime voice (added on main by Hazem, kept verbatim) ---------------------------------------
 LOG = logging.getLogger("medlearn.llm")
 MODEL = "gpt-realtime-2.1"
 
+
 class ModelError(Exception):
     pass
+
 
 def create_call(sdp, instructions, voice, *, include_call_id=False):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise ModelError("OPENAI_API_KEY is missing from .env or the environment.")
-    session = {"type": "realtime", "model": MODEL, "instructions": instructions,
+    session = {
+        "type": "realtime",
+        "model": MODEL,
+        "instructions": instructions,
         "output_modalities": ["audio"],
-        "audio": {"input": {"transcription": {"model": "gpt-4o-mini-transcribe", "language": "en"},
-                             "turn_detection": {"type": "semantic_vad", "eagerness": "high", "create_response": True, "interrupt_response": True}},
-                  "output": {"voice": voice}}}
+        "audio": {
+            "input": {
+                "transcription": {"model": "gpt-4o-mini-transcribe", "language": "en"},
+                "turn_detection": {
+                    "type": "semantic_vad",
+                    "eagerness": "high",
+                    "create_response": True,
+                    "interrupt_response": True,
+                },
+            },
+            "output": {"voice": voice},
+        },
+    }
     boundary = "medlearn-" + uuid.uuid4().hex
     parts = []
     for name, value in (("sdp", sdp), ("session", json.dumps(session))):
         parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n').encode())
     payload = b"".join(parts) + f"--{boundary}--\r\n".encode()
-    request = urllib.request.Request("https://api.openai.com/v1/realtime/calls", data=payload, method="POST",
-        headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
+    request = urllib.request.Request(
+        "https://api.openai.com/v1/realtime/calls",
+        data=payload,
+        method="POST",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"},
+    )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             answer = response.read().decode("utf-8")
@@ -179,11 +220,19 @@ def create_call(sdp, instructions, voice, *, include_call_id=False):
             call_id = candidate if re.fullmatch(r"[A-Za-z0-9_-]+", candidate) else None
             return (answer, call_id) if include_call_id else answer
     except urllib.error.HTTPError as exc:
-        LOG.warning("OpenAI Realtime session creation failed: HTTP %s; request_id=%s", exc.code, exc.headers.get("x-request-id", "unknown"))
-        messages = {401: "OpenAI rejected the API key. Check .env and restart the server.",
-                    403: "The key does not have access to this Realtime model.",
-                    429: "OpenAI rate limit or quota reached; check the Avelios key budget."}
-        raise ModelError(messages.get(exc.code, f"OpenAI session request failed (HTTP {exc.code}); check server logs.")) from exc
+        LOG.warning(
+            "OpenAI Realtime session creation failed: HTTP %s; request_id=%s",
+            exc.code,
+            exc.headers.get("x-request-id", "unknown"),
+        )
+        messages = {
+            401: "OpenAI rejected the API key. Check .env and restart the server.",
+            403: "The key does not have access to this Realtime model.",
+            429: "OpenAI rate limit or quota reached; check the Avelios key budget.",
+        }
+        raise ModelError(
+            messages.get(exc.code, f"OpenAI session request failed (HTTP {exc.code}); check server logs.")
+        ) from exc
     except (urllib.error.URLError, TimeoutError, OSError, UnicodeError) as exc:
         LOG.warning("OpenAI Realtime connection error: %s", type(exc).__name__)
         raise ModelError("Could not connect to OpenAI. Check network access and server logs.") from exc
@@ -197,8 +246,12 @@ def hangup_call(call_id):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         return False
-    request = urllib.request.Request(f"https://api.openai.com/v1/realtime/calls/{call_id}/hangup",
-                                     data=b"", method="POST", headers={"Authorization": f"Bearer {key}"})
+    request = urllib.request.Request(
+        f"https://api.openai.com/v1/realtime/calls/{call_id}/hangup",
+        data=b"",
+        method="POST",
+        headers={"Authorization": f"Bearer {key}"},
+    )
     try:
         with urllib.request.urlopen(request, timeout=10):
             return True

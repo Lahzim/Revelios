@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Choose your patient</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-140px,40px)}}
+.m1{animation:drift1 20s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 24s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pos{transition:transform .55s cubic-bezier(.2,.8,.2,1)}.flip{transition:transform .7s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d}.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+@keyframes halo{0%{box-shadow:0 0 0 0 rgba(83,58,253,.35)}100%{box-shadow:0 0 0 10px rgba(83,58,253,0)}}.cur{animation:halo 1.8s ease-out infinite}
+@keyframes deal{from{opacity:0;transform:translateY(80px)}to{opacity:1;transform:none}}.deal{animation:deal .7s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 960px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden; display: flex; flex-direction: column">
+  <svg aria-hidden="true" viewBox="0 0 1440 960" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%">
+    <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="90"></feGaussianBlur></filter></defs>
+    <g filter="url(#bl)"><circle class="m1" cx="240" cy="80" r="260" fill="#f5e9d4"></circle><circle class="m2" cx="1180" cy="120" r="260" fill="#b9b9f9"></circle><circle class="m1" cx="720" cy="820" r="300" fill="#665efd" opacity=".3"></circle></g>
+  </svg>
+  <header style="position: relative; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px">
+    <span style="font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</span>
+    <nav aria-label="Progress" style="flex: 1 1 480px; max-width: 560px">
+      <ol style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none">
+        <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+          <li style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px">
+            <span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #a8c3de; display: {{ s.line }}"></span>
+            <span aria-hidden="true" class="{{ s.cls }}" style="position: relative; width: 28px; height: 28px; border-radius: 50%; background: {{ s.halo }}; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 2px solid {{ s.ring }}; background: {{ s.fill }}"></span></span>
+            <span style="font-size: 13px; font-weight: {{ s.weight }}; color: {{ s.color }}">{{ s.label }}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </nav>
+    <span style="font-size: 14px; color: #273951">Lena · Year 3</span>
+  </header>
+  <div style="position: relative; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 24px 24px 0; display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-size: 48px; font-weight: 300; letter-spacing: -0.96px">Who will you see today?</h1>
+    <p style="margin: 0; font-size: 17px; color: #273951">Open a folder to read the file. Symptoms aren’t written down yet — you find them out in the conversation.</p>
+  </div>
+  <div style="position: relative; flex: 1; min-height: 560px">
+    <sc-for list="{{ cards }}" as="c" hint-placeholder-count="4">
+      <div class="pos" style="position: absolute; left: 50%; bottom: 36px; width: 280px; height: 380px; margin-left: -140px; transform: {{ c.pos }}; z-index: {{ c.z }}; perspective: 1400px">
+        <button type="button" class="deal" onClick="{{ c.pick }}" onMouseEnter="{{ c.hover }}" onMouseLeave="{{ unhover }}" aria-label="{{ c.aria }}" style="position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; font: inherit; text-align: left; animation-delay: {{ c.delay }}">
+          <div class="flip" style="position: absolute; inset: 0; transform: {{ c.rot }}">
+            <div class="face" style="position: absolute; inset: 0">
+              <div style="position: absolute; top: 0; left: 16px; height: 26px; padding: 0 12px; border-radius: 8px 8px 0 0; background: {{ c.tab }}; display: flex; align-items: center; font-size: 10px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: #273951">{{ c.no }}</div>
+              <div style="position: absolute; top: 26px; left: 0; right: 0; bottom: 0; box-sizing: border-box; border-radius: 4px 14px 14px 14px; background: {{ c.folder }}; box-shadow: 0 18px 40px rgba(0,55,112,.18); padding: 22px; display: flex; flex-direction: column; gap: 14px">
+                <div style="align-self: flex-start; transform: rotate(-2deg); background: #fffdf8; border: 1px solid #eadfcb; border-radius: 3px; padding: 10px 14px; box-shadow: 0 2px 6px rgba(0,0,0,.08)">
+                  <div style="font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #64748d">Patient</div>
+                  <div style="font-family: Caveat, cursive; font-size: 30px; line-height: 1.05; color: {{ c.ink }}">{{ c.name }}</div>
+                </div>
+                <div aria-hidden="true" style="height: 120px; width: 100px; border-radius: 3px; background: {{ c.photo }}; border: 4px solid #fffdf8; box-shadow: 0 2px 6px rgba(0,0,0,.08); transform: rotate(2deg); display: flex; align-items: flex-end; justify-content: center; overflow: hidden"><svg width="70" height="80" viewBox="0 0 24 28" fill="{{ c.sil }}"><circle cx="12" cy="9" r="5"></circle><path d="M2 28c1-7 5-11 10-11s9 4 10 11z"></path></svg></div>
+                <span style="font-size: 15px; color: #273951">{{ c.sub }}</span>
+                <span style="margin-top: auto; font-size: 13px; font-weight: 400; color: {{ c.ctaC }}">{{ c.cta }}</span>
+              </div>
+            </div>
+            <div class="face" style="position: absolute; inset: 26px 0 0 0; transform: rotateY(180deg); box-sizing: border-box; border-radius: 4px; background: #fffdf8; border: 1px solid #eadfcb; box-shadow: 0 24px 50px rgba(0,55,112,.22); padding: 20px 18px; display: flex; flex-direction: column; gap: 8px">
+              <svg aria-hidden="true" width="16" height="40" viewBox="0 0 18 44" style="position: absolute; top: -14px; right: 24px"><path d="M5 30V8a4 4 0 0 1 8 0v26a6 6 0 0 1-12 0V12" fill="none" stroke="#8a97a8" stroke-width="2" stroke-linecap="round"></path></svg>
+              <div style="text-align: center; font-size: 11px; font-weight: 400; letter-spacing: 0.24em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1.5px solid #0d253d">Patient information</div>
+              <sc-for list="{{ c.fields }}" as="f" hint-placeholder-count="6">
+                <div style="display: flex; flex-direction: column; gap: 1px">
+                  <span style="font-size: 9px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: #64748d">{{ f.k }}</span>
+                  <span style="font-family: Caveat, cursive; font-size: 19px; line-height: 1.15; color: {{ f.c }}; border-bottom: 1px dotted #a8c3de; padding-bottom: 2px">{{ f.v }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </button>
+      </div>
+    </sc-for>
+  </div>
+  <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 48px; background: rgba(255,255,255,.75); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid #e3e8ee">
+    <p aria-live="polite" style="margin: 0; font-size: 15px; color: #273951">{{ footerText }}</p>
+    <div style="display: flex; gap: 10px">
+      <button type="button" onClick="{{ reset }}" style="min-height: 46px; padding: 0 20px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer">Back to the pile</button>
+      <a href="D-Practise.dc.html" style="display: flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 400">Call the patient in →</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { selected: null, hovered: null }; }
+  renderVals() {
+    const active = 1;
+    const steps = ['Profile', 'Patient', 'Practise', 'Feedback'].map((label, i) => { const d = i < active, c = i === active;
+      return { label, line: i < 3 ? 'block' : 'none', cls: c ? 'cur' : '', halo: c ? 'rgba(83,58,253,.14)' : 'transparent', ring: d || c ? '#533afd' : '#a8c3de', fill: d || c ? '#533afd' : '#ffffff', color: c ? '#0d253d' : '#64748d', weight: c ? '400' : '300' }; });
+    const ink = '#1c1e54', ph = '#8a97a8';
+    const data = [
+      { id: 'klaus', no: 'No. 0158', name: 'Klaus', sub: '58 · Truck driver', locked: false, fields: [
+        { k: 'Name', v: 'Klaus [surname · P2]', c: ink }, { k: 'Age', v: '58', c: ink }, { k: 'Phone', v: '+49 89 0000 0158 (sample)', c: ink },
+        { k: 'Occupation', v: 'Truck driver', c: ink }, { k: 'Symptoms', v: 'find out in the conversation', c: ph }, { k: 'Past appointments', v: '[from case file · P2]', c: ph } ] },
+      { id: 'anx', no: 'No. 0231', name: '[Name]', sub: '[Age] · [Occupation] · from P2', locked: false, fields: [
+        { k: 'Name', v: '[P2]', c: ph }, { k: 'Age', v: '[P2]', c: ph }, { k: 'Phone', v: '[sample number]', c: ph },
+        { k: 'Occupation', v: '[P2]', c: ph }, { k: 'Symptoms', v: 'find out in the conversation', c: ph }, { k: 'Past appointments', v: '[from case file · P2]', c: ph } ] },
+      { id: 'p3', no: 'Soon', name: 'Third patient', sub: 'Coming soon', locked: true, fields: [] },
+      { id: 'sup', no: 'New', name: 'From your supervisor', sub: 'Appears when created', locked: true, fields: [] } ];
+    const sel = this.state.selected, hov = this.state.hovered, n = data.length, si = data.findIndex((d) => d.id === sel);
+    const cards = data.map((d, i) => {
+      const off = i - (n - 1) / 2;
+      let rot = off * 8, x = off * 200, y = Math.abs(off) * 20, s = 1, z = 10 + i;
+      if (sel) { if (d.id === sel) { rot = 0; x = 0; y = -50; s = 1.1; z = 50; } else { const side = Math.sign(i - si) || 1; x = side * (430 + Math.abs(i - si) * 60); rot = side * 12; y = 50; s = 0.86; } }
+      else if (hov === d.id && !d.locked) { y -= 44; rot *= 0.3; s = 1.04; z = 40; }
+      const open = d.id === sel;
+      return { no: d.no, name: d.name, sub: d.sub, fields: d.fields, z, delay: (i * 0.08) + 's',
+        pos: 'translate(' + x + 'px,' + y + 'px) rotate(' + rot + 'deg) scale(' + s + ')', rot: open ? 'rotateY(180deg)' : 'rotateY(0deg)',
+        folder: d.locked ? '#dfe6ee' : '#f5e9d4', tab: d.locked ? '#cfd8e3' : '#e8d6b5', photo: d.locked ? '#e3e8ee' : '#efe4cf', sil: d.locked ? '#c3cdd9' : '#c9b48e', ink: d.locked ? '#8a97a8' : ink,
+        cta: d.locked ? 'Locked' : (open ? 'File open' : 'Open folder'), ctaC: d.locked ? '#64748d' : '#533afd',
+        aria: d.locked ? d.name + ', locked' : 'Open the folder of ' + d.name,
+        pick: () => { if (!d.locked) this.setState({ selected: sel === d.id ? null : d.id, hovered: null }); },
+        hover: () => this.setState({ hovered: d.id }) };
+    });
+    const chosen = data.find((d) => d.id === sel);
+    return { steps, cards, unhover: () => this.setState({ hovered: null }), reset: () => this.setState({ selected: null }),
+      footerText: chosen ? chosen.name + ', ' + chosen.sub + ' — ready when you are.' : 'Hover the pile, click a folder to open it.' };
+  }
+}
+</script>
+</body>
+</html>
