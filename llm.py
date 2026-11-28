@@ -9,6 +9,7 @@ The standalone prototype also uses create_call() for Realtime voice session setu
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -88,7 +89,7 @@ MODEL = "gpt-realtime-2.1"
 class ModelError(Exception):
     pass
 
-def create_call(sdp, instructions, voice):
+def create_call(sdp, instructions, voice, *, include_call_id=False):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise ModelError("OPENAI_API_KEY is missing from .env or the environment.")
@@ -106,7 +107,11 @@ def create_call(sdp, instructions, voice):
         headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.read().decode("utf-8")
+            answer = response.read().decode("utf-8")
+            location = response.headers.get("Location", "")
+            candidate = location.rstrip("/").rsplit("/", 1)[-1]
+            call_id = candidate if re.fullmatch(r"[A-Za-z0-9_-]+", candidate) else None
+            return (answer, call_id) if include_call_id else answer
     except urllib.error.HTTPError as exc:
         LOG.warning("OpenAI Realtime session creation failed: HTTP %s; request_id=%s", exc.code, exc.headers.get("x-request-id", "unknown"))
         messages = {401: "OpenAI rejected the API key. Check .env and restart the server.",
@@ -116,3 +121,21 @@ def create_call(sdp, instructions, voice):
     except (urllib.error.URLError, TimeoutError, OSError, UnicodeError) as exc:
         LOG.warning("OpenAI Realtime connection error: %s", type(exc).__name__)
         raise ModelError("Could not connect to OpenAI. Check network access and server logs.") from exc
+
+
+def hangup_call(call_id):
+    """Best-effort server-side termination; never expose the API credential."""
+    if not call_id or not re.fullmatch(r"[A-Za-z0-9_-]+", call_id):
+        LOG.warning("Cannot terminate Realtime call: call ID was unavailable")
+        return False
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        return False
+    request = urllib.request.Request(f"https://api.openai.com/v1/realtime/calls/{call_id}/hangup",
+                                     data=b"", method="POST", headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(request, timeout=10):
+            return True
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        LOG.warning("Realtime hangup failed: %s", type(exc).__name__)
+        return False
