@@ -145,7 +145,7 @@ def build_context(snapshot: dict):
         assessment_scope="conversation",
         rubric_version="automatic-flow-4-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-8",
+        prompt_version="automatic-flow-9",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
@@ -167,12 +167,17 @@ transcript_complete=null means completion is unknown. For excerpts, cite observe
 on claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.
 If transcript_complete is not true, do not issue zero scores. Use unable_to_assess with score null
 when missing context prevents a rating, while crediting demonstrated behaviors where evidence permits.
-List every diagnostic statement in diagnosis_claims. For a supported_hypothesis, cite both earlier student
+List only explicit student proposals of a disease or diagnostic label in diagnosis_claims, with the exact
+student statement in the statement citation. A patient's symptom report, an ordinary history question,
+and a smoking-history summary are not student diagnoses. If there is no student diagnostic label, return [].
+For a supported_hypothesis, cite both earlier student
 inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
 A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.
 Interpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.
 These are whole-interview ratings: omit question_turn_id; the server sets it to null. Put exact student quotations
-in student_evidence, and any contextual patient quotations in evidence. Patient statements alone
+in student_evidence, and optional patient context in evidence, using each turn's own quotation choice.
+Leave evidence empty when no patient context is needed; never repeat student speech as patient context.
+Patient statements alone
 cannot demonstrate a student's listening, empathy or symptom exploration. Feedback evidence must
 quote the student and reuse a citation in that criterion's evidence or student_evidence.
 Opening covers the exchange that establishes the presenting concern, not only the first greeting.

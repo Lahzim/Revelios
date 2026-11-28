@@ -23,7 +23,9 @@ STAGE_OUTPUT_TOKENS = {"integrity": 4000, "grading": 4000, "review": 4000}
 
 # These constraints apply to every approved station and review pass.
 ASSESSMENT_POLICY = {
-    "response_format": "bounded-evidence-2: Use concise JSON. Do not generate server-owned null fields "
+    "response_format": "bound-quotations-1: Use concise JSON. Select only literal turn/quote pairs from "
+    "the schema's EvidenceTurn definitions. Never combine a quotation from one turn with another ID. "
+    "Do not generate server-owned null fields "
     "omitted from the schema. Give a short rationale and only the strongest "
     "representative quotations for each criterion, within the schema limits. Do not repeat citations, "
     "flags or diagnosis entries. An evidence list is not a transcript replay. In review, use null for "
@@ -652,14 +654,17 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         messages = [
             {
                 "role": "system",
-                "content": json.dumps(ASSESSMENT_POLICY)
+                "content": json.dumps(ASSESSMENT_POLICY, ensure_ascii=False, separators=(",", ":"))
                 + "\nReturn a JSON object matching output_schema.\n"
                 + prompts[stage],
             },
-            {"role": "user", "content": json.dumps({**data, "output_schema": schema})},
+            {"role": "user", "content": json.dumps({**data, "output_schema": schema},
+                                                   ensure_ascii=False, separators=(",", ":"))},
         ]
         # Conservative UTF-8 byte bound includes policy, prompt, schema and the full transcript.
-        if len(json.dumps(messages).encode()) > 48000:
+        request_bytes = len(json.dumps(messages, ensure_ascii=False, separators=(",", ":")).encode())
+        if request_bytes > 48000:
+            report["context_failure"] = {"stage": stage, "request_bytes": request_bytes, "limit_bytes": 48000}
             raise OverflowError("context_limit")
         cached = next((item for item in cached_stages or [] if item["stage"] == stage), None)
         if cached is not None:

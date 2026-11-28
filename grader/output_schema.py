@@ -9,6 +9,25 @@ def closed(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
+def quotation_choices(text: str, limit: int = 120) -> list[str]:
+    """Deterministic, verbatim source spans. No model-generated quotation text."""
+    if limit < 1:
+        raise ValueError("Quotation length must be positive")
+    choices = []
+    start = 0
+    while start < len(text):
+        end = min(start + limit, len(text))
+        if end < len(text):
+            boundary = text.rfind(" ", start + 1, end + 1)
+            if boundary > start:
+                end = boundary
+        quote = text[start:end].strip()
+        if quote and quote not in choices:
+            choices.append(quote)
+        start = end
+    return choices
+
+
 def output_schema(
     schema: dict, stage: str, release, turns: list[dict], complete: bool, integrity_flags: list[dict] | None = None
 ) -> dict:
@@ -33,7 +52,6 @@ def output_schema(
         definitions["DiagnosisClaim"]["properties"]["source_ids"]["items"] = {
             "type": "string", "enum": list(release.sources),
         }
-        definitions["DiagnosisClaim"]["properties"]["turn_id"] = {"type": "integer", "enum": students}
     for name, limit in {
         "integrity_flags": 6,
         "diagnosis_claims": max(1, len(students)),
@@ -50,6 +68,27 @@ def output_schema(
         definitions["StudentCitation"]["properties"]["turn_id"]["enum"] = students
         definitions["PatientCitation"] = deepcopy(definitions["Citation"])
         definitions["PatientCitation"]["properties"]["turn_id"]["enum"] = patients
+        # Couple the quote to its turn, rather than allowing independent choices.
+        # Shared definitions keep each literal quotation in the schema only once.
+        bindings = {}
+        for turn in eligible:
+            name = f"EvidenceTurn{turn['id']}"
+            definitions[name] = closed({
+                "turn_id": {"type": "integer", "enum": [turn["id"]]},
+                "quote": {"type": "string", "enum": quotation_choices(turn["text"])},
+            })
+            bindings[turn["id"]] = {"$ref": f"#/$defs/{name}"}
+        for name, ids in (("Citation", [t["id"] for t in eligible]),
+                          ("StudentCitation", students), ("PatientCitation", patients)):
+            if ids:
+                definitions[name]["anyOf"] = [bindings[turn_id] for turn_id in ids]
+    if "DiagnosisClaim" in definitions:
+        claim = definitions["DiagnosisClaim"]["properties"]
+        claim.pop("turn_id")
+        claim.pop("quote")
+        claim["statement"] = {"$ref": "#/$defs/StudentCitation"}
+        if not any(source.kind == "clinical" for source in release.sources.values()):
+            claim["interpretation"]["enum"] = ["unsupported_claim", "insufficient_evidence"]
     for flag_type in ("Flag", "TranscriptFlag"):
         if flag_type in definitions:
             definitions[flag_type]["properties"]["affected"]["items"] = {"type": "string", "enum": criteria}
@@ -155,4 +194,12 @@ def decode_output(stage: str, output: dict) -> dict:
             if isinstance(rating, dict) and rating.get("status") in {"unable_to_assess", "not_applicable"}:
                 rating.setdefault("score", None)
                 rating.setdefault("question_turn_id", None)
+    for claim in result.get("diagnosis_claims", []):
+        if isinstance(claim, dict) and "statement" in claim:
+            if "turn_id" in claim or "quote" in claim:
+                raise ValueError("Ambiguous diagnostic statement citation")
+            statement = claim.pop("statement")
+            if not isinstance(statement, dict) or set(statement) != {"turn_id", "quote"}:
+                raise ValueError("Malformed diagnostic statement citation")
+            claim.update(statement)
     return result
