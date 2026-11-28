@@ -6,7 +6,7 @@ export default function Conversation({ lines, patientName }: { lines: Transcript
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [lines.length])
+  }, [lines])
 
   return (
     <aside

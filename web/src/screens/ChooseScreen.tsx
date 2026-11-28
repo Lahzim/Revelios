@@ -3,8 +3,7 @@ import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import PatientFolder from '../components/ui/PatientFolder'
 import Stepper from '../components/ui/Stepper'
-import { KLAUS, PILE } from '../mock/patient'
-import { STUDENT } from '../mock/session'
+import { PATIENTS as PILE, localStudentId, saveSelection } from '../api/patients'
 
 // Rebuilt from web/design-ref/D-ChoosePatient.dc.html.
 export default function ChooseScreen() {
@@ -13,7 +12,7 @@ export default function ChooseScreen() {
   const n = PILE.length
   const si = PILE.findIndex((p) => p.id === selected)
   const chosen = PILE[si]
-  const playable = chosen?.id === KLAUS.id // only Klaus has a case file for now
+  const playable = !!chosen
 
   // Pile pose per folder, same maths as the design.
   const pose = (i: number, id: string, locked: boolean) => {
@@ -34,9 +33,7 @@ export default function ChooseScreen() {
 
   const footer = !chosen
     ? 'Hover the pile, click a folder to open it.'
-    : playable
-      ? `${chosen.name}, ${chosen.sub} — ready when you are.`
-      : 'This patient arrives with P2’s case file.'
+    : `${chosen.name}, ${chosen.sub} — ready when you are.`
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden">
@@ -45,7 +42,7 @@ export default function ChooseScreen() {
         <span className="text-xl font-medium tracking-[-0.4px]">Revelios</span>
         <Stepper active={1} className="max-w-[560px] flex-[1_1_480px]" />
         <span className="text-sm text-ink-secondary">
-          {STUDENT.name} · Year {STUDENT.year}
+          Practice session
         </span>
       </header>
       <div className="relative mx-auto box-border flex w-full max-w-[1200px] flex-col gap-2 px-6 pt-6">
@@ -84,7 +81,7 @@ export default function ChooseScreen() {
           <Button variant="secondary" className="min-h-[46px]!" onClick={() => setSelected(null)}>
             Back to the pile
           </Button>
-          <Button to="practise" disabled={!playable} className="min-h-[46px]! px-[22px]!">
+          <Button to="practise" disabled={!playable} onClick={() => { if (chosen) saveSelection({ persona: chosen.id, studentId: localStudentId(), accessToken: '', mode: 'voice' }) }} className="min-h-[46px]! px-[22px]!">
             Call the patient in →
           </Button>
         </div>
