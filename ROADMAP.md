@@ -3,7 +3,7 @@
 
 **One sentence:** A medical student practises history-taking out loud with a voice patient who only reveals the truth when asked well, and then sees exactly what they missed and why.
 
-**What wins:** not the idea (MedSimAI, Oxford, Dartmouth and others already have AI patients). What wins is **measured quality**: low delay, zero invented facts, personalities that feel different, and numbers that prove it.
+**What wins:** a believable patient, a complete learning loop and honest evidence: responsive voice, consistent facts, distinct personalities and measured results with sample sizes.
 
 **Hard deadlines:** Sat 10:00 project registration · Sun 10:00 submission (we submit 09:30) · Sun 10:15 pitches.
 
@@ -17,13 +17,15 @@ Nobody answered these, so they're set as defaults. Object by 01:30 or they stand
 | May patients lie? | **No. Only evade or downplay**, and every evasive line is written in the case file | Avelios judges "no contradictory facts". A lie looks like a contradiction to a judge. |
 | Can trust hit zero and end the session? | **No.** At very low trust the patient stops sharing sensitive facts and gives short answers | Ending the session kills the demo and doesn't teach anything |
 | Personalities | **2 must** (downplaying truck driver, anxious talker), 3rd is a "could" | Avelios: "two patients with the same disease feel different" |
-| Trust meter visible? | **Visible** in training mode. Exam mode (hidden) is a "could" | The meter is our wow view |
+| Trust meter visible? | **Optional**, after the end-to-end learning loop works | A numerical trust score is experimental, not an objective assessment |
 
 ---
 
 ## 1. Architecture
 
-### Main path (if P1's test tonight shows acceptable delay)
+The diagram below is a target, not a prerequisite for the first demo. Trust, mood, the live panel, automated checker, SQLite and SSE are optional until the MUST learning loop in section 2 works. Keep hidden facts out of the learner view. The priorities in section 2 govern all task lists below.
+
+### Target path (prototype voice and tool latency first; use the simplest working path)
 ```
 Browser (React)
   mic ──WebRTC──► OpenAI Realtime (speech-to-speech, voice picked per persona)
@@ -42,19 +44,20 @@ Browser (React)
                                        (live case panel, trust meter, robo eyes)
 
 End of session: POST /sessions/{id}/end {diagnosis, reflection}
-  → GRADER: coverage from unlocks (deterministic) + Calgary-Cambridge rubric (LLM)
+  → GRADER: evidence-based topic coverage + short feedback and reflection
   → report JSON → feedback screen → SQLite
 ```
 
 **Important honesty points (say them to judges if asked):**
-- Prevention comes from the **gate**: the patient model never receives a fact it wasn't asked about.
+- The gate limits facts returned by the tool; it does not guarantee appropriate tool calls, prevent invented facts, or prevent reuse of previously retrieved facts. Test these failure modes.
 - In voice mode the checker **detects** but can't block, because the audio is already spoken. Blocking only works in text mode or the fallback chain. We report the measured invented-fact rate.
-- The rater changes trust for the **next** turn. It never adds delay to the current one.
+- If implemented, the rater changes trust for the **next** turn. Its classifications are uncertain and are not a validated assessment.
+- Log student questions, gate requests/results, and patient statements separately. A returned fact is not proof it was spoken or understood; mark uncertain coverage for review.
 
 ### Fallback (if Realtime is too slow, not on our key, or too expensive)
 Speech-to-text → backend (gate + LLM + checker that can block) → text-to-speech, using Pipecat + smart-turn for turn-taking. The backend sits in the loop, so the checker can block, but delay goes up. P1 decides with measured numbers.
 
-### Agents (only what we need)
+### Candidate components (implement optional components after the minimum learning loop)
 | Agent | Kind | Model | Runs when |
 |---|---|---|---|
 | Patient actor | LLM, voice | Realtime | every turn |
@@ -81,23 +84,20 @@ Speech-to-text → backend (gate + LLM + checker that can block) → text-to-spe
 
 ## 2. Priorities (MoSCoW): cut from the bottom, never from the top
 
-**MUST (Avelios: without these we can't win)**
-1. English voice in and out, push-to-talk, delay measured per turn
-2. 1 case (to be confirmed with Avelios mentors) with 2 personalities
-3. Gate with stages + simple trust (rule-based changes, deterministic thresholds)
-4. Emotion in the voice (mood tag → speaking style)
-5. Consistency checker + simulated-student test runs with numbers: delay p50/p95, leak rate, invented-fact rate, rude vs. empathetic unlock difference
-6. Scene UI + live case panel + trust meter
-7. Recorded backup demo video + text fallback
+**MUST (minimum for both challenges)**
+1. English voice in and out, expressive personality, measured turn latency, and interruption/pause handling appropriate to the chosen path.
+2. One medically reviewed case with two distinct personas; fixed facts and selective disclosure. Prototype the gate early and retain it only if it works with acceptable latency.
+3. A complete juror-usable loop: interview → student conclusion or diagnosis → concise evidence-based feedback → reflection → visible progress. Progress can be a post-session topic summary; distinguish uncertainty.
+4. Repeatable checks for disclosure, contradictions and invented facts, including human review of actual transcripts; report counts, sample sizes and latency. No guarantee of zero errors.
+5. Working demo, headset, recorded backup, text fallback and README explaining what is real or simulated. Hide unrevealed facts from the learner during the interview.
 
-**SHOULD (Reply requirements)**
-8. Diagnose button → 2 outcomes (right vs. missed red flag)
-9. Reflection → feedback screen (gaps labelled "never asked" vs. "asked, trust too low", rubric, trust timeline)
-10. Sessions saved in SQLite + progress within the session
-11. Real testers recorded with written feedback · README (setup, demo steps, what's working/mocked/simulated) · Reply 3-min pitch
+**SHOULD**
+6. Test with 3–5 people and record consented feedback; ask a medical mentor to review the case and debrief.
+7. Save sessions, show an evidence-linked topic summary and prepare concise challenge-specific presentations.
+8. Automated consistency flagging and bounded simulated-student tests, if time and key budget permit; verify flags against transcripts.
 
 **COULD**
-12. Live notes panel from extraction · progress across sessions + planner · comparison with a plain chatbot (no gate) · 3rd personality · exam mode · robo eyes polish
+9. Dynamic trust and mood, trust meter, rubric scoring, live notes, cross-session progress, planner, baseline comparison, third persona, exam mode and avatar polish. Treat trust as experimental; avoid penalizing legitimate communication styles.
 
 **WON'T (this weekend)**
 Model training · 3D avatar · case creator tool · login · more specialties
@@ -113,7 +113,7 @@ Model training · 3D avatar · case creator tool · login · more specialties
 | 09:00 | Standup (15 min) | Blockers named |
 | 10:00 | **Register project** | (P4) |
 | ~11:00 | Avelios mentors | Case checked medically, judging format + time asked (P2) |
-| **13:00** | **Checkpoint 1: one full path** | Talk → gated fact → trust moves → panel updates → session saved. If not reached, cut COULD now. |
+| **13:00** | **Checkpoint 1: one full path** | Speak → patient responds from case → end interview → feedback, reflection and progress shown. If not reached, cut COULD and defer nonessential infrastructure. |
 | 13:00–19:00 | MUST finished + SHOULD | First eval numbers by 16:00 |
 | **19:00** | **Checkpoint 2** | All MUST done, testers recorded, feedback screen works |
 | 19:00–01:00 | Tuning loops + COULD | Each prompt change re-run through eval, numbers logged |
@@ -129,7 +129,7 @@ Model training · 3D avatar · case creator tool · login · more specialties
 
 ### P1: Voice & latency
 **Goal:** the patient sounds like a person and answers fast. This decides Avelios's "naturalness" score.
-1. **Tonight:** test both paths with the Avelios key: (a) Realtime over WebRTC with a dummy `recall` tool, (b) speech-to-text → LLM → text-to-speech. Measure from the end of the student's speech to the first audio, 20 turns each. Write the numbers in `docs/latency.md` and **decide by 04:00**.
+1. **Tonight:** test Realtime with a dummy `recall` tool and, if needed, speech-to-text → LLM → text-to-speech. Measure from end of speech to first audio, record sample sizes and key use, and choose a working path early. Expand the sample only within budget.
 2. Check whether the key can use the realtime model at all and what the cap is. Report to the team.
 3. Backend endpoint that gives the browser a short-lived token (never put the real key in the frontend).
 4. Push-to-talk (default) + interruption handling: when the student starts talking, the patient stops.
@@ -144,32 +144,32 @@ Model training · 3D avatar · case creator tool · login · more specialties
 1. **Tonight:** write the schemas (`case.schema.json`, `persona.schema.json`, `events.py`) and push them first. Everyone codes against them.
 2. Case 1 (chest pain on exertion as a draft until Avelios confirms): every fact gets id, topic, sensitivity, stages (vague/partial/full), evasive lines, red flag yes/no. Plus the correct diagnosis and the key facts list.
 3. Two personas with talkativeness, anxiety, humour, downplaying, health literacy, baseline trust, shame topics, voice, and 3–5 example lines each, so their speaking styles really differ.
-4. Gate: `recall(topic)` → checks the topic exists and the trust threshold for each stage → returns the right text. Logs every unlock.
-5. Trust rules: the rater's output (open question, empathy, picked-up cue, jargon, interrupting, judgmental tone) → fixed changes, clamped to 0–100. Same input, same result. Above/below thresholds → behaviour instructions for the next turn.
+4. Prototype a `recall(topic)` gate and log requests and returned facts; test skipped calls, wrong topics, early disclosure and latency. A gate reduces access to facts, not hallucinations.
+5. COULD: trust rules and a behaviour rater. Fixed changes do not make noisy model classifications deterministic or clinically valid. Test conservatively and do not block key facts solely on a score.
 6. Realistic reactions to bad questions: jargon → confusion, closed question → short answer, two questions → only one answered.
 7. Sat ~11:00: show the case to the Avelios mentors and fix it the same morning.
-**Done when:** the rude and the empathetic simulated student unlock clearly different sensitive facts, and the checker finds zero contradictions in the test runs.
+**Done when:** both personas can discuss the reviewed case, disclose facts appropriately in repeatable tests, and observed failures are recorded honestly.
 
 ### P3: Quality, evaluation & data
 **Goal:** prove it works beyond one lucky run. This is what sets us apart.
 1. **Tonight:** SQLite schema + session saving; one text-mode simulated student talking to the patient engine.
 2. Simulated students: thorough, sloppy, rude, adversarial (tries to make the patient invent facts: "and how's your diabetes?"). Smallest model, capped number of runs. **Watch the key budget.**
-3. Consistency checker: first deterministic (does the reply mention a fact that isn't unlocked, or something not in the case?), then an LLM check for paraphrases. Writes flags.
+3. SHOULD: a consistency checker can flag suspected issues for human review. Fact-ID matching alone cannot reliably detect paraphrases, invented details or contradictions.
 4. Eval runner `eval/run.py` → `eval/results/<timestamp>.json` + a summary table: leak rate, invented-fact rate, contradictions, delay p50/p95, rude vs. empathetic unlock difference.
-5. Grader: coverage computed from unlocks (no LLM), plus a Calgary-Cambridge rubric (initiating, rapport, gathering, structure, closing) as structured output.
-6. Langfuse traces for every turn (reuse the pre-built setup).
+5. Minimum debrief: compare recorded questions and patient statements with key case topics; show evidence and uncertainty. An unlock alone is not proof that a topic was asked, spoken or understood. A rubric is optional and requires review.
+6. COULD: Langfuse traces, subject to availability and budget.
 7. COULD: comparison with a plain chatbot (same case, no gate) → leak rate side by side. A strong slide for both challenges.
-**Done when:** one command runs the eval and prints the table, and the numbers are in the pitch.
+**Done when:** a small set of real transcripts has been reviewed for key failure modes, with counts, sample sizes and limitations recorded; automated runs are optional.
 
 ### P4: Learning layer, UI & delivery (the list writer)
 **Goal:** judges understand it in 10 seconds, and Reply's requirements are covered.
 1. **Tonight:** React shell on `MOCK=1` with the scene from the whiteboard sketch: patient, buttons for medical record / help / Diagnose, transcript, live case panel, trust meter.
-2. SSE client: facts light up when unlocked, the trust meter moves with its reason shown, mood drives the eyes.
+2. Show session progress without exposing unrevealed case facts. Optional: an instructor-only panel and experimental trust visualization.
 3. Robo eyes, simple and charming (CSS/canvas): blink, look away when ashamed, react to mood. **Max 1 hour** looking at avatar alternatives, then decide.
-4. End flow: Diagnose → reflection (3 questions) → feedback screen (found vs. missed, "never asked" vs. "trust too low", rubric, trust timeline).
-5. Progress bar within the session (key facts found, red flags separate). COULD: across sessions from P3's database + live notes panel from extraction.
+4. MUST end flow: student conclusion → evidence-linked feedback on covered and missed topics → reflection → progress summary. Mark uncertain evidence; do not infer "never asked" or "trust too low" from unlocks alone.
+5. MUST: show progress in or after the session without revealing hidden answers. COULD: across-session progress and live notes.
 6. **Register the project at 10:00.**
-7. Real testers on Saturday afternoon (other hackers, med students if possible): 3–5 sessions, written feedback in `docs/testing.md`. Required by Reply.
+7. Real testers on Saturday afternoon (other hackers, med students if possible): 3–5 sessions, with consented feedback in `docs/testing.md`. Useful validation; the supplied Reply slides do not explicitly require written tester feedback.
 8. README + Devpost text, both pitch scripts (Avelios: demo-first, no slides · Reply: 3 minutes, problem → learner → AI role → 2 outcomes → success metric), demo video ×2.
 **Done when:** someone who's never seen it understands the screen without explanation, and the end flow works on MOCK and live.
 
@@ -180,7 +180,7 @@ Model training · 3D avatar · case creator tool · login · more specialties
 - `main` must always be demoable. Merge every ~2 hours.
 - Every LLM call goes through `llm.py` (tracing, cost, model choice in one place). One shared key means we watch spend together.
 - Never mock what the judges evaluate: the conversation, the gate and the numbers must be real.
-- When behind at a checkpoint: cut COULD first, then SHOULD, never MUST.
+- When behind at a checkpoint: cut COULD first, then SHOULD; protect the complete voice-to-feedback MUST loop for both challenges.
 
 ## 6. Still to find out (at the booths, not guesses)
 - Avelios: which case/disease, how naturalness is judged, when and how judging "at your table" happens, key cap
