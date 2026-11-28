@@ -60,7 +60,17 @@ def config() -> dict:
         "model": model,
         "mock": mock,
         "ready": mock or bool(os.getenv(key_name)),
+        "required_key": key_name,
+        "reason": None
+        if mock or os.getenv(key_name)
+        else f"Add {key_name} to the project .env file, then reload settings.",
     }
+
+
+@router.post("/reload-config")
+def reload_config() -> dict:
+    llm.reload_text_configuration()
+    return config()
 
 
 @router.get("/example")

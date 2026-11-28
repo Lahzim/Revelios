@@ -21,7 +21,7 @@ export default function App() {
   const [view, setView] = useState<LabView | null>(null);
   const [stamp, setStamp] = useState('');
   const [tab, setTab] = useState<Tab>('sources');
-  const [busy, setBusy] = useState<'loading' | 'preview' | 'run' | null>('loading');
+  const [busy, setBusy] = useState<'loading' | 'preview' | 'run' | 'settings' | null>('loading');
   const [error, setError] = useState('');
   const [selectedTurn, setSelectedTurn] = useState<number | null>(null);
   const [inputTab, setInputTab] = useState<'json' | 'transcript'>('json');
@@ -75,6 +75,20 @@ export default function App() {
     finally { setBusy(null); }
   }
 
+  async function reloadSettings() {
+    setBusy('settings');
+    setError('');
+    try {
+      const settings = await request<LabConfig>('/reload-config', {});
+      setConfig(settings);
+      if (view && (view.prepared.provider !== settings.provider || view.prepared.model !== settings.model)) {
+        setStamp('');
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Unable to reload provider settings.');
+    } finally { setBusy(null); }
+  }
+
   function download() {
     if (!view) return;
     const url = URL.createObjectURL(new Blob([pretty(view)], { type: 'application/json' }));
@@ -94,7 +108,11 @@ export default function App() {
       <div className="page-heading"><div><h1>Inspect an assessment.</h1><p>Choose an interview, inspect its context, then run the assessor.</p></div>
         <a className="text-link" href="http://127.0.0.1:8000/coach" target="_blank" rel="noreferrer">Open interview review ↗</a></div>
       {error && <div className="alert error" role="alert">{error}</div>}
-      {config && !config.ready && <div className="alert">Input preview is available. Configure the backend provider key in .env to run an assessment.</div>}
+      {config && !config.ready && <div className="alert setup-notice" role="status">
+        <div><strong>Provider setup required</strong><p>{config.reason || `Add ${config.required_key} to the project .env file.`}</p>
+          <details><summary>Configuration example</summary><pre>{`LLM_PROVIDER=${config.provider}\n${config.required_key}=`}</pre><p>Fill the key in your local .env file. You can also select openrouter with OPENROUTER_API_KEY.</p></details></div>
+        <button className="secondary" disabled={!!busy} onClick={reloadSettings}>{busy === 'settings' ? 'Reloading…' : 'Reload .env settings'}</button>
+      </div>}
       <div className="lab-grid">
         <section className="panel input-panel">
           <div className="panel-heading"><h2>Conversation</h2><div className="small-actions">
@@ -170,10 +188,11 @@ export default function App() {
         <div className="panel-heading"><div><h2>Assessment result</h2><p className="subtle">Formative feedback with exact transcript evidence.</p></div><div className="result-actions">
           {view && <button className="quiet" disabled={!!busy} onClick={download}>Download inspection JSON</button>}
           {view && <button className="secondary" disabled={!!busy} onClick={checkResult}>Check result</button>}
-          <button disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : view?.report ? 'Assessment complete' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
+          <button aria-describedby="run-reason" disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : view?.report ? 'Assessment complete' : !config?.ready ? 'Run unavailable · configure provider' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
         </div></div>
+        <p id="run-reason" className="run-reason">{!config?.ready ? config?.reason || 'Waiting for provider configuration.' : !view ? 'Preview the input to enable assessment.' : dirty ? 'The input or provider changed. Preview it again to enable assessment.' : view.report ? 'This run has finished. Preview again to create another run.' : 'Ready to run one assessment.'}</p>
         {busy === 'run' && <div className="running"><span className="spinner" />Checking simulation integrity, scoring criteria and reviewing evidence. This may take up to three minutes.</div>}
-        {!view?.report && busy !== 'run' && <p className="empty-result">{view ? 'The input is ready. Running uses the backend provider configured above.' : 'Preview an interview to enable assessment.'}</p>}
+        {!view?.report && busy !== 'run' && <p className="empty-result">{!config?.ready ? 'You can inspect the selected resources while provider setup is pending.' : view ? 'The input is ready. Running uses the backend provider configured above.' : 'Preview an interview to enable assessment.'}</p>}
         {view?.report && <>
           <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
           {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}

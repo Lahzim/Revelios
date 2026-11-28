@@ -11,35 +11,61 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 from typing import Any
 
 from db import store
 
 _client = None
 _provider = None
+_client_lock = threading.RLock()
 
 
 def _get_client():
     global _client, _provider
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
-    if _client is None or provider != _provider:
-        from openai import OpenAI
+    with _client_lock:
+        provider = os.getenv("LLM_PROVIDER", "openai").lower()
+        if _client is None or provider != _provider:
+            from openai import OpenAI
 
-        if provider == "openrouter":
-            _client = OpenAI(
-                api_key=os.environ["OPENROUTER_API_KEY"],
-                base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-            )
-        elif provider == "openai":
-            _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        else:
-            raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
-        _provider = provider
-    return _client, provider
+            if provider == "openrouter":
+                _client = OpenAI(
+                    api_key=os.environ["OPENROUTER_API_KEY"],
+                    base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
+                )
+            elif provider == "openai":
+                _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+            else:
+                raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
+            _provider = provider
+        return _client, provider
+
+
+def reload_text_configuration() -> None:
+    """Explicit local setup action. Reload only provider settings from the project .env."""
+    from dotenv import dotenv_values
+
+    global _client, _provider
+    values = dotenv_values(Path(__file__).resolve().parent / ".env")
+    names = (
+        "LLM_PROVIDER",
+        "OPENAI_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_BASE_URL",
+        "OPENAI_TEXT_MODEL",
+        "OPENROUTER_TEXT_MODEL",
+    )
+    with _client_lock:
+        for name in names:
+            if name in values:
+                os.environ[name] = values[name] or ""
+        _client = None
+        _provider = None
 
 
 def _default_model(provider: str) -> str:
@@ -110,8 +136,9 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
 
 
 def text_model() -> tuple[str, str]:
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
-    return provider, _default_model(provider)
+    with _client_lock:
+        provider = os.getenv("LLM_PROVIDER", "openai").lower()
+        return provider, _default_model(provider)
 
 
 LOG = logging.getLogger("medlearn.llm")

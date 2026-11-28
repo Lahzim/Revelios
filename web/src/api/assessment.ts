@@ -26,17 +26,33 @@ export interface LabView {
   report: Report | null;
   trace: { stage: string; messages: { role: string; content: string }[] | null; output: unknown }[]
 }
-export interface LabConfig { provider: string; model: string; mock: boolean; ready: boolean }
+export interface LabConfig {
+  provider: string; model: string; mock: boolean; ready: boolean;
+  required_key: string; reason: string | null
+}
 
 export async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api/assessment-lab${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the JSON fields and try again.');
-  }
-  return data as T;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), body && path.startsWith('/runs/') ? 195_000 : 15_000);
+  try {
+    const response = await fetch(`/api/assessment-lab${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); }
+    catch { throw new Error('The backend returned an invalid response. Check that it is running on port 8000.'); }
+    if (!response.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the JSON fields and try again.');
+    }
+    return data as T;
+  } catch (failure) {
+    if (failure instanceof Error && failure.name === 'AbortError') {
+      throw new Error('The backend request timed out. Check the saved run before starting another assessment.');
+    }
+    throw failure;
+  } finally { clearTimeout(timeout); }
 }

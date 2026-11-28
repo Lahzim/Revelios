@@ -77,6 +77,11 @@ pre { font:11px/1.7 'IBM Plex Mono',Consolas,monospace; background:#f3f5ef; colo
 .source-card>.json-details { margin:12px 0; }
 .alert { border:1px solid #e3d5a8; background:#fbf5df; color:#76652f; padding:13px 18px; border-radius:7px; margin-bottom:18px; font-size:13px; }
 .alert.error { background:#fcf0e9; border-color:#eacabb; color:#964b32; }
+.setup-notice { display:flex; align-items:start; justify-content:space-between; gap:20px; }
+.setup-notice p { margin:4px 0 0; }
+.setup-notice button { flex-shrink:0; }
+.run-reason { padding:12px 22px 0; color:#756c49; font-size:12px; }
+@media(max-width:650px) { .setup-notice { flex-direction:column; } }
 .running { display:flex; align-items:center; gap:12px; padding:25px; color:#5c7053; }
 .spinner { height:18px; width:18px; border:2px solid #d4dfcd; border-top-color:#416a3a; border-radius:50%; animation:spin 1s linear infinite; flex-shrink:0; }
 @keyframes spin { to { transform:rotate(360deg); } }
