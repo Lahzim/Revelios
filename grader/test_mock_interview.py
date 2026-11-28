@@ -23,7 +23,11 @@ class MockInterview(unittest.TestCase):
         conn = sqlite3.connect(":memory:", check_same_thread=False)
         self.addCleanup(conn.close)
         conn.row_factory = sqlite3.Row
-        with patch.object(store, "_conn", conn), patch.dict(os.environ, MOCK="1"), TestClient(app) as client:
+        tokens = '{"demo-student":"test-access-token-12345"}'
+        with patch.object(store, "_conn", conn), patch.dict(os.environ, MOCK="1", MEDLEARN_STUDENT_TOKENS=tokens), TestClient(
+            app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000),
+            headers={"X-Medlearn-Token": "test-access-token-12345"},
+        ) as client:
             session = client.post("/sessions", json={"mode": "text"})
             session.raise_for_status()
             sid = session.json()["session_id"]

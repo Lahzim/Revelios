@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS sessions (
   persona_id TEXT,
   mode TEXT,                 -- voice | text | eval
   started_at TEXT DEFAULT (datetime('now')),
-  ended_at TEXT
+  ended_at TEXT,
+  patient_name TEXT,
+  patient_age INTEGER,
+  persona_label TEXT,
+  assessment_stale INTEGER NOT NULL DEFAULT 0
 );
 
 -- Every utterance. role: student | patient. Student questions and patient statements are logged
@@ -23,7 +27,13 @@ CREATE TABLE IF NOT EXISTS turns (
   idx INTEGER,
   role TEXT,
   text TEXT,
-  t TEXT DEFAULT (datetime('now'))
+  t TEXT DEFAULT (datetime('now')),
+  occurred_at TEXT,
+  recorded_at TEXT,
+  source TEXT,
+  delivery_status TEXT,
+  association_status TEXT,
+  event_id TEXT
 );
 
 -- Gate requests and results (recall calls).

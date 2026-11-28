@@ -2,6 +2,15 @@
   "id": "chest_tightness_draft",
   "review_status": "TODO(medical): Avelios mentor to review; not clinically validated",
   "identity": {"name": "David Miller", "age": 56, "note": "Fictional identity for simulation."},
+  "everyday_background_note": "Fictional biographical details authored for the simulation; they do not establish medical history, exposures, physical ability, or a diagnosis.",
+  "everyday_background": {
+    "home": "David lives with his wife Helen in a flat in a town. The town and country are not specified.",
+    "family": "David and Helen have two adult children, who no longer live at home. Their names and medical histories are not specified.",
+    "work": "David works as a bookkeeper for a small business. His working hours, workplace exposures, and physical demands are not specified.",
+    "leisure": "David enjoys detective novels and occasionally watches football on television.",
+    "basketball": "David does not play basketball. His past participation and physical ability are not specified.",
+    "what_matters": "David values staying in touch with his family and would like to understand what is happening before making plans."
+  },
   "source": "Symptom and smoking facts are adapted from the Avelios challenge slides. No diagnosis is supplied.",
   "facts": {
     "complaint": {"id": "complaint", "text": "My chest has felt tight.", "stage": "opening"},
