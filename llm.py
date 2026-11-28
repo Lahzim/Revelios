@@ -88,6 +88,7 @@ def complete(
     max_tokens: int = 400,
     json_mode: bool = False,
     response_schema: dict | None = None,
+    request_timeout: float = 60.0,
 ) -> str:
     """Return the assistant text.
 
@@ -115,7 +116,7 @@ def complete(
         kwargs["response_format"] = {"type": "json_object"}
 
     t0 = time.perf_counter()
-    resp = client.with_options(timeout=60.0, max_retries=0).chat.completions.create(**kwargs)
+    resp = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(**kwargs)
     ms = (time.perf_counter() - t0) * 1000
     usage = getattr(resp, "usage", None)
     store.log_llm_call(

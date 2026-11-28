@@ -217,3 +217,13 @@ Prompt version `automatic-flow-6`, automatic rubric version 4 and a new policy f
     python -m grader.diagnostics --run lab-b1adee37d98644ae879b132d07bd87de
 
 No new provider calls were made during this investigation. The revised workflow still requires live verification, plus a representative educator-labelled benchmark before grading reliability can be claimed. A comparison of reviewer configurations should specifically test the observed topic-confusion, cue-order and applicability errors; further repetitions of the same transcript alone cannot establish readiness.
+
+### Transport timeouts and recovery
+
+The next two user runs (`lab-c4087e70afbc4ec180057320f48bbc17` and `lab-b2a7724f5dd04f05841a8a29cb03d4ff`) failed with actual OpenAI `APITimeoutError`, at grading and review respectively. The former 60-second request deadline expired; those are transport failures, separate from model review rejection. The review-timeout run already has saved integrity and grading responses.
+
+Assessment now grants grading and review 120 seconds each while integrity keeps its 60-second limit. Other gateway callers retain the 60-second default. Automatic SDK retries remain disabled. The browser waits up to 315 seconds for an assessment request, and the worker lease lasts 450 seconds. A timeout reports `provider_timeout`, the stage and its configured deadline rather than only generic provider unavailability. Historic timeout reports are recognized by their saved error type.
+
+The lab's **Prepare review retry** action calls `POST /assessment-lab/runs/{id}/retry-preview` with the saved preview hash and creates a separate, unexecuted child preview. It copies the actual completed audit stages and pins their fingerprint; the original input, report and trace stay unchanged. The subsequent Run button shows the remaining model-call bound. A review retry reuses two stages and needs at most one new call; a grading retry reuses integrity and needs at most two. Exact request fingerprints are still checked by the existing cache adapter before reusing an inference. Changed source artifacts or mismatched inputs fail before a provider request. Imported JSON cannot set server-owned recovery metadata.
+
+Preparing a retry is free of model calls; the user must explicitly Run it. Repeating Run on a finished child returns the stored result. This recovery applies only to saved timeout/connection failures, never to semantic review rejection, and never publishes a grade before review. Offline tests cover both timeout stages, correct request limits, one-call review recovery, two-call grading recovery, input confirmation, cached-stage tampering, idempotency and immutable parent reports. No new provider call was made to validate transport recovery.

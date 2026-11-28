@@ -196,7 +196,8 @@ def prepare(snapshot: dict, profile: str) -> dict:
 
     provider, model = llm.text_model()
     prepared = {
-        **snapshot,
+        **{key: value for key, value in snapshot.items()
+           if key not in {"resume_source_run_id", "resume_cache_sha256", "resume_plan"}},
         "assessment_profile": profile,
         "provider": provider,
         "model": model,

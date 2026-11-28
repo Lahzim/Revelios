@@ -17,6 +17,7 @@ from grader.output_schema import decode_output, output_schema
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
+STAGE_TIMEOUTS = {"integrity": 60.0, "grading": 120.0, "review": 120.0}
 
 
 # These constraints apply to every approved station and review pass.
@@ -664,6 +665,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 model=snapshot["model"],
                 temperature=0,
                 max_tokens=4000,
+                request_timeout=STAGE_TIMEOUTS[stage],
                 **({"response_schema": schema} if snapshot["provider"] == "openai" and (
                     snapshot["model"] == "gpt-4o-mini" or snapshot["model"].startswith("gpt-4o-mini-")
                     or snapshot["model"] == "gpt-4o-2024-08-06"
@@ -812,6 +814,9 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
     except Exception as error:  # noqa: BLE001 - Preserve safe failure metadata at the provider boundary.
         status_code = getattr(error, "status_code", None)
         report["provider_failure"] = {"stage": active_stage, "type": type(error).__name__}
+        if isinstance(error, TimeoutError) or type(error).__name__ == "APITimeoutError":
+            report["provider_failure"]["timeout_seconds"] = STAGE_TIMEOUTS[active_stage]
+            return abstain("provider_timeout")
         if type(status_code) is int:
             report["provider_failure"]["http_status"] = status_code
         if status_code in {400, 404, 422}:

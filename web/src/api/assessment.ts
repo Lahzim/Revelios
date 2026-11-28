@@ -27,7 +27,7 @@ export interface Report {
   status: string; mock: boolean; reason_codes: string[]; criteria: Record<string, Rating>;
   strengths: Feedback[]; actions: Feedback[]; case_consistency?: string
   validation_failure?: { stage: string; issues: { path?: string; type: string; message?: string }[] }
-  provider_failure?: { stage: string; type: string; http_status?: number }
+  provider_failure?: { stage: string; type: string; http_status?: number; timeout_seconds?: number }
   validation_adjustments?: { kind: string; criterion?: string; index?: number; reason: string }[]
   review?: { verdict: string; reason_codes: string[] }
   grading?: Grading
@@ -37,6 +37,7 @@ export interface Report {
 export interface LabView {
   run_id: string; preview_sha256: string;
   grading: Grading;
+  recovery?: { source_run_id: string; from_stage: string; reused_stages: string[]; model_calls_remaining: number; prepared: boolean } | null;
   prepared: {
     assessment_profile: string;
     turns: Turn[]; model: string; provider: string; mock: boolean; transcript_complete: boolean | null;
@@ -53,7 +54,7 @@ export interface LabConfig {
 
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), body && path.startsWith('/runs/') ? 195_000 : 15_000);
+  const timeout = setTimeout(() => controller.abort(), body && path.startsWith('/runs/') && !path.endsWith('/retry-preview') ? 315_000 : 15_000);
   try {
     const response = await fetch(`/api/assessment-lab${path}`, {
       method: body === undefined ? 'GET' : 'POST',

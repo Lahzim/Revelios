@@ -33,6 +33,8 @@ export default function App() {
   const processingFailure = failedValidation || !!view?.report?.provider_failure || view?.report?.reason_codes.includes('provider_unavailable');
   const reviewRejected = view?.report?.reason_codes.includes('review_flagged');
   const failedStage = view?.report?.validation_failure?.stage || view?.report?.provider_failure?.stage || view?.trace.at(-1)?.stage;
+  const providerTimedOut = view?.report?.provider_failure?.type === 'APITimeoutError' || view?.report?.reason_codes.includes('provider_timeout');
+  const callLimit = view?.recovery?.prepared ? view.recovery.model_calls_remaining : 3;
   let completeInterview = false;
   let validInput = false;
   try {
@@ -97,6 +99,21 @@ export default function App() {
     setBusy('loading'); setError('');
     try { setView(await request<LabView>(`/runs/${view.run_id}`)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to retrieve the result.'); }
+    finally { setBusy(null); }
+  }
+
+  async function prepareRetry() {
+    if (!view || dirty || !view.recovery || view.recovery.prepared) return;
+    setBusy('preview'); setError('');
+    try {
+      const next = await request<LabView>(`/runs/${view.run_id}/retry-preview`, {
+        confirm: true, runs: 1, preview_sha256: view.preview_sha256,
+      });
+      const serialized = pretty(next.prepared);
+      setInput(serialized); setProfile(next.prepared.assessment_profile);
+      setView(next); setStamp(serialized + next.prepared.assessment_profile); setSelectedTurn(null); setTab('requests');
+      const url = new URL(location.href); url.searchParams.set('run', next.run_id); history.replaceState(null, '', url);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to prepare the retry.'); }
     finally { setBusy(null); }
   }
 
@@ -217,18 +234,21 @@ export default function App() {
         <div className="panel-heading"><div><h2>Assessment result</h2><p className="subtle">Formative feedback with exact transcript evidence.</p></div><div className="result-actions">
           {view && <button className="quiet" disabled={!!busy} onClick={download}>Download inspection JSON</button>}
           {view && <button className="secondary" disabled={!!busy} onClick={checkResult}>Check result</button>}
-          <button aria-describedby="run-reason" disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : processingFailure ? 'Assessment stopped' : reviewRejected ? 'Grades withheld' : view?.report ? 'Assessment complete' : !config?.ready ? 'Run unavailable · configure provider' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
+          <button aria-describedby="run-reason" disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : processingFailure ? 'Assessment stopped' : reviewRejected ? 'Grades withheld' : view?.report ? 'Assessment complete' : !config?.ready ? 'Run unavailable · configure provider' : config?.mock ? 'Run mock check' : `Run assessment · up to ${callLimit} ${callLimit === 1 ? 'call' : 'calls'}`}</button>
         </div></div>
         <p id="run-reason" className="run-reason">{!config?.ready ? config?.reason || 'Waiting for provider configuration.' : !view ? 'Preview the input to enable assessment.' : dirty ? 'The input or provider changed. Preview it again to enable assessment.' : processingFailure ? `The run stopped during ${failedStage || 'model processing'}. Preview again to prepare another run.` : view.report ? 'This run has finished. Preview again to create another run.' : 'Ready to run one assessment.'}</p>
-        {busy === 'run' && <div className="running"><span className="spinner" />Checking simulation integrity, scoring criteria and reviewing evidence. This may take up to three minutes.</div>}
+        {view?.recovery?.prepared && <p className="inline-note">{view.recovery.reused_stages.length ? `Reusing saved ${view.recovery.reused_stages.map(readable).join(' and ')} outputs.` : 'No completed stages were available to reuse.'} Running will resume at {readable(view.recovery.from_stage)} with at most {callLimit} new model {callLimit === 1 ? 'call' : 'calls'}. Preparing this retry made no model calls.</p>}
+        {busy === 'run' && <div className="running"><span className="spinner" />{view?.recovery?.prepared ? `Resuming at ${readable(view.recovery.from_stage)} using the saved stage outputs.` : 'Checking simulation integrity, scoring criteria and reviewing evidence.'} This may take up to five minutes.</div>}
         {!view?.report && busy !== 'run' && <p className="empty-result">{!config?.ready ? 'You can inspect the selected resources while provider setup is pending.' : view ? 'The input is ready. Running uses the backend provider configured above.' : 'Preview an interview to enable assessment.'}</p>}
         {view?.report && <>
           {processingFailure && <div className="alert error validation-error" role="alert">
             <h3>Stopped during {readable(failedStage || 'assessment')}{failedValidation ? ' validation' : ''}</h3>
-            <p>{failedValidation ? 'The model response could not support a validated assessment.' : 'The provider request could not be completed.'} This is a processing failure and supplies no student rating.</p>
+            <p>{failedValidation ? 'The model response could not support a validated assessment.' : providerTimedOut ? `OpenAI did not finish the ${failedStage || 'model'} request before its deadline.` : 'The provider request could not be completed.'} This is a processing failure and supplies no student rating.</p>
+            {view.report.provider_failure?.timeout_seconds && <p>Request timeout: {view.report.provider_failure.timeout_seconds} seconds.</p>}
+            {view.recovery && !view.recovery.prepared && <p>Completed {view.recovery.reused_stages.map(readable).join(' and ') || 'stage'} outputs are saved. Prepare a retry to resume at {readable(view.recovery.from_stage)} with at most {view.recovery.model_calls_remaining} new model {view.recovery.model_calls_remaining === 1 ? 'call' : 'calls'}.</p>}
             {view.report.provider_failure?.http_status && <p>Provider HTTP status {view.report.provider_failure.http_status}</p>}
             {view.report.validation_failure?.issues.map((issue, index) => <p key={index} className="mono">{issue.path ? `${issue.path} · ` : ''}{issue.message || readable(issue.type)}</p>)}
-            <div className="small-actions"><button className="secondary" disabled={!!busy} onClick={preview}>Preview corrected input</button>
+            <div className="small-actions">{view.recovery && !view.recovery.prepared && <button className="secondary" disabled={!!busy || dirty} onClick={prepareRetry}>Prepare {readable(view.recovery.from_stage)} retry</button>}<button className="secondary" disabled={!!busy} onClick={preview}>Preview corrected input</button>
               <button className="quiet" onClick={() => { setTab('requests'); document.querySelector('.context-panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Inspect model response</button></div>
           </div>}
           {reviewRejected && <div className="alert error validation-error" role="alert">

@@ -37,10 +37,41 @@ class RunInput(BaseModel):
     preview_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+def retry_prefix(run_id: str) -> tuple[dict, list[dict], str] | None:
+    """Only transport failures can reuse a validated, contiguous completed prefix."""
+    source = store.get_lab_run(run_id)
+    if source is None or not source["report"]:
+        return None
+    failure = source["report"].get("provider_failure") or {}
+    if failure.get("type") not in {"APITimeoutError", "APIConnectionError"}:
+        return None
+    stages = ["integrity", "grading", "review"]
+    failed = failure.get("stage")
+    if failed not in stages:
+        return None
+    trace = store.get_assessment_trace(run_id)
+    index = stages.index(failed)
+    if len(trace) != index + 1 or trace[index]["stage"] != failed or "error_type" not in trace[index]["output"]:
+        return None
+    prefix = trace[:index]
+    if any(item["stage"] != stages[i] or not item.get("messages") or "error_type" in item["output"]
+           for i, item in enumerate(prefix)):
+        return None
+    return source["snapshot"], prefix, failed
+
+
 def view(run_id: str) -> dict:
     run = store.get_lab_run(run_id)
     if run is None:
         raise HTTPException(404, "Unknown assessment preview")
+    recovery = None
+    if run["report"] is None and run["snapshot"].get("resume_plan"):
+        recovery = {**run["snapshot"]["resume_plan"], "prepared": True}
+    elif plan := retry_prefix(run_id):
+        _, prefix, failed = plan
+        recovery = {"source_run_id": run_id, "from_stage": failed,
+                    "reused_stages": [item["stage"] for item in prefix],
+                    "model_calls_remaining": 3 - len(prefix), "prepared": False}
     return {
         "run_id": run_id,
         "prepared": run["snapshot"],
@@ -48,6 +79,7 @@ def view(run_id: str) -> dict:
         "preview_sha256": fingerprint(run["snapshot"]),
         "trace": store.get_assessment_trace(run_id),
         "grading": summarize(run["snapshot"], run["report"]),
+        "recovery": recovery,
     }
 
 
@@ -118,6 +150,28 @@ def get_run(run_id: str) -> dict:
     return view(run_id)
 
 
+@router.post("/runs/{run_id}/retry-preview")
+def retry_preview(run_id: str, body: RunInput) -> dict:
+    current = view(run_id)
+    if body.preview_sha256 != current["preview_sha256"]:
+        raise HTTPException(409, "The input differs from the saved failed run.")
+    plan = retry_prefix(run_id)
+    if plan is None:
+        raise HTTPException(409, "Only a saved timeout or connection failure can resume its completed stages.")
+    snapshot, prefix, failed = plan
+    child_id = "lab-" + uuid.uuid4().hex
+    child = {
+        **snapshot, "session_id": child_id, "resume_source_run_id": run_id,
+        "resume_cache_sha256": fingerprint(prefix),
+        "resume_plan": {"source_run_id": run_id, "from_stage": failed,
+                        "reused_stages": [item["stage"] for item in prefix], "model_calls_remaining": 3 - len(prefix)},
+    }
+    store.create_lab_run(child_id, child)
+    for item in prefix:
+        store.log_assessment_stage(child_id, item["stage"], item["output"], messages=item["messages"])
+    return view(child_id)
+
+
 @router.post("/runs/{run_id}")
 def run(run_id: str, body: RunInput) -> dict:
     current = view(run_id)
@@ -131,7 +185,16 @@ def run(run_id: str, body: RunInput) -> dict:
     try:
         current = view(run_id)
         if current["report"] is None:
-            store.save_lab_report(run_id, assess(current["prepared"]))
+            snapshot = current["prepared"]
+            if source_id := snapshot.get("resume_source_run_id"):
+                plan = retry_prefix(source_id)
+                if plan is None or fingerprint(plan[1]) != snapshot["resume_cache_sha256"]:
+                    raise HTTPException(409, "The saved stages changed. No provider request was made.")
+                report = assess(snapshot, cached_stages=plan[1])
+                report["resumed_from_run"] = source_id
+            else:
+                report = assess(snapshot)
+            store.save_lab_report(run_id, report)
         return view(run_id)
     finally:
         store.release_assessment(run_id, token)

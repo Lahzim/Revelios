@@ -218,12 +218,18 @@ def claim_assessment(session_id: str) -> str | None:
     now = time.time()
     with _lock, _db() as conn:
         conn.execute("DELETE FROM assessment_leases WHERE session_id = ? AND expires_at < ?", (session_id, now))
-        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 300))
+        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 450))
         return token if cursor.rowcount else None
 
 
 def release_assessment(session_id: str, token: str) -> None:
     _exec("DELETE FROM assessment_leases WHERE session_id = ? AND token = ?", (session_id, token))
+
+
+def active_assessment_ids() -> list[str]:
+    return [row["session_id"] for row in _query(
+        "SELECT session_id FROM assessment_leases WHERE expires_at > ?", (time.time(),)
+    )]
 
 
 def get_assessment_input(session_id: str) -> dict | None:
