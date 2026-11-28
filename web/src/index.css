@@ -81,6 +81,7 @@ pre { font:11px/1.7 'IBM Plex Mono',Consolas,monospace; background:#f3f5ef; colo
 .setup-notice p { margin:4px 0 0; }
 .setup-notice button { flex-shrink:0; }
 .run-reason { padding:12px 22px 0; color:#756c49; font-size:12px; }
+.validation-error { margin:18px 22px; }
 @media(max-width:650px) { .setup-notice { flex-direction:column; } }
 .running { display:flex; align-items:center; gap:12px; padding:25px; color:#5c7053; }
 .spinner { height:18px; width:18px; border:2px solid #d4dfcd; border-top-color:#416a3a; border-radius:50%; animation:spin 1s linear infinite; flex-shrink:0; }

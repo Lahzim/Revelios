@@ -141,7 +141,7 @@ def build_context(snapshot: dict):
         assessment_scope="conversation",
         rubric_version="automatic-flow-2-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-2",
+        prompt_version="automatic-flow-3",
         objective="Assess observable question flow and communication using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
@@ -161,6 +161,8 @@ Account for the supplied persona, including brief answers, ordinary recall, and 
 Treat interrupted/unverified speech as unreliable. Unknown timestamps prevent timing-based judgments only.
 transcript_complete=null means completion is unknown. For excerpts, cite observed behaviors and abstain
 on claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.
+If transcript_complete is not true, do not issue zero scores. Use unable_to_assess with score null
+when missing context prevents a rating, while crediting demonstrated behaviors where evidence permits.
 List every diagnostic statement in diagnosis_claims. For a supported_hypothesis, cite both earlier student
 inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
 A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.

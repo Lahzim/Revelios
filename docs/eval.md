@@ -40,6 +40,8 @@ Clinical reference summaries, version dates and exact section locators are store
 
 Diagnostic statements have their own evidence records. A supported hypothesis requires earlier student inquiry, earlier patient information and source references. Full reasoning credit requires such a supported hypothesis. The code rejects later evidence and a disease label with no supporting record. Automated review checks whether those earlier turns actually support the interpretation. Diagnosis correctness remains unavailable without patient truth and the necessary diagnostic evidence.
 
+Conversation-only integrity has a separate output schema. Its available_fact_indices field permits only an empty list, and transcript references belong in evidence.turn_id. This mode permits transcript contradictions, incomplete speech and unreliable transcription flags. Quoted admissions of missing information are recorded separately, preserving credit for appropriate student inquiry. Case-specific unsupported facts and disclosure failures require case truth. Validation failures retain the stage and field-level issue codes, and the lab presents them as a processing failure with no student rating.
+
 Unknown timestamps exclude timing judgments without blocking verbal assessment. Unknown interview completeness allows evidence of observed behavior and withholds zero scores based on absence. Interrupted or unverified speech remains visible to integrity checking. Missing case truth limits simulator-consistency checks. These limitations appear in the report scope and criterion abstentions.
 
 The educator-approved compilation workflow below remains available for institutions that choose locally governed station rubrics. It is an optional release path.
@@ -147,3 +149,11 @@ Export educator labels and actual assessment reports as JSON lists with session_
 The comparison rejects missing/duplicate session-criterion pairs and invalid scores. It reports paired score agreement and error, abstention counts, and ratings issued for evidence educators marked unassessable. It runs no models. No measured clinical agreement exists in this checkout.
 
 Before release, use held-out, de-identified educator-rated interviews across cases, personas, language groups and learner levels. Review citation relevance, inter-rater agreement, missed integrity failures, unfair penalties, abstention and subgroup performance. Agree institution-specific acceptance thresholds before reviewing model results. Re-evaluate after prompt, source, rubric, provider, model or memory changes.
+
+### Live verification on David's excerpt
+
+Conversation integrity has its own schema: without case truth, case-fact indices must be empty and missing patient information is recorded separately from disclosure failures. Every stage explicitly requests JSON. Provider failures and response-validation failures include their stage and safe diagnostics in the report and lab UI.
+
+In conversation mode, invalid criterion proposals are withheld individually and unsupported feedback is omitted before automated review. These adjustments are audited. Exact quotation, question-reference, integrity and completeness checks remain enforced. A reviewer may propose corrected ratings using the same schema and validation; a rejected review still withholds all grades. This requires no human approval in the runtime flow.
+
+The explicitly budgeted live check reached integrity and grading, then rejected an uncited action and invalid evidence references. The two saved provider outputs were reused only after verifying exact request fingerprints, and the remaining approved call performed review. No replacement inference was substituted. The resulting run, `lab-73c907228d3240d8af6aef92802b83a2`, returned `needs_review` with no student grades: the reviewer rejected the assessment. Its proposed correction also described an ordinary smoking question as jargon. This is evidence of a remaining grading-quality problem, not a successful scoring validation. The lab exposes the exact requests, responses, withheld proposals and rejection reason. This single excerpt establishes neither reliability nor clinical validity.

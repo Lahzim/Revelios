@@ -28,15 +28,29 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const dirty = stamp !== input + profile;
   const release = view?.prepared.release;
+  const failedValidation = view?.report?.reason_codes.includes('unsupported_assessment');
+  const processingFailure = failedValidation || !!view?.report?.provider_failure || view?.report?.reason_codes.includes('provider_unavailable');
+  const reviewRejected = view?.report?.reason_codes.includes('review_flagged');
+  const failedStage = view?.report?.validation_failure?.stage || view?.report?.provider_failure?.stage || view?.trace.at(-1)?.stage;
 
   useEffect(() => {
     let active = true;
     Promise.all([request<LabConfig>('/config'), request<Record<string, unknown>>('/example')])
-      .then(([settings, example]) => {
+      .then(async ([settings, example]) => {
         if (!active) return;
         setConfig(settings);
         setInput(pretty(example));
         setProfile(typeof example.assessment_profile === 'string' ? example.assessment_profile : 'general');
+        const runId = new URLSearchParams(location.search).get('run');
+        if (runId) {
+          const saved = await request<LabView>(`/runs/${encodeURIComponent(runId)}`);
+          if (!active) return;
+          const serialized = pretty(saved.prepared);
+          setInput(serialized);
+          setProfile(saved.prepared.assessment_profile);
+          setView(saved);
+          setStamp(serialized + saved.prepared.assessment_profile);
+        }
       })
       .catch((failure: Error) => { if (active) setError(failure.message); })
       .finally(() => { if (active) setBusy(null); });
@@ -49,6 +63,9 @@ export default function App() {
       const snapshot: unknown = JSON.parse(input);
       const next = await request<LabView>('/preview', { snapshot, profile });
       setView(next); setStamp(input + profile); setSelectedTurn(null); setTab('sources');
+      const url = new URL(location.href);
+      url.searchParams.set('run', next.run_id);
+      history.replaceState(null, '', url);
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Unable to prepare the input.'); }
     finally { setBusy(null); }
   }
@@ -188,19 +205,34 @@ export default function App() {
         <div className="panel-heading"><div><h2>Assessment result</h2><p className="subtle">Formative feedback with exact transcript evidence.</p></div><div className="result-actions">
           {view && <button className="quiet" disabled={!!busy} onClick={download}>Download inspection JSON</button>}
           {view && <button className="secondary" disabled={!!busy} onClick={checkResult}>Check result</button>}
-          <button aria-describedby="run-reason" disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : view?.report ? 'Assessment complete' : !config?.ready ? 'Run unavailable · configure provider' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
+          <button aria-describedby="run-reason" disabled={!view || dirty || !!busy || !config?.ready || !!view.report} onClick={run}>{busy === 'run' ? 'Assessing…' : processingFailure ? 'Assessment stopped' : reviewRejected ? 'Grades withheld' : view?.report ? 'Assessment complete' : !config?.ready ? 'Run unavailable · configure provider' : config?.mock ? 'Run mock check' : 'Run assessment · up to 3 calls'}</button>
         </div></div>
-        <p id="run-reason" className="run-reason">{!config?.ready ? config?.reason || 'Waiting for provider configuration.' : !view ? 'Preview the input to enable assessment.' : dirty ? 'The input or provider changed. Preview it again to enable assessment.' : view.report ? 'This run has finished. Preview again to create another run.' : 'Ready to run one assessment.'}</p>
+        <p id="run-reason" className="run-reason">{!config?.ready ? config?.reason || 'Waiting for provider configuration.' : !view ? 'Preview the input to enable assessment.' : dirty ? 'The input or provider changed. Preview it again to enable assessment.' : processingFailure ? `The run stopped during ${failedStage || 'model processing'}. Preview again to prepare another run.` : view.report ? 'This run has finished. Preview again to create another run.' : 'Ready to run one assessment.'}</p>
         {busy === 'run' && <div className="running"><span className="spinner" />Checking simulation integrity, scoring criteria and reviewing evidence. This may take up to three minutes.</div>}
         {!view?.report && busy !== 'run' && <p className="empty-result">{!config?.ready ? 'You can inspect the selected resources while provider setup is pending.' : view ? 'The input is ready. Running uses the backend provider configured above.' : 'Preview an interview to enable assessment.'}</p>}
         {view?.report && <>
+          {processingFailure && <div className="alert error validation-error" role="alert">
+            <h3>Stopped during {readable(failedStage || 'assessment')}{failedValidation ? ' validation' : ''}</h3>
+            <p>{failedValidation ? 'The model response could not support a validated assessment.' : 'The provider request could not be completed.'} This is a processing failure and supplies no student rating.</p>
+            {view.report.provider_failure?.http_status && <p>Provider HTTP status {view.report.provider_failure.http_status}</p>}
+            {view.report.validation_failure?.issues.map((issue, index) => <p key={index} className="mono">{issue.path ? `${issue.path} · ` : ''}{issue.message || readable(issue.type)}</p>)}
+            <div className="small-actions"><button className="secondary" disabled={!!busy} onClick={preview}>Preview corrected input</button>
+              <button className="quiet" onClick={() => { setTab('requests'); document.querySelector('.context-panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Inspect model response</button></div>
+          </div>}
+          {reviewRejected && <div className="alert error validation-error" role="alert">
+            <h3>Automated review withheld the grades</h3>
+            <p>The reviewer found insufficient support for the proposed assessment. This result supplies no student grade and does not indicate that the student failed.</p>
+            <p>Review findings: {(view.report.review?.reason_codes || view.report.reason_codes.filter(code => code !== 'review_flagged')).map(readable).join(' · ')}.</p>
+            <button className="secondary" onClick={() => { setTab('requests'); document.querySelector('.context-panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Inspect grading and review responses</button>
+          </div>}
           <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
           {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}
+          {!!view.report.validation_adjustments?.length && <details className="json-details"><summary>Evidence checks and withheld proposals</summary><ul>{view.report.validation_adjustments.map((adjustment, index) => <li key={index}>{adjustment.criterion ? release?.criteria[adjustment.criterion]?.scope || readable(adjustment.criterion) : readable(adjustment.kind)} · {adjustment.reason}</li>)}</ul></details>}
           {!!view.report.actions.length && <div className="next-steps"><h3>Next steps</h3><ul>{view.report.actions.map((action, i) => <li key={i}>{action.text}</li>)}</ul></div>}
-          <div className="rating-grid">{Object.entries(view.report.criteria).map(([id, rating]) => <article className="rating" key={id}>
+          {!processingFailure && !reviewRejected && <div className="rating-grid">{Object.entries(view.report.criteria).map(([id, rating]) => <article className="rating" key={id}>
             <div className="rating-heading"><h3>{release?.criteria[id]?.scope || readable(id)}</h3><span>{rating.score === null ? readable(rating.status) : `${rating.score} / 2`}</span></div>
             <p>{rating.rationale}</p>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => showTurn(ref.turn_id)}>“{ref.quote}”<small>View turn {ref.turn_id} ↗</small></button>)}
-          </article>)}</div>
+          </article>)}</div>}
           <JsonDetails label="Full assessment report" value={view.report} />
         </>}
       </section>

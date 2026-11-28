@@ -15,10 +15,15 @@ export interface Feedback { criterion: string; text: string; evidence: Citation[
 export interface Report {
   status: string; mock: boolean; reason_codes: string[]; criteria: Record<string, Rating>;
   strengths: Feedback[]; actions: Feedback[]; case_consistency?: string
+  validation_failure?: { stage: string; issues: { path?: string; type: string; message?: string }[] }
+  provider_failure?: { stage: string; type: string; http_status?: number }
+  validation_adjustments?: { kind: string; criterion?: string; index?: number; reason: string }[]
+  review?: { verdict: string; reason_codes: string[] }
 }
 export interface LabView {
   run_id: string; preview_sha256: string;
   prepared: {
+    assessment_profile: string;
     turns: Turn[]; model: string; provider: string; mock: boolean; transcript_complete: boolean | null;
     release: { criteria: Record<string, Card>; reference_context: Record<string, Resource>;
       persona_context: Record<string, unknown>; rubric_version: string }
