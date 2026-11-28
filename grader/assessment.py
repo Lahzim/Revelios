@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 import llm
 from db import store
-from grader.knowledge import ResourcePack
+from grader.knowledge import Resource, ResourcePack
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
@@ -54,37 +54,50 @@ class Source(Artifact):
     locator: Text
     rights: Text
     rationale: Text
-    approver: Text
-    kind: Literal["curriculum", "instrument", "communication", "case", "research"]
-    validation_status: Literal["approved"]
+    approver: Text | None = None
+    kind: Literal["curriculum", "instrument", "communication", "case", "research", "clinical"]
+    validation_status: Literal["approved", "source_verified"]
     resource_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
 
 
 class Release(Artifact):
-    case_id: Text
-    case_version: Text
-    persona_id: Text
-    persona_version: Text
+    case_id: Text | None = None
+    case_version: Text | None = None
+    persona_id: Text | None = None
+    persona_version: Text | None = None
     rubric_version: Text
     source_version: Text
     prompt_version: Text
-    approver: Text
-    calibration_record: Text
+    approver: Text | None = None
+    calibration_record: Text | None = None
     objective: Text
     learner_level: Text
     symptom: Text
-    facts_and_disclosure: Annotated[list[Text], Field(min_length=1)]
+    facts_and_disclosure: list[Text]
     communication_traits: Text
     sources: dict[Text, Source]
     criteria: Annotated[dict[Text, Card], Field(min_length=1)]
     assessor_prompt: str = Field(min_length=1)
     reviewer_prompt: str | None = None
     resource_pack: ResourcePack | None = None
+    assessment_scope: Literal["case", "conversation"] = "case"
+    reference_context: dict[Text, Resource] = Field(default_factory=dict)
+    persona_context: dict = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_sources(self):
+        if self.assessment_scope == "case" and (
+                not self.facts_and_disclosure or any(getattr(self, key) is None for key in
+                ("case_id", "case_version", "persona_id", "persona_version"))):
+            raise ValueError("Case assessment requires versioned case truth and persona identity")
         if any(not set(card.source_ids) <= self.sources.keys() for card in self.criteria.values()):
             raise ValueError("Every criterion must map to approved sources")
+        for key, resource in self.reference_context.items():
+            source = self.sources.get(key)
+            if (source is None or source.validation_status != "source_verified"
+                    or resource.purpose == "calibration_only" or source.version != resource.version
+                    or source.locator != resource.locator):
+                raise ValueError("Invalid automatic source context")
         pinned = {key for key, source in self.sources.items() if source.resource_sha256 is not None}
         if pinned and self.resource_pack is None:
             raise ValueError("Pinned source summaries require their resource pack")
@@ -140,6 +153,16 @@ class Findings(Artifact):
     integrity_flags: list[Flag]
     strengths: Annotated[list[Feedback], Field(max_length=3)]
     actions: Annotated[list[Feedback], Field(max_length=3)]
+    diagnosis_claims: list["DiagnosisClaim"] = Field(default_factory=list)
+
+
+class DiagnosisClaim(Artifact):
+    turn_id: int
+    quote: str = Field(min_length=1, max_length=240)
+    interpretation: Literal["supported_hypothesis", "unsupported_claim", "insufficient_evidence"]
+    prior_evidence: list[Citation]
+    source_ids: list[Text]
+    rationale: Text
 
 
 class Integrity(Artifact):
@@ -156,6 +179,9 @@ def capture(session: dict) -> dict:
     provider, model = llm.text_model()
     snapshot = {k: session.get(k) for k in ("case_id", "persona_id", "case_version", "persona_version",
                 "assessment_release_sha256", "transcript_complete")}
+    snapshot.update(persona_context=session.get("persona_context") or {},
+                    assessment_profile=session.get("assessment_profile") or "general",
+                    learner_level=session.get("learner_level"))
     snapshot.update(provider=provider, model=model, mock=os.getenv("MOCK") == "1", protocol=PROMPT_PROTOCOL)
     snapshot["policy_sha256"] = fingerprint(ASSESSMENT_POLICY)
     path = os.getenv("ASSESSMENT_RELEASE_FILE")
@@ -170,6 +196,9 @@ def capture(session: dict) -> dict:
                     snapshot["release"] = release.model_dump()
         except (OSError, ValidationError):
             pass
+    if not snapshot.get("release") and not snapshot["assessment_release_sha256"] and not snapshot["mock"]:
+        from grader.conversation import build_context
+        snapshot["release"] = build_context(snapshot).model_dump()
     return snapshot
 
 
@@ -217,6 +246,24 @@ def validate(findings: Findings, release: Release, turns: list[dict]) -> None:
         check(item.evidence, rating.question_turn_id, True)
         if item in findings.strengths and rating.score == 0:
             raise ValueError("strength contradicts score")
+    for claim in findings.diagnosis_claims:
+        check([Citation(turn_id=claim.turn_id, quote=claim.quote)], student=True)
+        check(claim.prior_evidence)
+        if any(positions[ref.turn_id] >= positions[claim.turn_id] for ref in claim.prior_evidence):
+            raise ValueError("Diagnosis evidence must precede the claim")
+        if not set(claim.source_ids) <= release.sources.keys():
+            raise ValueError("Unknown reasoning source")
+        if claim.interpretation == "supported_hypothesis":
+            if {by_id[ref.turn_id]["role"] for ref in claim.prior_evidence} != {"student", "patient"}:
+                raise ValueError("Supported reasoning requires earlier inquiry and patient evidence")
+            if not claim.source_ids:
+                raise ValueError("Supported reasoning requires a clinical reference")
+            if not any(release.sources[source].kind == "clinical" for source in claim.source_ids):
+                raise ValueError("Supported clinical hypotheses require clinical source context")
+    reasoning = findings.criteria.get("clinical_reasoning")
+    if reasoning and reasoning.score == 2 and not any(
+            claim.interpretation == "supported_hypothesis" for claim in findings.diagnosis_claims):
+        raise ValueError("A diagnosis label cannot establish supported reasoning")
 
 
 INTEGRITY_PROMPT = """
@@ -228,6 +275,10 @@ transcript quotations. Abstain broadly if the affected scope cannot be isolated.
 List the zero-based indices of case facts actually established in the transcript.
 These indices describe information availability only. They do not establish student skill.
 Do not infer facts from medical knowledge or infer nonverbal behavior from plain text.
+When assessment_scope is conversation and no case truth is supplied, flag only observable
+transcript problems. Mark case consistency as unverified. Source symptom lists describe possible
+features, without asserting which features this patient has. Preserve partial assessment of
+reliable portions and flag interrupted_or_unverified speech. Respect supplied persona_context.
 """
 
 REVIEW_PROMPT = """
@@ -246,6 +297,19 @@ def fingerprint(value) -> str:
 
 
 def assess(snapshot: dict) -> dict:
+    if (not snapshot.get("release") and not snapshot.get("mock")
+            and not snapshot.get("assessment_release_sha256")):
+        from grader.conversation import build_context
+        try:
+            snapshot = {**snapshot, "release": build_context(snapshot).model_dump()}
+            # These are deployment settings, never patient facts inferred from the transcript.
+            provider, model = llm.text_model()
+            snapshot["provider"] = snapshot.get("provider") or provider
+            snapshot["model"] = snapshot.get("model") or model
+        except ValueError:
+            return {"session_id": snapshot["session_id"], "status": "unable_to_assess",
+                    "reason_codes": ["invalid_assessment_profile"], "criteria": {}, "strengths": [],
+                    "actions": [], "integrity_flags": [], "formative": True, "mock": False}
     report = {k: snapshot.get(k) for k in ("session_id", "case_id", "case_version", "persona_id", "persona_version",
               "assessment_release_sha256", "provider", "model", "protocol", "mock")}
     report.update(status="unable_to_assess", formative=True, criteria={}, strengths=[], actions=[], integrity_flags=[],
@@ -266,6 +330,9 @@ def assess(snapshot: dict) -> dict:
     except ValidationError:
         return abstain("invalid_release")
     if release:
+        report["assessment_scope"] = release.assessment_scope
+        report["case_consistency"] = "unverified" if release.assessment_scope == "conversation" else "checked_against_case"
+        report["rubric_validation"] = "uncalibrated_source_backed" if release.assessment_scope == "conversation" else "release_defined"
         report.update({k: getattr(release, k) for k in ("rubric_version", "source_version", "prompt_version")})
         report["source_mappings"] = {
             key: [{"source_id": source, "version": release.sources[source].version,
@@ -280,6 +347,14 @@ def assess(snapshot: dict) -> dict:
                     if reviewed:
                         mapping.update(url=reviewed.resource.url, purpose=reviewed.resource.purpose,
                                        resource_sha256=reviewed.approval.resource_sha256)
+        if release.reference_context:
+            report["resource_pack_sha256"] = fingerprint({k: v.model_dump() for k, v in release.reference_context.items()})
+            for mappings in report["source_mappings"].values():
+                for mapping in mappings:
+                    reference = release.reference_context.get(mapping["source_id"])
+                    if reference:
+                        mapping.update(url=reference.url, purpose=reference.purpose,
+                                       resource_sha256=fingerprint(reference.model_dump()))
         if any(getattr(release, key) != snapshot.get(key) for key in
                ("case_id", "case_version", "persona_id", "persona_version")):
             return abstain("release_identity_mismatch")
@@ -290,10 +365,12 @@ def assess(snapshot: dict) -> dict:
     if snapshot["mock"]:
         reasons.append("mock_session")
     ids = [turn.get("id") for turn in turns]
-    if (snapshot.get("transcript_complete") is not True
+    case_mode = release is None or release.assessment_scope == "case"
+    if ((case_mode and snapshot.get("transcript_complete") is not True)
             or {t.get("role") for t in turns} != {"student", "patient"}
             or any(type(i) is not int for i in ids) or len(set(ids)) != len(ids)
-            or any(not isinstance(t.get("text"), str) or not t["text"].strip() or not t.get("t") for t in turns)
+            or any(not isinstance(t.get("text"), str) or not t["text"].strip()
+                   or (case_mode and not t.get("t")) for t in turns)
             or any(type(t.get("idx")) is not int for t in turns)
             or any(a.get("idx", 0) > b.get("idx", 0) for a, b in zip(turns, turns[1:]))):
         reasons.append("incomplete_transcript")
@@ -313,7 +390,7 @@ def assess(snapshot: dict) -> dict:
     }
     report["prompt_sha256"] = fingerprint({"policy": ASSESSMENT_POLICY, **prompts})
     context = release.model_dump(exclude={"assessor_prompt", "reviewer_prompt"})
-    base = {"station": context, "transcript": turns}
+    base = {"station": context, "transcript": turns, "transcript_complete": snapshot.get("transcript_complete")}
 
     def call(stage, data, schema, purpose):
         messages = [
@@ -349,6 +426,9 @@ def assess(snapshot: dict) -> dict:
             if flag not in findings.integrity_flags:
                 findings.integrity_flags.append(flag)
         validate(findings, release, turns)
+        if release.assessment_scope == "conversation" and snapshot.get("transcript_complete") is not True:
+            if any(rating.score == 0 for rating in findings.criteria.values()):
+                raise ValueError("Unknown completeness cannot justify absence-based zero scores")
         review = Review.model_validate(call("review", {**scoring_input, "findings": findings.model_dump()},
                                            Review.model_json_schema(), "checker"))
         report["review"] = review.model_dump()

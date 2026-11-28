@@ -23,8 +23,8 @@ class Resource(BaseModel):
     url: Text
     version: Text
     locator: Text
-    kind: Literal["curriculum", "instrument", "communication", "research"]
-    purpose: Literal["rubric_guidance", "curriculum_alignment", "conditional_guidance", "calibration_only"]
+    kind: Literal["curriculum", "instrument", "communication", "research", "clinical"]
+    purpose: Literal["rubric_guidance", "curriculum_alignment", "conditional_guidance", "calibration_only", "clinical_reference"]
     summary: Text
     scope_limits: Text
     rights: Text

@@ -8,8 +8,10 @@ def debrief(snapshot: dict, report: dict) -> dict:
     valid = False
     if release and not report.get("mock"):
         try:
-            findings = Findings.model_validate({key: report[key] for key in
-                                                ("criteria", "integrity_flags", "strengths", "actions")})
+            findings = Findings.model_validate({
+                **{key: report[key] for key in ("criteria", "integrity_flags", "strengths", "actions")},
+                "diagnosis_claims": report.get("diagnosis_claims", []),
+            })
             validate(findings, release, turns)
             valid = True
         except (ValueError, KeyError):
@@ -34,7 +36,10 @@ def debrief(snapshot: dict, report: dict) -> dict:
             "persona_id": snapshot.get("persona_id"), "status": report["status"],
             "mock": bool(report.get("mock")), "reason_codes": report.get("reason_codes", []),
             "transcript": turns, "criteria": cards, "integrity_flags": report.get("integrity_flags", []),
-            "reflection": report.get("reflection", {}), "evidence_validated": valid}
+            "reflection": report.get("reflection", {}), "evidence_validated": valid,
+            "assessment_scope": report.get("assessment_scope", "case"),
+            "case_consistency": report.get("case_consistency", "unverified"),
+            "diagnosis_claims": report.get("diagnosis_claims", []) if valid else []}
 
 
 def retry_target(snapshot: dict, report: dict, criterion: str, turn_id: int) -> dict:

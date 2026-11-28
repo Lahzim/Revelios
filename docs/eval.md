@@ -1,5 +1,31 @@
 # Assessment implementation and release procedure
 
+## Automatic transcript assessment
+
+The default unpinned transcript workflow now assesses observable conversation behavior directly against the versioned educational resources. It requires no educator approval file or per-conversation human review. Its rubric is explicitly source-backed and uncalibrated. Existing pinned case releases remain supported. An invalid or mismatched pinned case release continues to fail clearly.
+
+The general profile covers opening, clarification, patient perspective, clear language and synthesis. It receives the full supplied persona_context, including disclosure and language behavior. A source symptom list supplies potential inquiry topics. Patient-specific facts remain established only by the transcript or a matching case. Without case truth the report labels case consistency as unverified.
+
+Prepare David's supplied transcript for a general automatic assessment without any model calls:
+
+    python -m grader.conversation --input fixtures/david_miller_interview.json --output prepared-interview.json --prepare-only
+
+Run one actual assessment through the configured provider with:
+
+    python -m grader.conversation --input fixtures/david_miller_interview.json --output assessment-report.json --confirm --runs 1
+
+This uses three bounded calls, covering integrity, scoring and automated review. The confirmation flag authorizes provider spending for a manual command-line run. Runtime session assessment proceeds automatically. Output filenames must be new. Provider credentials and model settings come from the existing .env configuration. MOCK=1 produces an explicit abstention.
+
+The optional suspected_heart_attack profile adds sourced inquiry criteria for chest discomfort, spread of discomfort, breathlessness, associated features and supported tentative reasoning. Select it explicitly with --profile suspected_heart_attack. The general mode keeps its general communication scope. The profile selector is a learning target and establishes no patient diagnosis. [NHLBI symptoms](https://www.nhlbi.nih.gov/health/heart-attack/symptoms), [AHA warning signs](https://www.heart.org/en/health-topics/heart-attack/warning-signs-of-a-heart-attack), [NHS symptoms and diagnosis](https://www.nhs.uk/conditions/heart-attack/)
+
+Clinical reference summaries, version dates and exact section locators are stored in grader/conversation.py and embedded in each prepared input. This first profile contains authored extraction from these sources. Adding other conditions requires a separately versioned, source-backed profile. Assessment uses the frozen resource context locally.
+
+Diagnostic statements have their own evidence records. A supported hypothesis requires earlier student inquiry, earlier patient information and source references. Full reasoning credit requires such a supported hypothesis. The code rejects later evidence and a disease label with no supporting record. Automated review checks whether those earlier turns actually support the interpretation. Diagnosis correctness remains unavailable without patient truth and the necessary diagnostic evidence.
+
+Unknown timestamps exclude timing judgments without blocking verbal assessment. Unknown interview completeness allows evidence of observed behavior and withholds zero scores based on absence. Interrupted or unverified speech remains visible to integrity checking. Missing case truth limits simulator-consistency checks. These limitations appear in the report scope and criterion abstentions.
+
+The educator-approved compilation workflow below remains available for institutions that choose locally governed station rubrics. It is an optional release path.
+
 The post-interview assessor runs three bounded provider calls through llm.py. First it inspects simulation integrity and establishes information availability. Next it scores the full conversation against the released criterion cards. Finally it reviews anchor application and semantic support. A reviewer disagreement withholds all proposed scores. Each pass uses the full transcript. A byte limit rejects oversized requests before sending that pass.
 
 The scoring pass must retain every integrity finding from the first pass. Affected criteria require abstention. Code checks criterion coverage, score/status consistency, exact quotes, speaker ownership and question timing using transcript positions. The review pass checks interpretation and relevance. Automated review can share the same model and therefore share errors.
