@@ -12,7 +12,7 @@ def test_recovery_order_idempotency_and_auth(tmp_path, monkeypatch):
     monkeypatch.setenv('DB_PATH', str(tmp_path / 'data.sqlite'))
     monkeypatch.setenv('MEDLEARN_STUDENT_TOKENS', json.dumps({'alice':'a-strong-token-for-alice', 'bob':'a-strong-token-for-bob'}))
     monkeypatch.setattr(store, '_conn', None)
-    with TestClient(app, client=('127.0.0.1', 1234), raise_server_exceptions=False) as client:
+    with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 1234), raise_server_exceptions=False) as client:
         alice={'X-Medlearn-Token':'a-strong-token-for-alice'}
         bob={'X-Medlearn-Token':'a-strong-token-for-bob'}
         assert client.post('/sessions', json={'student_id':'alice'}).status_code == 403
@@ -42,7 +42,7 @@ def test_text_question_is_saved_before_model_failure(tmp_path, monkeypatch):
     monkeypatch.setenv('DB_PATH', str(tmp_path / 'data.sqlite'))
     monkeypatch.delenv('MEDLEARN_STUDENT_TOKENS', raising=False)
     monkeypatch.setattr(store, '_conn', None)
-    with TestClient(app, client=('127.0.0.1', 1234), raise_server_exceptions=False) as client:
+    with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 1234), raise_server_exceptions=False) as client:
         sid=client.post('/sessions',json={'mode':'text'}).json()['session_id']
         body={'text':'Do you smoke?','event_id':'question-1'}
         with patch('engine.core.llm.complete',side_effect=RuntimeError('provider down')):

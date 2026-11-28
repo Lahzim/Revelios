@@ -22,8 +22,9 @@ def test_conversation_survives_restart_and_preserves_fragments(tmp_path, monkeyp
     db.commit()
     db.close()
     monkeypatch.setenv("DB_PATH", str(database))
+    monkeypatch.delenv("MEDLEARN_STUDENT_TOKENS", raising=False)
     monkeypatch.setattr(store, "_conn", None)
-    with TestClient(app) as client:
+    with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 50000)) as client:
         old = client.get('/sessions/old/conversation').json()
         assert old['messages'][0]['text'] == 'Old question'
         assert old['session']['patient']['name'] is None
@@ -33,9 +34,9 @@ def test_conversation_survives_restart_and_preserves_fragments(tmp_path, monkeyp
         sid = created['session_id']
         assert client.post(f'/sessions/{sid}/turn', json={'text':'Name?', 'turn_idx':1, 'source':'typed',
                           'occurred_at':'2026-11-28T12:34:56Z', 'delivery_status':'final'}).status_code == 200
-        assert client.post(f'/sessions/{sid}/patient_turn', json={'text':'David.', 'turn_idx':1, 'source':'voice',
+        assert client.post(f'/sessions/{sid}/patient_turn', json={'text':'David.', 'turn_idx':1, 'source':'voice', 'occurred_at':'2026-11-28T12:34:57Z',
                           'delivery_status':'generated_unverified'}).status_code == 200
-        assert client.post(f'/sessions/{sid}/transcript_fragment', json={'text':'A partial response',
+        assert client.post(f'/sessions/{sid}/transcript_fragment', json={'text':'A partial response', 'occurred_at':'2026-11-28T12:34:58Z',
                           'role':'patient', 'source':'voice', 'delivery_status':'interrupted'}).status_code == 200
         assert client.post(f'/sessions/{sid}/end', json={'transcript_complete':False}).status_code == 200
         core._SESSIONS.pop(sid)

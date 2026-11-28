@@ -17,10 +17,14 @@ _QUEUES: dict[str, list[tuple[asyncio.Queue, asyncio.AbstractEventLoop]]] = {}
 PERSONAS = {
     "reserved": ("reserved.json", "cedar"),
     "anxious": ("anxious.json", "marin"),
+    "friendly": ("friendly.json", "cedar"),
+    "skeptical": ("skeptical.json", "cedar"),
     # The scaffold used this provisional ID before the actual profiles existed.
     "klaus_downplayer": ("reserved.json", "cedar"),
     "reserved_downplayer": ("reserved.json", "cedar"),
     "anxious_talker": ("anxious.json", "marin"),
+    "friendly_sociable": ("friendly.json", "cedar"),
+    "skeptical_questioning": ("skeptical.json", "cedar"),
 }
 CASE_IDS = {"chest_pain_01", "chest_tightness_draft"}
 TOPIC_ALIASES = {"chest pain": "complaint", "chest tightness": "complaint", "chest": "complaint",
