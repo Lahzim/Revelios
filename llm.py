@@ -4,11 +4,15 @@ Provider is chosen in .env (LLM_PROVIDER=openai | openrouter). Every call is log
 duration (db.llm_calls) so we can watch the shared key budget.
 With MOCK=1 nothing goes over the network: a canned answer is returned.
 
-Not for realtime voice: P1's browser talks to the Realtime API directly with a short-lived token.
+The standalone prototype also uses create_call() for Realtime voice session setup.
 """
 import json
+import logging
 import os
 import time
+import urllib.error
+import urllib.request
+import uuid
 from typing import Any
 
 from db import store
@@ -78,3 +82,37 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
         return json.loads(raw)
     except json.JSONDecodeError:
         return {"_parse_error": True, "raw": raw}
+LOG = logging.getLogger("medlearn.llm")
+MODEL = "gpt-realtime-2.1"
+
+class ModelError(Exception):
+    pass
+
+def create_call(sdp, instructions, voice):
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise ModelError("OPENAI_API_KEY is missing from .env or the environment.")
+    session = {"type": "realtime", "model": MODEL, "instructions": instructions,
+        "output_modalities": ["audio"],
+        "audio": {"input": {"transcription": {"model": "gpt-4o-mini-transcribe", "language": "en"},
+                             "turn_detection": {"type": "semantic_vad", "eagerness": "medium", "create_response": True, "interrupt_response": True}},
+                  "output": {"voice": voice}}}
+    boundary = "medlearn-" + uuid.uuid4().hex
+    parts = []
+    for name, value in (("sdp", sdp), ("session", json.dumps(session))):
+        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n').encode())
+    payload = b"".join(parts) + f"--{boundary}--\r\n".encode()
+    request = urllib.request.Request("https://api.openai.com/v1/realtime/calls", data=payload, method="POST",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        LOG.warning("OpenAI Realtime session creation failed: HTTP %s; request_id=%s", exc.code, exc.headers.get("x-request-id", "unknown"))
+        messages = {401: "OpenAI rejected the API key. Check .env and restart the server.",
+                    403: "The key does not have access to this Realtime model.",
+                    429: "OpenAI rate limit or quota reached; check the Avelios key budget."}
+        raise ModelError(messages.get(exc.code, f"OpenAI session request failed (HTTP {exc.code}); check server logs.")) from exc
+    except (urllib.error.URLError, TimeoutError, OSError, UnicodeError) as exc:
+        LOG.warning("OpenAI Realtime connection error: %s", type(exc).__name__)
+        raise ModelError("Could not connect to OpenAI. Check network access and server logs.") from exc
