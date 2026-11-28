@@ -13,10 +13,11 @@ OWNED = {
     "p2-engine": ["contracts/", "cases/", "personas/", "engine/"],
     "p3-eval": ["db/", "eval/", "grader/", "fixtures/", "llm.py", "docs/eval.md"],
     "p4-web": ["web/", "docs/testing.md", "README.md"],
+    "p5-avatar": ["web/src/avatar/"],
 }
 # Paths that p4-web may NOT touch even though they are under web/
 EXCLUDED = {
-    "p4-web": ["web/src/voice/", "web/package.json", "web/package-lock.json", "web/pnpm-lock.yaml"],
+    "p4-web": ["web/src/voice/", "web/src/avatar/", "web/package.json", "web/package-lock.json", "web/pnpm-lock.yaml"],
 }
 
 
