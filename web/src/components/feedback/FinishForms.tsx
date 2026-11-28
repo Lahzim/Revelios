@@ -10,7 +10,7 @@ interface Props {
   className?: string
 }
 
-const LABEL = 'flex flex-col gap-1.5 text-sm font-normal'
+const LABEL = 'flex flex-col gap-1.5 text-[14px] font-normal'
 const FIELD = 'box-border rounded-input border border-hairline-input bg-white text-[15px] text-ink'
 const TEXTAREA = `${FIELD} px-3 py-2.5`
 
@@ -44,7 +44,7 @@ export function DiagnosisForm({ finish, onNext, className = '' }: Props) {
         Which answers point there?
         <textarea rows={3} value={a.evidence} onChange={(e) => set({ evidence: e.target.value })} className={TEXTAREA} />
       </label>
-      <Button size="lg" className="self-start" onClick={onNext}>
+      <Button size="lg" className="self-start" disabled={!a.diagnosis.trim()} onClick={onNext}>
         Continue to reflection
       </Button>
     </GlassPanel>
@@ -67,7 +67,7 @@ export function ReflectionForm({ finish, onNext, className = '' }: Props) {
         <textarea rows={2} value={a.differently} onChange={(e) => set({ differently: e.target.value })} className={TEXTAREA} />
       </label>
       <fieldset className="m-0 border-0 p-0">
-        <legend className="mb-2 text-sm font-normal">{finish ? '3. How confident are you in your diagnosis?' : '3. How confident are you?'}</legend>
+        <legend className="mb-2 px-0.5 text-[14px] font-normal">{finish ? '3. How confident are you in your diagnosis?' : '3. How confident are you?'}</legend>
         <div className="flex gap-2">
           {[1, 2, 3, 4, 5].map((n) => {
             const on = n === a.conf

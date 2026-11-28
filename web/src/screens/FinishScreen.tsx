@@ -61,17 +61,45 @@ export default function FinishScreen() {
 
   if (submitting) return <AssessmentLoadingScreen submitting status={processing} patient={pending.patientName} />
 
-  return <div className="relative min-h-screen overflow-hidden">
+  const idx = phase === 'diagnosis' ? 0 : 1
+
+  return <div className="relative min-h-screen overflow-hidden leading-[normal]">
     <MeshBackground {...MESH.finish} />
-    <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5"><span className="text-xl font-medium">Revelios</span><span className="text-sm text-ink-secondary">{pending.patientName || 'Patient'} · {phase === 'diagnosis' ? 'Diagnosis' : 'Reflection'}</span></header>
+    <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <span className="text-[20px] font-medium tracking-[-0.4px]">Revelios</span>
+      <ol aria-label="Finish steps" className="glass m-0 flex list-none items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[14px] sm:px-3.5">
+        {['Diagnosis', 'Reflection', 'Feedback'].map((label, i) => (
+          <li
+            key={label}
+            aria-current={i === idx ? 'step' : undefined}
+            className={`flex items-center gap-2 ${i === idx ? 'font-normal text-ink' : 'font-light text-ink-mute'}`}
+          >
+            <span
+              className={`flex size-[22px] items-center justify-center rounded-full text-[12px] font-normal ${
+                i <= idx ? 'bg-primary text-white' : 'bg-hairline text-ink-mute'
+              }`}
+            >
+              {i < idx ? '✓' : i + 1}
+            </span>
+            {label}
+            {i < 2 && (
+              <span aria-hidden="true" className="hidden text-hairline-input sm:inline">
+                ···
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <span className="text-[14px] text-ink-secondary">{pending.patientName || 'Patient'}</span>
+    </header>
     <main className="relative mx-auto flex max-w-[1040px] flex-col gap-4 px-6 py-10">
       {pending.patientLeft && <p role="status" className="rounded-card bg-white/80 p-4">The patient ended the interview. You can still submit your assessment.</p>}
       {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}
       {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">Your answers are saved</h2><p>Continue with the same saved answers to retrieve a result or retry an unfinished assessment.</p><Button onClick={() => void submit()}>{error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
-        : phase === 'diagnosis' ? <DiagnosisForm finish onNext={() => setPhase('reflection')} />
-        : <><Button variant="secondary" className="self-start" onClick={() => setPhase('diagnosis')} disabled={submitting}>Edit diagnosis</Button><fieldset disabled={submitting} className="m-0 border-0 p-0"><ReflectionForm finish onNext={() => void submit()} /></fieldset></>}
+        : phase === 'diagnosis' ? <DiagnosisForm finish className="[animation-duration:.5s]" onNext={() => setPhase('reflection')} />
+        : <><Button variant="secondary" className="self-start" onClick={() => setPhase('diagnosis')} disabled={submitting}>Edit diagnosis</Button><fieldset disabled={submitting} className="m-0 border-0 p-0"><ReflectionForm finish className="[animation-duration:.5s]" onNext={() => void submit()} /></fieldset></>}
     </main>
   </div>
 }

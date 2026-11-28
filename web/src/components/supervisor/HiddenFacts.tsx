@@ -15,7 +15,7 @@ const blank = (): Fact => ({ id: nextId++, topic: '', vague: '', partial: '', fu
 
 const TH = 'p-2 font-normal'
 
-export default function HiddenFacts() {
+export default function HiddenFacts({ checked, onChecked }: { checked: boolean; onChecked: (v: boolean) => void }) {
   const [rows, setRows] = useState<Fact[]>(() => [blank()])
   const edit = (id: number, patch: Partial<Fact>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
@@ -91,7 +91,7 @@ export default function HiddenFacts() {
         + Add a hidden fact
       </button>
       <label className="flex min-h-11 items-center gap-2.5 text-sm">
-        <input type="checkbox" className="size-5 accent-primary" />I checked this case medically. Patients may evade or downplay, never lie.
+        <input type="checkbox" checked={checked} onChange={(e) => onChecked(e.target.checked)} className="size-5 accent-primary" />I checked this case medically. Patients may evade or downplay, never lie.
       </label>
     </fieldset>
   )

@@ -9,7 +9,13 @@ export interface Answers {
 }
 
 // Module-level so the answers survive switching between #finish and #feedback (the hash router has no store).
-const saved: Answers = { diagnosis: '', evidence: '', well: '', differently: '', conf: 3 }
+const EMPTY: Answers = { diagnosis: '', evidence: '', well: '', differently: '', conf: 3 }
+const saved: Answers = { ...EMPTY }
+
+// Entering the Practise room starts a new session, so the previous session's answers must not carry over.
+window.addEventListener('hashchange', () => {
+  if (window.location.hash === '#practise') Object.assign(saved, EMPTY)
+})
 
 export function getAnswers(): Answers { return { ...saved } }
 export function resetAnswers(): void { Object.assign(saved, { diagnosis: '', evidence: '', well: '', differently: '', conf: 3 }) }

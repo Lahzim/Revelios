@@ -24,7 +24,10 @@ export default function CreateScreen() {
   const [job, setJob] = useState('')
   const [sex, setSex] = useState<Sex>('Male')
   const [traits, setTraits] = useState<Record<string, number>>(() => Object.fromEntries(TRAITS.map(([id, , , , v]) => [id, v])))
+  const [checked, setChecked] = useState(false)
   const [published, flash] = useToast(2400)
+
+  const missing = [!name.trim() && 'name', !checked && 'medical check'].filter(Boolean).join(', ')
 
   return (
     <div className="relative min-h-screen overflow-hidden leading-[normal]">
@@ -42,7 +45,14 @@ export default function CreateScreen() {
           >
             Save draft
           </a>
-          <Button onClick={flash}>Publish to my students</Button>
+          <div className="relative">
+            <Button disabled={!!missing} onClick={flash}>
+              Publish to my students
+            </Button>
+            <span role="status" className="absolute top-full right-0 mt-1 text-[13px] whitespace-nowrap text-ink-secondary">
+              {missing && `Missing: ${missing}`}
+            </span>
+          </div>
         </div>
       </header>
       <main className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-start gap-8 p-6">
@@ -61,7 +71,18 @@ export default function CreateScreen() {
               </label>
               <label className={LABEL}>
                 Age
-                <input type="number" value={age} onChange={(e) => setAge(e.target.value)} placeholder="58" className={INPUT} />
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  value={age}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    if (Number(v) >= 0 && Number(v) <= 120) setAge(v)
+                  }}
+                  placeholder="58"
+                  className={INPUT}
+                />
               </label>
             </div>
             <fieldset className="m-0 border-0 p-0">
@@ -110,7 +131,7 @@ export default function CreateScreen() {
             </div>
           </fieldset>
 
-          <HiddenFacts />
+          <HiddenFacts checked={checked} onChecked={setChecked} />
         </form>
 
         <aside className="flex max-w-[320px] flex-[1_1_280px] flex-col gap-3">

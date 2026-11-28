@@ -6,6 +6,7 @@ import AssessmentGrades from '../components/AssessmentGrades'
 import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import FeedbackOverview from '../components/feedback/FeedbackOverview'
 import PatientComfort from '../components/feedback/PatientComfort'
+import SessionProgress from '../components/feedback/SessionProgress'
 import Button from '../components/ui/Button'
 import './feedback.css'
 
@@ -168,6 +169,7 @@ export default function FeedbackScreen() {
             {!!view.reason_codes.length && <p>Processing details: {view.reason_codes.map(code => code.replaceAll('_', ' ')).join(' · ')}.</p>}
           </div>
         </details>
+        <SessionProgress sessionId={sessionId} />
       </>}
     </div>
   </main>

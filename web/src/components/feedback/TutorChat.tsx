@@ -38,14 +38,14 @@ export default function TutorChat({ report }: { report: MockReport }) {
 
   return (
     <div className="flex min-w-0 flex-[1_1_440px] animate-rise flex-col gap-3.5 rounded-panel bg-brand-dark p-6 text-white [animation-delay:.32s]">
-      <h2 className="m-0 text-xl font-light tracking-[-0.2px]">Ask your tutor about this interview</h2>
+      <h2 className="m-0 text-[20px] font-light tracking-[-0.2px]">Ask your tutor about this interview</h2>
       <div className="flex flex-wrap gap-2">
         {report.tutorAnswers.map(({ q, a }) => (
           <button
             key={q}
             type="button"
             onClick={() => ask(q, a)}
-            className="min-h-10 cursor-pointer rounded-full border border-white/25 bg-white/[.06] px-3.5 text-sm font-light text-white"
+            className="min-h-10 cursor-pointer rounded-full border border-white/25 bg-white/[.06] px-3.5 text-[14px] font-light text-white"
           >
             {q}
           </button>
@@ -55,7 +55,7 @@ export default function TutorChat({ report }: { report: MockReport }) {
         {chat.map((m, i) => (
           <p
             key={i}
-            className={`m-0 max-w-[88%] animate-rise rounded-[14px] px-3.5 py-2.5 text-sm leading-normal ${m.me ? 'self-end bg-primary' : 'self-start bg-white/10'}`}
+            className={`m-0 max-w-[88%] animate-rise rounded-[14px] px-3.5 py-2.5 text-[14px] leading-normal ${m.me ? 'self-end bg-primary' : 'self-start bg-white/10'}`}
           >
             {m.text}
           </p>

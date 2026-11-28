@@ -11,7 +11,7 @@ export default function ProgressCard({ report, patient }: { report: MockReport; 
   return (
     <GlassPanel as="section" className="flex animate-rise flex-col gap-4 p-7 [--glass-alpha:.78] [animation-delay:.4s]">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="m-0 text-xl font-light tracking-[-0.2px]">Your progress</h2>
+        <h2 className="m-0 text-[20px] font-light tracking-[-0.2px]">Your progress</h2>
         <span className="flex items-baseline gap-1.5">
           <span className="text-[40px] font-light tracking-[-0.8px] tabular-nums">{explored}</span>
           <span className="text-[15px] text-ink-secondary">
@@ -34,7 +34,7 @@ export default function ProgressCard({ report, patient }: { report: MockReport; 
               type="button"
               aria-pressed={on}
               onClick={() => setSec(on ? null : s.k)}
-              className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-normal ${
+              className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-[14px] font-normal ${
                 on
                   ? 'border-ink bg-ink text-white'
                   : s.done
