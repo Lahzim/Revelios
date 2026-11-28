@@ -46,7 +46,7 @@ def init_db() -> None:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")  # noqa: UP017 - Windows also runs Python 3.10.
 
 
 def _exec(sql: str, args: tuple = ()) -> None:
@@ -241,10 +241,12 @@ def get_trust_events(session_id: str) -> list[dict]:
     return _query("SELECT * FROM trust_events WHERE session_id = ? ORDER BY id", (session_id,))
 
 
-def assessment_turns_unreliable(turns: list[dict]) -> bool:
+def assessment_turns_unreliable(turns: list[dict], *, transcript_only: bool = False) -> bool:
     return any(
         turn.get("association_status") != "matched"
-        or turn.get("delivery_status") != "final"
+        or turn.get("delivery_status") not in (
+            {"final", "generated_unverified"} if transcript_only and turn.get("role") == "patient" else {"final"}
+        )
         or turn.get("source") not in {"typed", "voice"}
         for turn in turns
     )
@@ -256,7 +258,9 @@ def _report_view(row: dict) -> dict:
     try:
         snapshot = json.loads(snapshot_raw) if snapshot_raw else None
         turns = snapshot.get("turns") if isinstance(snapshot, dict) else None
-        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(turns)))
+        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(
+            turns, transcript_only=snapshot.get("assessment_evidence") == "transcript",
+        )))
     except (TypeError, ValueError, AttributeError):
         unreliable = True
     if row.get("assessment_stale") or unreliable:

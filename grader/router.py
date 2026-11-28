@@ -8,13 +8,13 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-import llm
+import llm  # noqa: F401 - Retain the shared module alias for integration instrumentation.
 from db import store
 from engine import core
+from engine.router import authorize_session, authorize_student
 from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
 from grader.lab import router as lab_router
-from engine.router import authorize_session, authorize_student
 
 _session_locks = [Lock() for _ in range(64)]
 
@@ -85,9 +85,8 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                     snapshot = store.freeze_assessment(session_id, context)
             if snapshot is None:
                 raise HTTPException(404, "No frozen assessment input is available")
-            if session is None:
-                if snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
-                    cleanup = snapshot["voice_cleanup"]
+            if session is None and snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
+                cleanup = snapshot["voice_cleanup"]
             end_request = snapshot.get("end_request")
             if not isinstance(end_request, dict):
                 end_request = {"diagnosis": body.diagnosis, "reflection": body.reflection}
@@ -197,7 +196,12 @@ def coach_config() -> dict:
 @router.get("/sessions/{session_id}/debrief")
 def session_debrief(session_id: str, request: Request) -> dict:
     snapshot, report = _completed(session_id, request)
-    return _student_report({**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})})
+    record = store.get_session_record(session_id)
+    return _student_report({
+        **debrief(snapshot, report),
+        "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
+        "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
+    })
 
 
 @router.post("/sessions/{session_id}/reflection")

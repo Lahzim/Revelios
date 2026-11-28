@@ -1,5 +1,8 @@
 export interface Citation { turn_id: number; quote: string }
-export interface Turn { id: number; idx: number; role: string; text: string; transcription_quality?: string }
+export interface Turn {
+  id: number; idx: number | null; role: string; text: string; transcription_quality?: string;
+  source?: string | null; delivery_status?: string | null; association_status?: string | null
+}
 export interface Card {
   scope: string; observable: string; applicability: string; abstain_when: string;
   anchors: string[]; source_ids: string[]

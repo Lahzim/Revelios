@@ -7,12 +7,13 @@ interface Props {
   cards: Record<string, Card>;
   sources: Record<string, Resource>;
   onShowTurn: (id: number) => void;
+  turnLabels?: Record<number, number>;
 }
 
 const percent = (value: number | null | undefined) => value == null ? 'Unavailable' : `${value}%`;
 const readable = (value: string) => value.replaceAll('_', ' ');
 
-export default function AssessmentGrades({ grading, report, cards, sources, onShowTurn }: Props) {
+export default function AssessmentGrades({ grading, report, cards, sources, onShowTurn, turnLabels }: Props) {
   const [selected, setSelected] = useState('communication');
   const section = grading.sections.find(item => item.id === selected) || grading.sections[0];
   const renderCriterion = (id: string, index: number) => {
@@ -28,7 +29,7 @@ export default function AssessmentGrades({ grading, report, cards, sources, onSh
         <h4>Why this score</h4>
         <p>{available ? rating?.rationale : rating?.status === 'unable_to_assess' ? 'Reliable evidence is unavailable for this criterion.' : 'This criterion has no supported grade.'}</p>
         {available && rating?.score != null && <p className="matched-anchor"><strong>Rubric anchor:</strong> {card?.anchors[rating.score]}</p>}
-        {available && !!rating?.evidence.length && <><h4>Evidence from the interview</h4>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => onShowTurn(ref.turn_id)}>“{ref.quote}”<small>Open transcript · Turn {ref.turn_id}</small></button>)}</>}
+        {available && !!rating?.evidence.length && <><h4>Evidence from the interview</h4>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => onShowTurn(ref.turn_id)}>“{ref.quote}”<small>Open transcript · Turn {turnLabels?.[ref.turn_id] ?? ref.turn_id}</small></button>)}</>}
         {available && report?.strengths.filter(item => item.criterion === id).map((item, i) => <div className="dive-feedback" key={`strength-${i}`}><h4>What went well</h4><p>{item.text}</p></div>)}
         {available && report?.actions.filter(item => item.criterion === id).map((item, i) => <div className="dive-feedback" key={`action-${i}`}><h4>How to improve</h4><p>{item.text}</p></div>)}
         <details className="dive-rubric"><summary>Rubric and sources</summary>
@@ -51,7 +52,7 @@ export default function AssessmentGrades({ grading, report, cards, sources, onSh
       {grading.sections.map(item => <button key={item.id} className={`section-grade ${section?.id === item.id ? 'selected' : ''}`} aria-pressed={section?.id === item.id} aria-controls="section-deep-dive" onClick={() => setSelected(item.id)}>
         <span className="section-weight">{item.weight}% of final grade</span><span className="section-title">{item.title}</span>
         <strong>{item.status === 'not_applicable' ? 'Not applicable' : percent(item.percentage)}</strong>
-        <span>{item.rated_count} of {item.applicable_count} applicable criteria graded</span><span className="section-link">Explore section →</span>
+        <span>{item.rated_count} of {item.applicable_count} applicable criteria graded</span>{item.status === 'partial' && <span>{item.reason}</span>}<span className="section-link">Explore section →</span>
       </button>)}
     </div>
     {section && <section className="section-deep-dive" id="section-deep-dive" aria-label={`${section.title} deep dive`}>

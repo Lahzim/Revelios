@@ -1,30 +1,98 @@
+﻿import { useEffect, useState } from 'react'
+import { assessmentReport, isFinalTranscriptText, loadFeedback } from '../api/feedback'
+import type { FeedbackView } from '../api/feedback'
+import { readSelection } from '../api/patients'
+import AssessmentGrades from '../components/AssessmentGrades'
 import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
+import './feedback.css'
 
-type Criterion = { status?: string; score?: number | null; rationale?: string }
-type Result = { patientName?: string; report: { status?: string; feedback?: string; transcript_complete?: boolean | null; reason_codes?: string[]; criteria?: Record<string, Criterion> } }
-function readResult(): Result | null {
-  try { const result = JSON.parse(sessionStorage.getItem('medlearn-assessment-report') || 'null') as Result | null; return result?.report ? result : null } catch { return null }
+function savedSessionId(): string {
+  const linked = new URLSearchParams(window.location.search).get('session')
+  if (linked) return linked
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('medlearn-assessment-report') || 'null')
+    return typeof saved?.sessionId === 'string' ? saved.sessionId : ''
+  } catch { return '' }
+}
+
+const reflectionLabels: Record<string, string> = {
+  evidence: 'Evidence for your working diagnosis', went_well: 'What went well', well: 'What went well',
+  differently: 'What you would ask differently', confidence: 'Your confidence',
 }
 
 export default function FeedbackScreen() {
-  const result = readResult()
-  if (!result) return <main className="p-8"><p>No assessment is available for this session.</p><Button to="choose">Choose a patient</Button></main>
-  const report = result.report
-  return <main className="relative min-h-screen overflow-hidden">
+  const [sessionId, setSessionId] = useState(savedSessionId)
+  const [view, setView] = useState<FeedbackView | null>(null)
+  const [loading, setLoading] = useState(!!sessionId)
+  const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const [selectedTurn, setSelectedTurn] = useState<number | null>(null)
+  const token = readSelection()?.accessToken || ''
+
+  useEffect(() => {
+    const update = () => setSessionId(savedSessionId())
+    window.addEventListener('popstate', update)
+    return () => window.removeEventListener('popstate', update)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    setView(null); setError(''); setLoading(!!sessionId)
+    setTranscriptOpen(false); setSelectedTurn(null)
+    if (sessionId) {
+      loadFeedback(sessionId, token)
+        .then(result => { if (active) setView(result) })
+        .catch((failure: Error) => { if (active) setError(failure.name === 'TimeoutError' ? 'Loading feedback timed out. You can retry loading the saved result.' : failure.message) })
+        .finally(() => { if (active) setLoading(false) })
+    }
+    return () => { active = false }
+  }, [sessionId, token, reload])
+
+  const showTurn = (id: number) => {
+    setTranscriptOpen(true); setSelectedTurn(id)
+    requestAnimationFrame(() => {
+      const element = document.getElementById(`assessment-turn-${id}`)
+      element?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      element?.focus({ preventScroll: true })
+    })
+  }
+
+  const report = view ? assessmentReport(view) : null
+  const turnLabels = Object.fromEntries(view?.transcript.map((turn, index) => [turn.id, index + 1]) || [])
+  const patient = view?.patient.name || 'Patient'
+
+  return <main className="feedback-screen relative min-h-screen overflow-hidden">
     <MeshBackground {...MESH.feedback} />
-    <div className="relative mx-auto flex max-w-[900px] flex-col gap-5 px-6 py-10">
-      <span className="text-xl font-medium">Revelios</span>
-      <h1 className="m-0 text-4xl font-light">Interview feedback</h1>
-      <p className="m-0 text-ink-secondary">{result.patientName || 'Patient'}</p>
-      <section className="glass rounded-card p-6">
-        <p>{report.feedback || (report.status === 'assessed' ? 'Assessment completed.' : 'Assessment requires review.')}</p>
-        {report.transcript_complete === false && <p>Some transcript material may be incomplete; interpret the assessment accordingly.</p>}
-        {report.status !== 'assessed' && <p>Reliable scores are not available for this interview.</p>}
-        {!!report.reason_codes?.length && <p className="text-sm text-ink-secondary">Reason: {report.reason_codes.map((x) => x.replaceAll('_', ' ')).join(', ')}.</p>}
-      </section>
-      {report.criteria && Object.entries(report.criteria).map(([id, criterion]) => <section key={id} className="glass rounded-card p-5"><h2 className="m-0 text-lg">{id.replaceAll('_', ' ')}</h2><p>{criterion.rationale || 'No reliable assessment available.'}</p>{criterion.status === 'rated' && typeof criterion.score === 'number' && <p>Score: {criterion.score}</p>}</section>)}
-      <Button to="choose" className="self-start">Choose another patient</Button>
+    <div className="feedback-assessment relative mx-auto flex max-w-[1200px] flex-col gap-5 px-5 py-8 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-4"><span className="text-xl font-medium">Revelios</span><Button variant="secondary" to="choose">Choose another patient</Button></header>
+      <div><p className="mb-2 text-sm text-primary-deep">Your interview assessment</p><h1 className="m-0 text-4xl font-light">Feedback</h1><p className="mt-3 text-ink-secondary">{view ? `${patient}${view.patient.age == null ? '' : ` · ${view.patient.age} years`}` : 'Feedback from your saved interview'}</p></div>
+      {loading && <p role="status" className="glass rounded-card p-6">Loading your saved assessment…</p>}
+      {!sessionId && <section className="glass rounded-card p-6"><p>No completed interview is selected.</p><Button to="choose">Choose a patient</Button></section>}
+      {error && <section role="alert" className="glass rounded-card p-6"><p className="text-red-700">{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>Reload saved feedback</Button></section>}
+      {view && report && <>
+        <section aria-label="Assessment status" className="glass rounded-card p-5">
+          <h2 className="mb-2 mt-0 text-lg font-normal">{view.mock ? 'Demonstration mode' : view.grading.percentage !== null ? 'Assessment complete' : 'Some grades are unavailable'}</h2>
+          <p className="m-0 text-sm text-ink-secondary">{view.mock ? 'This demonstration supplies no measured grades.' : view.grading.percentage !== null ? 'Practice feedback based on this saved interview and the selected rubric.' : view.grading.reason}</p>
+          {view.transcript_complete !== true && <p className="mb-0 mt-3 text-sm">Interview completeness was not confirmed. Absence-based penalties and the overall grade are withheld.</p>}
+          {view.reason_codes.includes('unreliable_transcription') && <p className="mb-0 mt-3 text-sm">Some saved transcript text is incomplete or could not be matched to a turn. Its words remain visible for inspection.</p>}
+          <p className="mb-0 mt-3 text-xs text-ink-mute">Assessment basis: saved conversation and rubric{view.assessment_context.case_context_included ? ', patient case details' : ''}{view.assessment_context.persona_context_included ? ' and patient communication context' : ''}.</p>
+        </section>
+        <AssessmentGrades key={sessionId} grading={view.grading} report={report} cards={view.rubric} sources={view.sources} onShowTurn={showTurn} turnLabels={turnLabels} />
+        <details className="feedback-transcript glass rounded-card" open={transcriptOpen} onToggle={event => setTranscriptOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer p-5 text-lg">Conversation used for this assessment <span className="ml-2 text-sm text-ink-mute">{view.transcript.length} turns</span></summary>
+          <ol className="m-0 flex list-none flex-col gap-3 p-5 pt-0">{view.transcript.map((turn, index) => {
+            const unverified = view.excluded_turn_ids.includes(turn.id) || !isFinalTranscriptText(turn)
+            return <li id={`assessment-turn-${turn.id}`} tabIndex={-1} key={turn.id} className={`rounded-card border p-4 ${selectedTurn === turn.id ? 'border-primary bg-pale-soft ring-2 ring-primary/20' : 'border-hairline bg-white/70'}`}>
+              <div className="mb-2 flex flex-wrap items-center gap-3 text-sm"><strong className="font-medium">{turn.role === 'student' ? 'You' : patient}</strong><span className="text-ink-mute">Turn {index + 1}</span>{unverified && <span className="rounded-full bg-canvas-cream px-2 py-1 text-xs text-ink-secondary">Unverified</span>}</div>
+              <p className="m-0 whitespace-pre-wrap break-words text-sm leading-relaxed">{turn.text}</p>
+            </li>
+          })}</ol>
+          {!view.transcript.length && <p className="px-5 pb-5">No transcript turns were saved for this assessment.</p>}
+        </details>
+        {(view.diagnosis_given || Object.values(view.reflection).some(Boolean)) && <details className="glass rounded-card p-5"><summary className="cursor-pointer text-lg">Your diagnosis and reflection</summary><div className="mt-4 space-y-4">{view.diagnosis_given && <section><h3 className="text-sm font-medium">Your working diagnosis</h3><p className="whitespace-pre-wrap break-words text-sm text-ink-secondary">{view.diagnosis_given}</p></section>}{Object.entries(view.reflection).filter(([, value]) => value).map(([key, value]) => <section key={key}><h3 className="text-sm font-medium">{reflectionLabels[key] || key.replaceAll('_', ' ')}</h3><p className="whitespace-pre-wrap break-words text-sm text-ink-secondary">{value}</p></section>)}</div></details>}
+      </>}
     </div>
   </main>
 }

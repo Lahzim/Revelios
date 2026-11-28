@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { navigate } from '../app/router'
 import { readSelection } from '../api/patients'
+import { submitAssessment, transcriptCompleteness } from '../api/feedback'
 import { DiagnosisForm, ReflectionForm } from '../components/feedback/FinishForms'
 import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
@@ -20,17 +21,19 @@ export default function FinishScreen() {
 
   const submit = async () => {
     if (submitting) return
-    const a = getAnswers()
-    const body = pending.body || { diagnosis: a.diagnosis, reflection: { evidence: a.evidence, went_well: a.well, differently: a.differently, confidence: String(a.conf) }, transcript_complete: pending.transcriptComplete }
-    const frozen = { ...pending, body }
-    sessionStorage.setItem('medlearn-assessment-session', JSON.stringify(frozen))
-    setPending(frozen); setSubmitting(true); setError('')
+    setSubmitting(true); setError('')
     try {
-      const response = await fetch(`/api/sessions/${encodeURIComponent(pending.sessionId)}/end`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Medlearn-Token': readSelection()?.accessToken || '' }, body: JSON.stringify(body), signal: AbortSignal.timeout(210000) })
-      const report = await response.json()
-      if (!response.ok) throw Error(typeof report.detail === 'string' ? report.detail : `Request failed (HTTP ${response.status})`)
+      const a = getAnswers()
+      const body = pending.body || { diagnosis: a.diagnosis, reflection: { evidence: a.evidence, went_well: a.well, differently: a.differently, confidence: String(a.conf) }, transcript_complete: await transcriptCompleteness(pending.sessionId, pending.transcriptComplete, readSelection()?.accessToken || '') }
+      const frozen = { ...pending, body }
+      sessionStorage.setItem('medlearn-assessment-session', JSON.stringify(frozen))
+      setPending(frozen)
+      const report = await submitAssessment(pending.sessionId, body, readSelection()?.accessToken || '')
       sessionStorage.setItem('medlearn-assessment-report', JSON.stringify({ sessionId: pending.sessionId, patientName: pending.patientName, report }))
       sessionStorage.removeItem('medlearn-assessment-session')
+      const feedbackUrl = new URL(window.location.href)
+      feedbackUrl.searchParams.set('session', pending.sessionId)
+      history.replaceState(null, '', feedbackUrl)
       navigate('feedback')
     } catch (e) { setError(`Could not finish the assessment: ${e instanceof Error ? e.message : 'Unknown error'}. You can retry.`) }
     finally { setSubmitting(false) }

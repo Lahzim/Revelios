@@ -59,6 +59,19 @@ def debrief(snapshot: dict, report: dict) -> dict:
         "case_consistency": report.get("case_consistency", "unverified"),
         "diagnosis_claims": report.get("diagnosis_claims", []) if valid else [],
         "grading": summarize(snapshot, report),
+        "rubric": {key: card.model_dump() for key, card in release.criteria.items()} if release else {},
+        "sources": {
+            **({key: item.resource.model_dump() for key, item in release.resource_pack.resources.items()}
+               if release and release.resource_pack else {}),
+            **({key: resource.model_dump() for key, resource in release.reference_context.items()} if release else {}),
+        },
+        "transcript_complete": report.get("transcript_complete", snapshot.get("transcript_complete")),
+        "diagnosis_given": report.get("diagnosis_given", ""),
+        "assessment_context": {
+            "profile": snapshot.get("assessment_profile"),
+            "case_context_included": bool(snapshot.get("case_context")),
+            "persona_context_included": bool(release and release.persona_context),
+        },
         "excluded_turn_ids": report.get("excluded_turn_ids", []),
         "integrity_observations": [
             {"kind": observation["kind"], "reason": observation["reason"]}

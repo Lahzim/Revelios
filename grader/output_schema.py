@@ -124,7 +124,15 @@ def output_schema(
         return closed(properties)
 
     if stage in {"grading", "review"}:
-        definitions["RequiredRating"] = {"anyOf": [rating("rated"), rating("unable_to_assess")]}
+        # These automatic cards assess observable student inquiry/communication.
+        # Missing patient answers do not make an omitted question unassessable.
+        observable_complete = (conversation and release.rubric_version.startswith("automatic-flow-")
+                               and complete and bool(students)
+                               and not any(t["role"] == "student" and t["id"] in excluded_turn_ids(turns)
+                                           for t in turns))
+        definitions["RequiredRating"] = {"anyOf": [rating("rated")] + (
+            [] if observable_complete else [rating("unable_to_assess")]
+        )}
         definitions["OptionalRating"] = {"anyOf": [rating("rated"), rating("unable_to_assess"), rating("not_applicable")]}
         definitions["WithheldRating"] = rating("unable_to_assess")
         properties = {
@@ -166,6 +174,28 @@ def output_schema(
                 strict(value)
 
     strict(result)
+    # Replacing generic ratings can leave large unreachable Pydantic definitions.
+    # Keep only the definitions the response can actually use, without dropping
+    # any transcript, source, rubric or reachable generation constraint.
+    used = set()
+
+    def referenced(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref", "")
+            if ref.startswith("#/$defs/"):
+                name = ref.split("/")[-1]
+                if name not in used:
+                    used.add(name)
+                    referenced(definitions[name])
+            for key, child in node.items():
+                if key != "$defs":
+                    referenced(child)
+        elif isinstance(node, list):
+            for child in node:
+                referenced(child)
+
+    referenced(result)
+    result["$defs"] = {name: value for name, value in definitions.items() if name in used}
     return result
 
 

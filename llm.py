@@ -11,9 +11,9 @@ import json
 import logging
 import os
 import re
-import threading
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -370,7 +370,7 @@ class RealtimeBenchmark:
         for manager in list(self._sessions.values()):
             try:
                 await manager.__aexit__(None, None, None)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - Continue closing the remaining benchmark sessions.
                 LOG.warning("Benchmark Realtime close failed: %s", type(exc).__name__)
         self._sessions.clear()
         await self.client.close()
