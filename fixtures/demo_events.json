@@ -1,0 +1,17 @@
+{
+  "_note": "Hand-written MOCK event log in the PROVISIONAL event format. P4 uses it for the UI; P3 replaces it with real recordings. P2's contracts are the final word on the shape.",
+  "session_id": "demo",
+  "events": [
+    {"type": "transcript", "role": "student", "text": "Hello, I'm Lena, a medical student. What brings you in today?"},
+    {"type": "transcript", "role": "patient", "text": "Honestly, it's probably nothing. My wife made me come."},
+    {"type": "mood", "tag": "downplaying"},
+    {"type": "transcript", "role": "student", "text": "What does 'nothing' feel like?"},
+    {"type": "unlock", "fact_id": "f_chest_pain", "stage": "partial"},
+    {"type": "transcript", "role": "patient", "text": "A tightness in my chest. Mostly on the stairs at the depot."},
+    {"type": "trust", "value": 58, "delta": 8, "reason": "open question, picked up the cue"},
+    {"type": "transcript", "role": "student", "text": "Do you smoke?"},
+    {"type": "unlock", "fact_id": "f_smoking", "stage": "vague"},
+    {"type": "transcript", "role": "patient", "text": "Now and then."},
+    {"type": "mood", "tag": "evasive"}
+  ]
+}

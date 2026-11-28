@@ -11,3 +11,5 @@ dist/
 *.db
 eval/results/*.tmp
 .DS_Store
+.ruff_cache/
+*.egg-info/

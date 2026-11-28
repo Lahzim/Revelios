@@ -1,0 +1,95 @@
+-- Owner: P3. Only db/store.py talks to this database.
+CREATE TABLE IF NOT EXISTS students (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  student_id TEXT,
+  case_id TEXT,
+  persona_id TEXT,
+  mode TEXT,                 -- voice | text | eval
+  started_at TEXT DEFAULT (datetime('now')),
+  ended_at TEXT
+);
+
+-- Every utterance. role: student | patient. Student questions and patient statements are logged
+-- separately from gate results, because an unlocked fact does not prove it was asked or spoken.
+CREATE TABLE IF NOT EXISTS turns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  idx INTEGER,
+  role TEXT,
+  text TEXT,
+  t TEXT DEFAULT (datetime('now'))
+);
+
+-- Gate requests and results (recall calls).
+CREATE TABLE IF NOT EXISTS unlocks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  turn_idx INTEGER,
+  topic TEXT,
+  fact_id TEXT,              -- NULL if no fact returned
+  stage TEXT,                -- vague | partial | full | evasive | none
+  t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS trust_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  turn_idx INTEGER,
+  value REAL,
+  delta REAL,
+  reason TEXT,
+  t TEXT DEFAULT (datetime('now'))
+);
+
+-- Suspected problems for human review (invented fact, contradiction, leak).
+CREATE TABLE IF NOT EXISTS flags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  turn_idx INTEGER,
+  type TEXT,
+  detail TEXT,
+  reviewed INTEGER DEFAULT 0,
+  confirmed INTEGER,         -- human verdict: 1 real, 0 false alarm, NULL not reviewed
+  t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS latency (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  turn_idx INTEGER,
+  ms REAL,                   -- end of student speech -> first patient audio
+  path TEXT,                 -- realtime | chain | text
+  t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+  session_id TEXT PRIMARY KEY,
+  json TEXT,
+  t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS llm_calls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT,
+  purpose TEXT,              -- patient | rater | grader | sim_student | checker | extractor
+  provider TEXT,
+  model TEXT,
+  input_tokens INTEGER,
+  output_tokens INTEGER,
+  ms REAL,
+  t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS eval_runs (
+  id TEXT PRIMARY KEY,
+  prompt_version TEXT,
+  config_json TEXT,
+  results_json TEXT,
+  t TEXT DEFAULT (datetime('now'))
+);
