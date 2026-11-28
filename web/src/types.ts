@@ -146,3 +146,108 @@ export interface DemoEventLog {
   session_id: string
   events: SessionEvent[]
 }
+
+// ---- Mock data (web/src/mock/) ----
+// UI-only shapes for the design-ref content. Not API contracts; screens swap these for real data later.
+
+export interface PatientField {
+  k: string // label, e.g. "Occupation"
+  v: string // handwritten value
+  placeholder?: boolean // grey ink: not known yet, or still a [P2] placeholder
+}
+
+export interface PatientFile {
+  id: string
+  no: string // folder tab, e.g. "No. 0158"
+  name: string
+  sub: string // "58 · Truck driver"
+  locked: boolean
+  fields: PatientField[]
+}
+
+export interface TranscriptLine {
+  role: Role
+  text: string
+  t: string // "00:19"
+  unlock?: string // unlock id revealed by this line
+}
+
+export interface SessionUnlock {
+  id: string
+  label: string
+  stage: Stage
+  value: string
+}
+
+export interface HelpStep {
+  n: string
+  text: string
+}
+
+export interface TechniqueTip {
+  title: string
+  weak: string
+  strong: string
+}
+
+export interface ContextTurn {
+  n: number
+  role: Role
+  text: string
+}
+
+export interface CoveredItem {
+  k: string
+  tag: string // "partial" | "needs review"
+  tone: 'pale' | 'cream'
+  quote: string
+  ctx: ContextTurn[]
+  note: string
+}
+
+export interface CoachText {
+  text: string
+  weak: string
+  strong: string
+}
+
+export interface ProgressSection {
+  k: string
+  note: string
+  done: boolean
+}
+
+export interface MockReport {
+  chip: string
+  headline: string
+  covered: CoveredItem[]
+  missed: string[]
+  missedHint: string
+  wentWell: CoachText
+  tryNext: CoachText
+  tutorAnswers: { q: string; a: string }[]
+  explored: number
+  total: number
+  sections: ProgressSection[]
+}
+
+export interface StudentRow {
+  name: string
+  year: string
+  sessions: string
+  last: string
+  explored: number
+}
+
+export interface ReviewLine {
+  n: string // "03"
+  role: Role
+  text: string
+}
+
+export interface TutorSection {
+  label: string
+  score: string
+  good: string
+  gap: string
+}

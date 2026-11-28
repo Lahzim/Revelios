@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+input:focus{outline:none;border-color:#533afd !important;box-shadow:0 0 0 3px rgba(83,58,253,.15)}button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-140px,40px)}}
+.m1{animation:drift1 20s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 24s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}.rise{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+.role{transition:border-color .2s,box-shadow .2s,transform .2s}.role:hover{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden; display: flex; flex-direction: column">
+  <svg aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0; width: 100%; height: 100%">
+    <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="90"></feGaussianBlur></filter></defs>
+    <g filter="url(#bl)"><circle class="m1" cx="260" cy="160" r="280" fill="#f5e9d4"></circle><circle class="m2" cx="1160" cy="200" r="280" fill="#b9b9f9"></circle><circle class="m1" cx="980" cy="780" r="240" fill="#665efd" opacity=".4"></circle><circle class="m2" cx="420" cy="760" r="200" fill="#f96bee" opacity=".3"></circle></g>
+  </svg>
+  <header style="position: relative; max-width: 1200px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 20px 24px">
+    <a href="D-Home.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; color: #0d253d; text-decoration: none; font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</a>
+  </header>
+  <main style="position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px">
+    <div class="glass rise" style="width: 100%; max-width: 460px; box-sizing: border-box; padding: 40px; border-radius: 16px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 300; letter-spacing: -0.64px">Welcome Doctor</h1>
+        <p style="margin: 0; font-size: 15px; color: #64748d">How do you use Revelios?</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{ roles }}" as="r" hint-placeholder-count="2">
+          <button type="button" class="role" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; min-height: 112px; border-radius: 12px; text-align: left; font: inherit; cursor: pointer; color: #0d253d; background: {{ r.bg }}; border: {{ r.border }}; box-shadow: {{ r.shadow }}">
+            <span style="font-size: 16px; font-weight: 400">{{ r.title }}</span>
+            <span style="font-size: 13px; line-height: 1.4; color: #64748d">{{ r.sub }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <a href="{{ nextHref }}" style="display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 400">Continue with university account</a>
+      <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; color: #64748d"><span style="flex: 1; height: 1px; background: #e3e8ee"></span>or<span style="flex: 1; height: 1px; background: #e3e8ee"></span></div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Email<input type="email" placeholder="name@example.com" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Password<input type="password" placeholder="••••••••" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+        <a href="{{ nextHref }}" style="display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; text-decoration: none; font-size: 16px; font-weight: 400">{{ signInLabel }}</a>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #64748d">University sign-in is a concept — not connected yet.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { role: 'student' }; }
+  renderVals() {
+    const role = this.state.role;
+    const roles = [['student', 'Medical student', 'Practise with AI patients, get feedback, track progress'], ['supervisor', 'Supervising physician', 'Create patients, follow your students']].map(([id, title, sub]) => {
+      const on = role === id;
+      return { title, sub, on: on ? 'true' : 'false', bg: on ? '#ffffff' : 'rgba(255,255,255,.55)', border: on ? '1.5px solid #533afd' : '1px solid #e3e8ee', shadow: on ? '0 0 0 4px rgba(83,58,253,.12)' : 'none', pick: () => this.setState({ role: id }) };
+    });
+    const s = role === 'student';
+    return { roles, nextHref: s ? 'D-Profile.dc.html' : 'D-Supervisor.dc.html', signInLabel: s ? 'Sign in as student' : 'Sign in as supervisor' };
+  }
+}
+</script>
+</body>
+</html>

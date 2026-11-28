@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Diagnosis and reflection</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+input:focus,textarea:focus{outline:none;border-color:#533afd !important;box-shadow:0 0 0 3px rgba(83,58,253,.15)}button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-140px,40px)}}
+.m1{animation:drift1 20s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.m2{animation:drift2 24s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}.pop{animation:pop .4s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden">
+  <svg aria-hidden="true" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 520px">
+    <defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"></feGaussianBlur></filter></defs>
+    <g filter="url(#bl)"><circle class="m1" cx="220" cy="60" r="240" fill="#f5e9d4"></circle><circle class="m2" cx="1100" cy="40" r="260" fill="#b9b9f9"></circle><circle class="m1" cx="1380" cy="140" r="200" fill="#ea2261" opacity=".3"></circle></g>
+  </svg>
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+    <span style="font-weight: 500; font-size: 20px; letter-spacing: -0.4px">Revelios</span>
+    <ol class="glass" aria-label="Finish steps" style="display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 14px; border-radius: 9999px; list-style: none; font-size: 14px">
+      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="3"><li style="display: flex; align-items: center; gap: 8px; color: {{ c.fg }}; font-weight: {{ c.w }}"><span style="width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 400; background: {{ c.bg }}; color: {{ c.numFg }}">{{ c.mark }}</span>{{ c.label }}<span aria-hidden="true" style="color: #a8c3de; display: {{ c.sep }}">···</span></li></sc-for>
+    </ol>
+    <span style="font-size: 14px; color: #273951">Klaus, 58</span>
+  </header>
+  <main style="position: relative; max-width: 1040px; margin: 0 auto; box-sizing: border-box; padding: 40px 24px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <sc-if value="{{ diagDone }}" hint-placeholder-val="{{ false }}">
+        <div class="glass rise" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-radius: 12px">
+          <span style="display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 400"><span class="pop" style="width: 22px; height: 22px; border-radius: 50%; background: #533afd; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 12px">✓</span>Diagnosis saved</span>
+          <button type="button" onClick="{{ toDiag }}" style="min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1px solid #e3e8ee; background: #ffffff; color: #0d253d; font: inherit; font-size: 14px; cursor: pointer">Edit</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isDiag }}" hint-placeholder-val="{{ true }}">
+        <section class="glass rise" style="padding: 32px; border-radius: 16px; display: flex; flex-direction: column; gap: 18px">
+          <span style="font-size: 13px; font-weight: 400; color: #4434d4">Step 1 · Diagnosis</span>
+          <h1 style="margin: 0; font-size: 40px; font-weight: 300; line-height: 1.1; letter-spacing: -0.8px">What do you think is going on?</h1>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Most likely diagnosis<input type="text" placeholder="Your working diagnosis" style="min-height: 46px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Which answers point there?<textarea rows="3" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></textarea></label>
+          <button type="button" onClick="{{ toRefl }}" style="align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 16px; font-weight: 400; cursor: pointer">Continue to reflection</button>
+        </section>
+        <div aria-hidden="true" style="padding: 14px 20px; border-radius: 12px; border: 1px dashed #a8c3de; color: #64748d; font-size: 14px">Step 2 · Reflection opens after your diagnosis</div>
+      </sc-if>
+      <sc-if value="{{ isRefl }}" hint-placeholder-val="{{ false }}">
+        <section class="glass rise" style="padding: 32px; border-radius: 16px; display: flex; flex-direction: column; gap: 18px">
+          <span style="font-size: 13px; font-weight: 400; color: #4434d4">Step 2 · Reflection</span>
+          <h1 style="margin: 0; font-size: 40px; font-weight: 300; line-height: 1.1; letter-spacing: -0.8px">Three quick questions</h1>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">1. What went well?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></textarea></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">2. What would you ask differently?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></textarea></label>
+          <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; font-weight: 400; margin-bottom: 8px">3. How confident are you in your diagnosis?</legend>
+            <div style="display: flex; gap: 8px"><sc-for list="{{ conf }}" as="c" hint-placeholder-count="5"><button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="width: 48px; height: 48px; border-radius: 9999px; font: inherit; font-size: 15px; font-weight: 400; font-feature-settings: 'tnum'; cursor: pointer; background: {{ c.bg }}; color: {{ c.fg }}; border: 1px solid {{ c.line }}; transition: background-color .2s">{{ c.n }}</button></sc-for></div></fieldset>
+          <a href="D-Feedback.dc.html" style="align-self: flex-start; display: flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 400">See my feedback →</a>
+        </section>
+      </sc-if>
+    </div>
+    <aside aria-label="Your notes" style="flex: 1 1 260px; max-width: 300px; position: relative; padding-top: 24px">
+      <div style="position: absolute; top: 0; left: 18px; height: 28px; padding: 0 12px; border-radius: 8px 8px 0 0; background: #e8d6b5; display: flex; align-items: center; font-size: 10px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: #273951">Klaus · No. 0158</div>
+      <div style="background: #f5e9d4; border-radius: 4px 14px 14px 14px; padding: 12px; box-shadow: 0 8px 24px rgba(0,55,112,.1)">
+        <div style="background: #fffdf8; border: 1px solid #eadfcb; border-radius: 3px; padding: 18px 16px; transform: rotate(-0.5deg); display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 11px; font-weight: 400; letter-spacing: 0.22em; text-transform: uppercase; padding-bottom: 6px; border-bottom: 1.5px solid #0d253d">Your notes</span>
+          <div><div style="font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #64748d">Symptoms</div><div style="font-family: Caveat, cursive; font-size: 19px; color: #1c1e54">Chest tightness, mostly on stairs</div></div>
+          <div><div style="font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #64748d">Smoking</div><div style="font-family: Caveat, cursive; font-size: 19px; color: #1c1e54">“Now and then”</div></div>
+          <div style="font-size: 13px; color: #64748d">6 more sections not explored</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { phase: 'diagnosis', conf: 3 }; }
+  renderVals() {
+    const p = this.state.phase, idx = p === 'diagnosis' ? 0 : 1;
+    const chips = ['Diagnosis', 'Reflection', 'Feedback'].map((label, i) => ({ label, sep: i < 2 ? 'inline' : 'none', mark: i < idx ? '✓' : String(i + 1),
+      bg: i <= idx ? '#533afd' : '#e3e8ee', numFg: i <= idx ? '#ffffff' : '#64748d', fg: i === idx ? '#0d253d' : '#64748d', w: i === idx ? '400' : '300' }));
+    const conf = [1, 2, 3, 4, 5].map((n) => { const on = n === this.state.conf; return { n, on: on ? 'true' : 'false', bg: on ? '#533afd' : '#ffffff', fg: on ? '#ffffff' : '#0d253d', line: on ? '#533afd' : '#a8c3de', pick: () => this.setState({ conf: n }) }; });
+    return { chips, conf, isDiag: p === 'diagnosis', isRefl: p === 'reflection', diagDone: p !== 'diagnosis',
+      toRefl: () => this.setState({ phase: 'reflection' }), toDiag: () => this.setState({ phase: 'diagnosis' }) };
+  }
+}
+</script>
+</body>
+</html>

@@ -13,17 +13,21 @@ const elements = new Map(), writes=[]; let failPatient=false;
 const document = {getElementById(id){if(!elements.has(id))elements.set(id,new Element());return elements.get(id)},createElement(){return new Element()}};
 const fetch = async (url,opts)=>{if(opts?.body)writes.push({url,body:JSON.parse(opts.body)});if(failPatient&&url.endsWith('/patient_turn'))return {ok:false,status:500,json:async()=>({detail:'save failed'})};return {ok:true,json:async()=>({ok:true,stub:true})}};
 const ctx={document,fetch,window:{addEventListener(){}},navigator:{},console,performance:{now:()=>1000},setTimeout,clearTimeout,AbortController,AbortSignal,Blob};
-vm.runInNewContext(code+'\nglobalThis.onEventForTest=onEvent;globalThis.finishForTest=finish;',ctx);
+vm.runInNewContext(code+'\nglobalThis.onEventForTest=onEvent;globalThis.finishForTest=finish;globalThis.captionForTest=patientCaptionEvent;',ctx);
 const s={id:'s',abort:new AbortController(),posts:Promise.resolve(),incomplete:false,nextTurn:0,currentTurn:0,pendingTurns:[],inputItems:new Map(),earlyTranscripts:new Map(),pendingInputs:new Set(),responseTurns:new Map(),responseText:new Map(),speechStoppedAt:null};
 function emit(x){ctx.onEventForTest(s,{data:JSON.stringify(x)})}
 emit({type:'input_audio_buffer.committed',item_id:'input1'});
 emit({type:'response.created',response:{id:'response1'}});
 emit({type:'response.output_audio_transcript.done',response_id:'response1',transcript:'David.'});
 emit({type:'response.done',response:{id:'response1',status:'completed'}});
+emit({type:'output_audio_buffer.started',response_id:'response1'});
+ctx.captionForTest(s,{type:'conversation.item.input_audio_transcription.delta',item_id:'audio1',delta:'David.'});
+emit({type:'output_audio_buffer.stopped',response_id:'response1'});
+ctx.captionForTest(s,{type:'conversation.item.input_audio_transcription.completed',item_id:'audio1',transcript:'David.'});
 emit({type:'conversation.item.input_audio_transcription.completed',item_id:'input1',transcript:'Your name?'});
 s.posts.then(async()=>{
   assert.deepStrictEqual(writes.map(x=>x.body.turn_idx),[1,1]);
-  assert.deepStrictEqual(elements.get('conversation').children.map(x=>x.textContent),['Student: Your name?','Patient: David.']);
+  assert.deepStrictEqual(elements.get('conversation').children.map(x=>x.textContent),['Student: Your name?','Patient (audio caption): David.']);
   assert.strictEqual(s.incomplete,false);
   console.log('PASS: late student transcript is displayed and recorded with the correct turn');
   failPatient=true;

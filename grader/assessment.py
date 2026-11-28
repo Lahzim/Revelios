@@ -233,6 +233,7 @@ def capture(session: dict) -> dict:
             "persona_version",
             "assessment_release_sha256",
             "transcript_complete",
+            "mode",
         )
     }
     snapshot.update(
@@ -621,6 +622,13 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         reasons.append("incomplete_transcript")
         report["integrity_flags"].append(
             {"reason": "incomplete_transcript", "affected": list(release.criteria) if release else [], "evidence": []}
+        )
+    # A generated audio transcript does not prove the patient audio reached the learner.
+    # Without dependable turn association or delivery, do not score the dialogue as though it did.
+    if store.assessment_turns_unreliable(turns):
+        reasons.append("unreliable_transcription")
+        report["integrity_flags"].append(
+            {"reason": "unreliable_transcription", "affected": list(release.criteria) if release else [], "evidence": []}
         )
     if reasons:
         return abstain(*reasons)

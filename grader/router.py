@@ -4,16 +4,17 @@ import os
 from pathlib import Path
 from threading import Lock
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 import llm
 from db import store
 from engine import core
-from grader.assessment import assess, capture
+from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
 from grader.lab import router as lab_router
+from engine.router import authorize_session, authorize_student
 
 _session_locks = [Lock() for _ in range(64)]
 
@@ -28,48 +29,92 @@ class EndIn(BaseModel):  # PROVISIONAL
     transcript_complete: bool | None = None
 
 
+def _student_report(report: dict) -> dict:
+    return {k: v for k, v in report.items() if k not in {"persona_id", "persona_version", "persona_label"}}
+
+
+def _mark_incomplete(session_id: str, report: dict, body: EndIn) -> dict:
+    if body.transcript_complete is False and report.get("transcript_complete") is not False:
+        return store.mark_report_incomplete(session_id) or report
+    return report
+
+
 @router.post("/sessions/{session_id}/end")
-def end_session(session_id: str, body: EndIn) -> dict:
+def end_session(session_id: str, body: EndIn, request: Request) -> dict:
+    record = authorize_session(request, session_id)
     with _session_locks[hash(session_id) % len(_session_locks)]:
         previous = store.get_report(session_id)
         if previous is not None:
-            return previous
+            try:
+                session = core.get_session(session_id)
+            except KeyError:
+                session = None
+            if session is not None and session.get("call_id"):
+                cleanup = core.cleanup_call(session)
+                store.update_voice_cleanup(session_id, cleanup)
+                previous = store.get_report(session_id)
+            return _student_report(_mark_incomplete(session_id, previous, body))
         try:
             session = core.get_session(session_id)
         except KeyError:
-            raise HTTPException(404, "unknown session")
+            session = None
+        if session is None and store.get_assessment_input(session_id) is None:
+            raise HTTPException(404, "No live session or frozen assessment input is available")
+        if session is not None:
+            with session["lock"]:
+                session["closed"] = True
+            # Failed hangups retain their ID for a later retry while the server is running.
+            cleanup = core.cleanup_call(session)
+        else:
+            cleanup = "unavailable" if record["mode"] == "voice" else "not_applicable"
         token = store.claim_assessment(session_id)
         if token is None:
             raise HTTPException(409, "Assessment is already running for this session.")
         try:
             previous = store.get_report(session_id)
             if previous is not None:
-                return previous
-            with session["lock"]:
-                session["closed"] = True
-                call_id = session.pop("call_id", None)
-                pending = bool(session.get("call_pending"))
-                context = capture(session)
-                if body.transcript_complete is not None:
-                    context["transcript_complete"] = body.transcript_complete
-                snapshot = store.freeze_assessment(session_id, context)
-            cleanup = "pending" if pending else "unavailable" if session["mode"] == "voice" else "not_applicable"
-            if call_id:
-                cleanup = "requested" if llm.hangup_call(call_id) else "failed"
+                return _student_report(_mark_incomplete(session_id, previous, body))
+            snapshot = store.get_assessment_input(session_id)
+            if snapshot is None and session is not None:
+                with session["lock"]:
+                    context = capture(session)
+                    if body.transcript_complete is not None:
+                        context["transcript_complete"] = body.transcript_complete
+                    context["end_request"] = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                    context["voice_cleanup"] = cleanup
+                    snapshot = store.freeze_assessment(session_id, context)
+            if snapshot is None:
+                raise HTTPException(404, "No frozen assessment input is available")
+            if session is None:
+                if snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
+                    cleanup = snapshot["voice_cleanup"]
+            end_request = snapshot.get("end_request")
+            if not isinstance(end_request, dict):
+                end_request = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                submission_source = "retry_request" if session is None else "current_request"
+            else:
+                submission_source = "frozen_snapshot"
             unlocks = [item for item in store.get_unlocks(session_id) if item["fact_id"]]
-            report = assess(snapshot)
+            latest_record = store.get_session_record(session_id)
+            incomplete = body.transcript_complete is False or snapshot.get("transcript_complete") is False or bool(latest_record and latest_record.get("assessment_stale"))
+            assessment_input = {**snapshot, "transcript_complete": False} if incomplete else snapshot
+            report = assess(assessment_input)
+            if assessment_input is not snapshot and "input_sha256" in report:
+                # The frozen input stays immutable; this result reflects a later conservative completeness signal.
+                report["input_sha256"] = fingerprint(snapshot)
             report.update(
-                diagnosis_given=body.diagnosis,
+                diagnosis_given=end_request.get("diagnosis", ""),
                 diagnosis_correct=None,
-                reflection=body.reflection,
+                reflection=end_request.get("reflection", {}),
+                submission_details_source=submission_source,
                 covered=[
                     {"fact_id": item["fact_id"], "stage": item["stage"], "evidence": "gate", "certain": False}
                     for item in unlocks
                 ],
                 missed=[],
                 coverage_status="partial_uncertain" if unlocks else "unavailable",
-                transcript_complete=snapshot.get("transcript_complete"),
-                voice_cleanup=cleanup,
+                transcript_complete=False if incomplete else snapshot.get("transcript_complete"),
+                voice_cleanup=session.get("voice_cleanup", cleanup) if session is not None else cleanup,
                 stub=snapshot["mock"],
                 feedback=(
                     "Demo session. No measured scores."
@@ -81,13 +126,24 @@ def end_session(session_id: str, body: EndIn) -> dict:
             )
             if {"provider_unavailable", "provider_timeout", "provider_output_limit", "provider_incomplete_response"} & set(report["reason_codes"]):
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
-            return store.publish_assessment(session_id, report)
+            published = store.publish_assessment(session_id, report)
+            # A call can finish its delayed setup between building and publishing the report.
+            if session is not None:
+                with session["lock"]:
+                    latest_cleanup = session.get("voice_cleanup")
+            else:
+                latest_cleanup = None
+            if latest_cleanup and published.get("voice_cleanup") != latest_cleanup:
+                store.update_voice_cleanup(session_id, latest_cleanup)
+                published = store.get_report(session_id)
+            return _student_report(published)
         finally:
             store.release_assessment(session_id, token)
 
 
 @router.get("/students/{student_id}/progress")
-def progress(student_id: str) -> dict:
+def progress(student_id: str, request: Request) -> dict:
+    authorize_student(request, student_id)
     reports = store.get_student_reports(student_id)
     history = []
     for report in reports:
@@ -103,10 +159,8 @@ def progress(student_id: str) -> dict:
     return {"student_id": student_id, "sessions": len(reports), "history": history}
 
 
-def _completed(session_id: str) -> tuple[dict, dict]:
-    record = store.get_session_record(session_id)
-    if record is None:
-        raise HTTPException(404, "Unknown session")
+def _completed(session_id: str, request: Request) -> tuple[dict, dict]:
+    record = authorize_session(request, session_id)
     report = store.get_report(session_id)
     snapshot = store.get_assessment_input(session_id)
     if record["ended_at"] is None or report is None or snapshot is None:
@@ -141,14 +195,14 @@ def coach_config() -> dict:
 
 
 @router.get("/sessions/{session_id}/debrief")
-def session_debrief(session_id: str) -> dict:
-    snapshot, report = _completed(session_id)
-    return {**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})}
+def session_debrief(session_id: str, request: Request) -> dict:
+    snapshot, report = _completed(session_id, request)
+    return _student_report({**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})})
 
 
 @router.post("/sessions/{session_id}/reflection")
-def save_reflection(session_id: str, body: EndIn) -> dict:
-    _completed(session_id)
+def save_reflection(session_id: str, body: EndIn, request: Request) -> dict:
+    _completed(session_id, request)
     if len(body.reflection) > 10 or any(len(k) > 200 or len(v) > 2000 for k, v in body.reflection.items()):
         raise HTTPException(422, "Keep reflection to ten short answers of at most 2000 characters.")
     store.save_reflection(session_id, body.reflection)
@@ -156,9 +210,9 @@ def save_reflection(session_id: str, body: EndIn) -> dict:
 
 
 @router.get("/sessions/{before_id}/compare/{after_id}")
-def compare_attempts(before_id: str, after_id: str, criterion_id: str) -> dict:
-    before = _completed(before_id)
-    after = _completed(after_id)
+def compare_attempts(before_id: str, after_id: str, criterion_id: str, request: Request) -> dict:
+    before = _completed(before_id, request)
+    after = _completed(after_id, request)
     if store.get_session_record(before_id)["student_id"] != store.get_session_record(after_id)["student_id"]:
         raise HTTPException(409, "The attempts belong to different students.")
     return compare(*before, *after, criterion_id)

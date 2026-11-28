@@ -14,7 +14,8 @@ import engine
 ROOT = Path(__file__).resolve().parent
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 LOG = logging.getLogger("medlearn")
-PERSONAS = {"reserved": ROOT / "personas" / "reserved.json", "anxious": ROOT / "personas" / "anxious.json"}
+PERSONAS = {name: ROOT / "personas" / f"{name}.json" for name in ("reserved", "anxious", "friendly", "skeptical")}
+PERSONAS.update({"patient_01": PERSONAS["reserved"], "patient_02": PERSONAS["anxious"], "patient_03": PERSONAS["friendly"], "patient_04": PERSONAS["skeptical"]})
 SESSIONS = {}
 SESSION_LOCK = threading.Lock()
 
@@ -84,14 +85,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, result)
             persona_id = data["persona"]
             persona = json.loads(PERSONAS[persona_id].read_text(encoding="utf-8"))
-            case = engine.load_case()
+            case = engine.case_for_persona(engine.load_case(), persona)
             offer = data["sdp"]
             if not isinstance(offer, str) or not offer.strip():
                 raise ValueError("Missing SDP")
             instruction = engine.instructions(persona, case)
             LOG.info("Starting Realtime session model=%s persona=%s", llm.MODEL, persona_id)
             started = time.monotonic()
-            answer = llm.create_call(offer, instruction, "cedar" if persona_id == "reserved" else "marin")
+            answer = llm.create_call(offer, instruction, "cedar")
             LOG.info("Realtime session created in %d ms", (time.monotonic() - started) * 1000)
             session_id = secrets.token_urlsafe(24)
             with SESSION_LOCK:
