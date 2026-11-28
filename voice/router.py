@@ -71,10 +71,10 @@ def realtime(body: RealtimeIn, request: Request) -> dict:
     with session["lock"]:
         session["call_pending"] = False
         closed = session["closed"]
-        if not closed:
-            session["call_id"] = call_id
+        session["call_id"] = call_id
     if closed:
-        llm.hangup_call(call_id)
+        cleanup = core.cleanup_call(session)
+        store.update_voice_cleanup(body.session_id, cleanup)
         raise HTTPException(409, "Session ended while voice connection was being created")
     return {"sdp": answer, "model": llm.MODEL}
 

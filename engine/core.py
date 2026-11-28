@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import threading
 import uuid
 from pathlib import Path
@@ -55,6 +56,23 @@ def create_session(student_id: str, case_id: str, persona_id: str, mode: str) ->
 
 def get_session(session_id: str) -> dict:
     return _SESSIONS[session_id]
+
+
+def cleanup_call(session: dict) -> str:
+    """Retain a failed call ID so a later end request can retry the hangup."""
+    with session["lock"]:
+        call_id = session.get("call_id")
+        if not call_id:
+            return "pending" if session.get("call_pending") else session.get("voice_cleanup", "unavailable" if session["mode"] == "voice" else "not_applicable")
+        try:
+            success = llm.hangup_call(call_id)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Realtime call cleanup failed: %s", type(exc).__name__)
+            success = False
+        if success:
+            session.pop("call_id", None)
+        session["voice_cleanup"] = "requested" if success else "failed"
+        return session["voice_cleanup"]
 
 
 def patient_instructions(session_id: str) -> str:

@@ -11,9 +11,10 @@ def test_recovery_after_assessment_invalidates_scores_but_preserves_frozen_input
     monkeypatch.setattr(store, '_conn', None)
     with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 1234)) as client:
         sid = client.post('/sessions', json={'student_id':'learner','mode':'text'}).json()['session_id']
-        first = {'text':'Hello', 'turn_idx':1, 'event_id':'first'}
+        first = {'text':'Hello', 'turn_idx':1, 'event_id':'first', 'source':'typed', 'delivery_status':'final'}
         assert client.post(f'/sessions/{sid}/turn', json=first).status_code == 200
-        assert client.post(f'/sessions/{sid}/patient_turn', json={'text':'Hello','turn_idx':1,'event_id':'reply'}).status_code == 200
+        assert client.post(f'/sessions/{sid}/patient_turn', json={'text':'Hello','turn_idx':1,'event_id':'reply',
+                           'source':'typed','delivery_status':'final'}).status_code == 200
         assert client.post(f'/sessions/{sid}/end', json={}).status_code == 200
         snapshot = store.get_assessment_input(sid)
         report = store.get_report(sid)

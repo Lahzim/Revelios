@@ -144,6 +144,49 @@ def save_report(session_id: str, report: dict) -> None:
     _exec("INSERT OR REPLACE INTO reports (session_id, json) VALUES (?,?)", (session_id, json.dumps(report)))
 
 
+def update_voice_cleanup(session_id: str, status: str) -> None:
+    """Update cleanup without replacing the frozen assessment with a filtered view."""
+    with _lock:
+        conn = _db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
+            if row:
+                report = json.loads(row["json"])
+                report["voice_cleanup"] = status
+                conn.execute("UPDATE reports SET json = ? WHERE session_id = ?", (json.dumps(report), session_id))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+
+def mark_report_incomplete(session_id: str) -> dict | None:
+    """Atomically withhold assessment scores without overwriting concurrent cleanup updates."""
+    with _lock:
+        conn = _db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
+            if row:
+                report = json.loads(row["json"])
+                if report.get("transcript_complete") is not False:
+                    report["transcript_complete"] = False
+                    report["status"] = "unable_to_assess"
+                    report["reason_codes"] = list(dict.fromkeys([*(report.get("reason_codes") or []), "incomplete_transcript"]))
+                    for rating in report.get("criteria", {}).values():
+                        rating.update(status="unable_to_assess", score=None, rationale="Transcript reported incomplete after assessment.",
+                                      question_turn_id=None, evidence=[])
+                    report.update(strengths=[], actions=[], diagnosis_claims=[], feedback="Transcript is incomplete; assessment is unavailable.")
+                    conn.execute("UPDATE reports SET json = ? WHERE session_id = ?", (json.dumps(report), session_id))
+            joined = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
+            conn.commit()
+            return _report_view(dict(joined)) if joined else None
+        except Exception:
+            conn.rollback()
+            raise
+
+
 # --- reads (grader, eval, progress) -------------------------------------------
 def get_turns(session_id: str) -> list[dict]:
     return _query("SELECT * FROM turns WHERE session_id = ? "
@@ -195,26 +238,45 @@ def get_trust_events(session_id: str) -> list[dict]:
     return _query("SELECT * FROM trust_events WHERE session_id = ? ORDER BY id", (session_id,))
 
 
+def assessment_turns_unreliable(turns: list[dict]) -> bool:
+    return any(
+        turn.get("association_status") != "matched"
+        or turn.get("delivery_status") != "final"
+        or turn.get("source") not in {"typed", "voice"}
+        for turn in turns
+    )
+
+
 def _report_view(row: dict) -> dict:
     report = json.loads(row["json"])
-    if row.get("assessment_stale"):
-        report.update(transcript_complete=False, status="unable_to_assess", strengths=[], actions=[], diagnosis_claims=[],
-                      feedback="Transcript changed after assessment; a new assessment is required.")
-        report["reason_codes"] = list(dict.fromkeys([*report.get("reason_codes", []), "transcript_changed_after_assessment"]))
+    snapshot_raw = row.get("snapshot")
+    try:
+        snapshot = json.loads(snapshot_raw) if snapshot_raw else None
+        turns = snapshot.get("turns") if isinstance(snapshot, dict) else None
+        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(turns)))
+    except (TypeError, ValueError, AttributeError):
+        unreliable = True
+    if row.get("assessment_stale") or unreliable:
+        reason = "transcript_changed_after_assessment" if row.get("assessment_stale") else "unreliable_transcription"
+        report.update(status="unable_to_assess", strengths=[], actions=[], diagnosis_claims=[],
+                      feedback="Transcript evidence is incomplete or unverified; assessment is unavailable.")
+        if row.get("assessment_stale"):
+            report["transcript_complete"] = False
+        report["reason_codes"] = list(dict.fromkeys([*(report.get("reason_codes") or []), reason]))
         for rating in report.get("criteria", {}).values():
-            rating.update(status="unable_to_assess", score=None, rationale="Transcript changed after assessment.",
+            rating.update(status="unable_to_assess", score=None, rationale="Transcript evidence is incomplete or unverified.",
                           question_turn_id=None, evidence=[])
     return report
 
 
 def get_report(session_id: str) -> dict | None:
-    rows = _query("SELECT r.json, s.assessment_stale FROM reports r JOIN sessions s ON s.id = r.session_id WHERE r.session_id = ?", (session_id,))
+    rows = _query("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,))
     return _report_view(rows[0]) if rows else None
 
 
 def get_student_reports(student_id: str) -> list[dict]:
     rows = _query(
-        "SELECT r.json, s.assessment_stale FROM reports r JOIN sessions s ON s.id = r.session_id WHERE s.student_id = ? ORDER BY r.t",
+        "SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE s.student_id = ? ORDER BY r.t",
         (student_id,),
     )
     return [_report_view(r) for r in rows]
@@ -236,7 +298,8 @@ def freeze_assessment(session_id: str, context: dict) -> dict:
         if previous:
             return json.loads(previous["snapshot"])
         rows = conn.execute(
-            "SELECT id, idx, role, text, t FROM turns WHERE session_id = ? "
+            "SELECT id, idx, role, text, t, source, delivery_status, association_status, occurred_at, recorded_at "
+            "FROM turns WHERE session_id = ? "
             "ORDER BY idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id",
             (session_id,),
         )
@@ -248,7 +311,7 @@ def freeze_assessment(session_id: str, context: dict) -> dict:
 def publish_assessment(session_id: str, report: dict) -> dict:
     with _lock, _db() as conn:
         conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
-        row = conn.execute("SELECT r.json, s.assessment_stale FROM reports r JOIN sessions s ON s.id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
+        row = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
         return _report_view(dict(row))
 
 

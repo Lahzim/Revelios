@@ -2,7 +2,7 @@
 
 const byId = (id) => document.getElementById(id);
 const state = { sessionId: null, view: null, criterion: null, target: null, before: null,
-  live: false, busy: false, config: null };
+  live: false, busy: false, config: null, pendingTurn: null };
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -169,6 +169,7 @@ async function loadReview(sessionId) {
 
 function liveSession(session, turns = []) {
   state.sessionId = session.session_id;
+  state.pendingTurn = null;
   state.live = true;
   state.view = null;
   byId('session-label').textContent = session.session_id;
@@ -215,16 +216,26 @@ byId('turn-form').addEventListener('submit', (event) => {
   perform(async () => {
     const text = byId('question').value.trim();
     if (!text) return;
-    const answer = await api(`/sessions/${encodeURIComponent(state.sessionId)}/text_turn`, { text });
+    if (!state.pendingTurn || state.pendingTurn.text !== text || state.pendingTurn.sessionId !== state.sessionId) {
+      state.pendingTurn = { text, sessionId: state.sessionId,
+        eventId: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}` };
+    }
+    const pending = state.pendingTurn;
+    const answer = await api(`/sessions/${encodeURIComponent(state.sessionId)}/text_turn`, { text, event_id: pending.eventId });
     const count = byId('transcript').children.length;
     for (const [index, role, words] of [[count + 1, 'You', text], [count + 2, 'Patient', answer.patient_text]]) {
       const turn = node('li');
       turn.append(node('small', `${role} · Turn ${index}`), node('p', words));
       byId('transcript').append(turn);
     }
-    byId('question').value = '';
+    if (state.pendingTurn === pending) state.pendingTurn = null;
+    if (byId('question').value.trim() === text) byId('question').value = '';
     byId('question').focus();
   });
+});
+
+byId('question').addEventListener('input', () => {
+  if (state.pendingTurn && byId('question').value.trim() !== state.pendingTurn.text) state.pendingTurn = null;
 });
 
 

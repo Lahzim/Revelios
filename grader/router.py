@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 import llm
 from db import store
 from engine import core
-from grader.assessment import assess, capture
+from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
 from engine.router import authorize_session, authorize_student
 
@@ -29,28 +29,38 @@ class EndIn(BaseModel):  # PROVISIONAL
 
 def _mark_incomplete(session_id: str, report: dict, body: EndIn) -> dict:
     if body.transcript_complete is False and report.get("transcript_complete") is not False:
-        report["transcript_complete"] = False
-        report["status"] = "unable_to_assess"
-        report["reason_codes"] = list(dict.fromkeys([*report.get("reason_codes", []), "incomplete_transcript"]))
-        for rating in report.get("criteria", {}).values():
-            rating.update(status="unable_to_assess", score=None, rationale="Transcript reported incomplete after assessment.",
-                          question_turn_id=None, evidence=[])
-        report.update(strengths=[], actions=[], diagnosis_claims=[], feedback="Transcript is incomplete; assessment is unavailable.")
-        store.save_report(session_id, report)
+        return store.mark_report_incomplete(session_id) or report
     return report
 
 
 @router.post("/sessions/{session_id}/end")
 def end_session(session_id: str, body: EndIn, request: Request) -> dict:
-    authorize_session(request, session_id)
+    record = authorize_session(request, session_id)
     with _session_locks[hash(session_id) % len(_session_locks)]:
         previous = store.get_report(session_id)
         if previous is not None:
+            try:
+                session = core.get_session(session_id)
+            except KeyError:
+                session = None
+            if session is not None and session.get("call_id"):
+                cleanup = core.cleanup_call(session)
+                store.update_voice_cleanup(session_id, cleanup)
+                previous = store.get_report(session_id)
             return _mark_incomplete(session_id, previous, body)
         try:
             session = core.get_session(session_id)
         except KeyError:
-            raise HTTPException(404, "unknown session")
+            session = None
+        if session is None and store.get_assessment_input(session_id) is None:
+            raise HTTPException(404, "No live session or frozen assessment input is available")
+        if session is not None:
+            with session["lock"]:
+                session["closed"] = True
+            # Failed hangups retain their ID for a later retry while the server is running.
+            cleanup = core.cleanup_call(session)
+        else:
+            cleanup = "unavailable" if record["mode"] == "voice" else "not_applicable"
         token = store.claim_assessment(session_id)
         if token is None:
             raise HTTPException(409, "Assessment is already running for this session.")
@@ -58,31 +68,47 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
             previous = store.get_report(session_id)
             if previous is not None:
                 return _mark_incomplete(session_id, previous, body)
-            with session["lock"]:
-                session["closed"] = True
-                call_id = session.pop("call_id", None)
-                pending = bool(session.get("call_pending"))
-                context = capture(session)
-                if body.transcript_complete is not None:
-                    context["transcript_complete"] = body.transcript_complete
-                snapshot = store.freeze_assessment(session_id, context)
-            cleanup = "pending" if pending else "unavailable" if session["mode"] == "voice" else "not_applicable"
-            if call_id:
-                cleanup = "requested" if llm.hangup_call(call_id) else "failed"
+            snapshot = store.get_assessment_input(session_id)
+            if snapshot is None and session is not None:
+                with session["lock"]:
+                    context = capture(session)
+                    if body.transcript_complete is not None:
+                        context["transcript_complete"] = body.transcript_complete
+                    context["end_request"] = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                    context["voice_cleanup"] = cleanup
+                    snapshot = store.freeze_assessment(session_id, context)
+            if snapshot is None:
+                raise HTTPException(404, "No frozen assessment input is available")
+            if session is None:
+                if snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
+                    cleanup = snapshot["voice_cleanup"]
+            end_request = snapshot.get("end_request")
+            if not isinstance(end_request, dict):
+                end_request = {"diagnosis": body.diagnosis, "reflection": body.reflection}
+                submission_source = "retry_request" if session is None else "current_request"
+            else:
+                submission_source = "frozen_snapshot"
             unlocks = [item for item in store.get_unlocks(session_id) if item["fact_id"]]
-            report = assess(snapshot)
+            latest_record = store.get_session_record(session_id)
+            incomplete = body.transcript_complete is False or snapshot.get("transcript_complete") is False or bool(latest_record and latest_record.get("assessment_stale"))
+            assessment_input = {**snapshot, "transcript_complete": False} if incomplete else snapshot
+            report = assess(assessment_input)
+            if assessment_input is not snapshot and "input_sha256" in report:
+                # The frozen input stays immutable; this result reflects a later conservative completeness signal.
+                report["input_sha256"] = fingerprint(snapshot)
             report.update(
-                diagnosis_given=body.diagnosis,
+                diagnosis_given=end_request.get("diagnosis", ""),
                 diagnosis_correct=None,
-                reflection=body.reflection,
+                reflection=end_request.get("reflection", {}),
+                submission_details_source=submission_source,
                 covered=[
                     {"fact_id": item["fact_id"], "stage": item["stage"], "evidence": "gate", "certain": False}
                     for item in unlocks
                 ],
                 missed=[],
                 coverage_status="partial_uncertain" if unlocks else "unavailable",
-                transcript_complete=snapshot.get("transcript_complete"),
-                voice_cleanup=cleanup,
+                transcript_complete=False if incomplete else snapshot.get("transcript_complete"),
+                voice_cleanup=session.get("voice_cleanup", cleanup) if session is not None else cleanup,
                 stub=snapshot["mock"],
                 feedback=(
                     "Demo session. No measured scores."
@@ -94,7 +120,17 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
             )
             if "provider_unavailable" in report["reason_codes"]:
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
-            return store.publish_assessment(session_id, report)
+            published = store.publish_assessment(session_id, report)
+            # A call can finish its delayed setup between building and publishing the report.
+            if session is not None:
+                with session["lock"]:
+                    latest_cleanup = session.get("voice_cleanup")
+            else:
+                latest_cleanup = None
+            if latest_cleanup and published.get("voice_cleanup") != latest_cleanup:
+                store.update_voice_cleanup(session_id, latest_cleanup)
+                published = store.get_report(session_id)
+            return published
         finally:
             store.release_assessment(session_id, token)
 

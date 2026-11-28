@@ -24,8 +24,10 @@ def station():
     return dict(session_id="test", case_id="test", case_version="1", persona_id="test", persona_version="1",
                 release=release.model_dump(), protocol="bedside-assessment-2", mock=False,
                 provider="openai", model="test-model", transcript_complete=True,
-                turns=[dict(id=4, idx=1, role="student", text="Where shall we start?", t="2026-11-28 10:00:00"),
-                       dict(id=2, idx=1, role="patient", text="I am unsure.", t="2026-11-28 10:00:01")])
+                turns=[dict(id=4, idx=1, role="student", text="Where shall we start?", t="2026-11-28 10:00:00",
+                            source="typed", delivery_status="final", association_status="matched"),
+                       dict(id=2, idx=1, role="patient", text="I am unsure.", t="2026-11-28 10:00:01",
+                            source="typed", delivery_status="final", association_status="matched")])
 
 
 def outputs():

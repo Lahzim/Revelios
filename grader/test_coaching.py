@@ -82,7 +82,8 @@ class CoachingRoutes(unittest.TestCase):
             self.assertEqual(client.get("/sessions/stored/debrief").status_code, 409)
             snapshot, report = completed()
             for turn in snapshot["turns"]:
-                store.log_turn("stored", turn["idx"], turn["role"], turn["text"])
+                store.log_turn("stored", turn["idx"], turn["role"], turn["text"],
+                               source="typed", delivery_status="final", association_status="matched")
             frozen = store.freeze_assessment("stored", {k: v for k, v in snapshot.items() if k != "turns"})
             report["criteria"]["opening"]["question_turn_id"] = frozen["turns"][0]["id"]
             report["criteria"]["opening"]["evidence"][0]["turn_id"] = frozen["turns"][0]["id"]
