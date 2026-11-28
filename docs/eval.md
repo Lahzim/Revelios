@@ -1,0 +1,135 @@
+# Assessment implementation and release procedure
+
+assessment.md preserves the original implementation brief. The automatic workflow below reflects the subsequent decision to assess conversations without per-session human approval. Institution-approved station releases remain an optional workflow.
+
+## Automatic transcript assessment
+
+The default unpinned transcript workflow now assesses observable conversation behavior directly against the versioned educational resources. It requires no educator approval file or per-conversation human review. Its rubric is explicitly source-backed and uncalibrated. Existing pinned case releases remain supported. An invalid or mismatched pinned case release continues to fail clearly.
+
+The general profile covers opening, clarification, patient perspective, clear language and synthesis. It receives the full supplied persona_context, including disclosure and language behavior. A source symptom list supplies potential inquiry topics. Patient-specific facts remain established only by the transcript or a matching case. Without case truth the report labels case consistency as unverified.
+
+Prepare David's supplied transcript using its selected chest-discomfort profile without any model calls:
+
+    python -m grader.conversation --input fixtures/david_miller_interview.json --output prepared-interview.json --prepare-only
+
+Run one actual assessment through the configured provider with:
+
+    python -m grader.conversation --input fixtures/david_miller_interview.json --output assessment-report.json --confirm --runs 1
+
+This uses three bounded calls, covering integrity, scoring and automated review. The confirmation flag authorizes provider spending for a manual command-line run. Runtime session assessment proceeds automatically. Output filenames must be new. Provider credentials and model settings come from the existing .env configuration. MOCK=1 produces an explicit abstention.
+
+The optional suspected_heart_attack profile adds sourced inquiry criteria for chest discomfort, spread of discomfort, breathlessness, associated features and supported tentative reasoning. Select it explicitly with --profile suspected_heart_attack. The general mode keeps its general communication scope. The profile selector is a learning target and establishes no patient diagnosis. [NHLBI symptoms](https://www.nhlbi.nih.gov/health/heart-attack/symptoms), [AHA warning signs](https://www.heart.org/en/health-topics/heart-attack/warning-signs-of-a-heart-attack), [NHS symptoms and diagnosis](https://www.nhs.uk/conditions/heart-attack/)
+
+David's supplied transcript now selects chest_discomfort. It adds six history criteria covering symptom description, timing, spread, triggers and relief, associated features and relevant cardiovascular history. The source is NICE CG95 recommendation 1.3.2.1. Its stable-chest-pain section informs the history elements, with explicit limits against classifying David's uncharacterized presentation as stable or assigning a cardiac diagnosis. The persona continues to inform communication assessment. The CLI honors assessment_profile from the input unless --profile explicitly overrides it. [NICE clinical assessment](https://www.nice.org.uk/guidance/cg95/chapter/recommendations)
+
+Clinical reference summaries, version dates and exact section locators are stored in grader/conversation.py and embedded in each prepared input. This first profile contains authored extraction from these sources. Adding other conditions requires a separately versioned, source-backed profile. Assessment uses the frozen resource context locally.
+
+Diagnostic statements have their own evidence records. A supported hypothesis requires earlier student inquiry, earlier patient information and source references. Full reasoning credit requires such a supported hypothesis. The code rejects later evidence and a disease label with no supporting record. Automated review checks whether those earlier turns actually support the interpretation. Diagnosis correctness remains unavailable without patient truth and the necessary diagnostic evidence.
+
+Unknown timestamps exclude timing judgments without blocking verbal assessment. Unknown interview completeness allows evidence of observed behavior and withholds zero scores based on absence. Interrupted or unverified speech remains visible to integrity checking. Missing case truth limits simulator-consistency checks. These limitations appear in the report scope and criterion abstentions.
+
+The educator-approved compilation workflow below remains available for institutions that choose locally governed station rubrics. It is an optional release path.
+
+The post-interview assessor runs three bounded provider calls through llm.py. First it inspects simulation integrity and establishes information availability. Next it scores the full conversation against the released criterion cards. Finally it reviews anchor application and semantic support. A reviewer disagreement withholds all proposed scores. Each pass uses the full transcript. A byte limit rejects oversized requests before sending that pass.
+
+The scoring pass must retain every integrity finding from the first pass. Affected criteria require abstention. Code checks criterion coverage, score/status consistency, exact quotes, speaker ownership and question timing using transcript positions. The review pass checks interpretation and relevance. Automated review can share the same model and therefore share errors.
+
+## Challenge alignment
+
+Avelios_Pitch_HackaTUM.pdf, pages 6–7, describes the feedback-coach direction and product criteria of naturalness, medical consistency, personality and a working live demo. These guide simulation quality. The learner rubric addresses observable history-taking behavior within the station objective.
+
+02_Reply_DeepDive.pdf, pages 16–19, asks for a real university learning, teaching or assessment problem and a complete learning experience including practice, feedback, reflection and progress. Its project criteria assign 40% to creativity and innovation and 20% each to impact, technical execution and presentation. Pages 21–27 describe provider and AWS options. The implementation uses the existing configurable OpenAI/OpenRouter wrapper.
+
+## Reviewed research and draft teaching materials
+
+grader/resource_catalog.py stores eight educational source records and authored draft criterion cards. grader/knowledge.py validates and compiles selected approved summaries into a station release. The catalog records source versions, locators, scope limits, reuse notes and the verification date. Its fingerprints cover the stored authored records. The linked original documents can change independently. Full articles and PDFs are accessed through their source links.
+
+| Resource | Intended use |
+| --- | --- |
+| [Calgary-Cambridge guide](https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf) | Opening, clarification and synthesis |
+| [Harvard MD objectives](https://medstudenthandbook.hms.harvard.edu/md-program-objectives) | Curriculum alignment for history and patient relationships |
+| [GMC graduate outcomes](https://www.gmc-uk.org/cdn/documents/outcomes-for-graduates-2020_pdf-84622587.pdf) | Graduate expectations, adapted to local level |
+| [UK communication curriculum consensus](https://www.ukccc.org.uk/wp-content/uploads/2013/10/UKC-consensus-statement-comms-curricula-Med-Ed-Oct-08.pdf) | Context, diversity and access needs |
+| [Yedidia and colleagues, 2003](https://jamanetwork.com/journals/jama/fullarticle/197213) | Calibration design across encounters |
+| [Burt and colleagues, GCRS, 2014](https://bmjopen.bmj.com/content/4/3/e004339) | Rater reliability, bias and drift review |
+| [Brown and colleagues, 2021](https://www.mededportal.org/doi/full/10.15766/mep_2374-8265.11160) | Conditional guidance for selected sensitive-topic communication |
+| [AHRQ clear communication](https://www.ahrq.gov/health-literacy/improve/precautions/tool4.html) | Understandable spoken language within station scope |
+
+The Yedidia and GCRS studies inform calibration. The compiler rejects their use as sources of learner scoring requirements. Brown's communication material applies only within an educator-selected sensitive-topic station. Clinical content still comes from P2's case and persona artifacts. MeMo remains an architectural reference in the section below.
+
+Export the review catalog and approval field schema with:
+
+    python -m grader.knowledge catalog --output resource-review.json
+
+The exported draft cards match the internal Card schema. Educators select applicable cards and adapt anchors to the learner level and station objective. The history card contains TODO(medical) until P2 and the educator specify its scope. Existing approval records continue to govern the station rubric and calibration.
+
+For each selected source ID, an educator records an approval in a JSON object keyed by that ID. Each approval has resource_sha256 from the export, approver, approved_on in YYYY-MM-DD form, rights_record and rationale. The rights_record identifies the reviewed use and applicable terms. The approval author attests to their authority. These records require the deployment owner's access controls.
+
+Compile these approvals into the existing, approved station release with:
+
+    python -m grader.knowledge compile --release station.json --approvals approvals.json --output station-with-resources.json
+
+This command uses the source_ids already selected in each criterion. It preserves the criteria, anchors, task, case and persona. It embeds the relevant authored summaries and approvals, replaces matching source provenance records, and sets source_version to the catalog version. Both output commands require a fresh filename to preserve versioned review artifacts. The compiler rejects stale approval hashes, unresolved medical placeholders and calibration-only scoring sources. Arbitrary case-specific sources remain supported by the existing release schema.
+
+Point ASSESSMENT_RELEASE_FILE at the compiled file and have the engine pin its exact byte hash at session creation. The normal capture function freezes its resource pack with the transcript. All three assessment passes receive the embedded summaries and scope limits. Runtime assessment reads the pinned release locally. Historic releases retain their own embedded resources across catalog changes. Reports include the pack version, pack hash and per-criterion source URLs and record hashes. Legacy releases continue to support their existing source records.
+
+Calgary–Cambridge provides an interview communication framework. The authored cards address opening, clarification and synthesis. The exact hosted edition, locators and rights notes are included in the catalog. [University of Calgary hosted guide](https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf)
+
+Harvard's published objectives inform the scope of history collection and patient relationships. The station author must translate these broad objectives into assessable, locally calibrated criteria. [Harvard MD Program Objectives](https://medstudenthandbook.hms.harvard.edu/md-program-objectives)
+
+The 2003 study evaluates communication training using standardized patient OSCE ratings across three schools. Its design supports reviewing explicit observable skills across multiple encounters. It supplies no validation of this software. [Yedidia and colleagues](https://jamanetwork.com/journals/jama/fullarticle/197213)
+
+## MeMo decision
+
+MeMo trains a dedicated memory model on synthesized reflection question/answer material, then queries that model through a structured protocol. Its reported evaluations concern general knowledge benchmarks. The current executable knowledge component supplies the approved criterion cards directly in context. No trained MeMo artifact is present. [MeMo v2, sections 4–5](https://arxiv.org/html/2605.15156v2)
+
+A future memory release needs a rights-cleared corpus, corpus fingerprints, source-to-example locators, synthesis prompts and dataset hashes, trained model identity, query protocol and held-out comparison against the criterion-card baseline. Memory answers must carry source provenance, obey a query budget and return an explicit missing-knowledge result. The rubric remains frozen. Enabling memory requires evidence of better grading and preserved abstention behavior. Training or provider evaluation requires the explicit run budget required by the repository.
+
+## Optional institution-governed station release
+
+The trusted deployment supplies ASSESSMENT_RELEASE_FILE, a UTF-8 JSON document matching grader.assessment.Release. Print its schema with:
+
+    python -c "from grader.assessment import Release; print(Release.model_json_schema())"
+
+The P2 engine must pin case_version, persona_version and assessment_release_sha256 at session creation. The digest identifies the exact release file bytes. The release contains a named educator approver, calibration record, task, level, symptom, case facts and disclosure rules, persona communication traits, source versions, criterion mappings and assessment prompt. Source records include a locator, rationale, rights record and approval. Only the release owner can attest that these records are authentic.
+
+TODO(medical) P2 supplies case-specific clinical facts and expected history elements from cases/ and personas/. Those directories and contracts/ are absent from the current checkout. The engine stub also omits release pins and transcript_complete. These fields enable case-specific integrity checks. Unpinned non-mock sessions use automatic conversation assessment with case consistency labeled unverified. Grader internal artifacts preserve the existing provisional API. P2 owns the eventual public models.
+
+The engine must set transcript_complete after final speech transcription and logging have completed. Missing or unreliable material must be attested accordingly. The current database has no per-turn quality field. The integrator and P2 must coordinate closure of live turns to prevent transcript changes after the assessment snapshot. Assessment reads the frozen snapshot on retries.
+
+## Reproducibility and operations
+
+Reports record input and prompt hashes, requested model and provider, source mappings, rubric/source/prompt versions, execution stage hashes and automated review results. Restricted database audit records preserve each stage output. llm_calls records the provider-returned model name and token usage. Actual monetary cost requires provider pricing outside the current wrapper.
+
+A database lease prevents two workers from assessing the same session concurrently. It expires after five minutes, exceeding the three 60-second provider timeouts. SDK retries are disabled so retries consume an explicit request. Provider failures return HTTP 503 and preserve the snapshot. An active lease returns HTTP 409. A published result is reused. Old snapshots with a changed protocol abstain to preserve provenance.
+
+The wrapper rejects truncated or filtered completions. Report validation withholds unsupported output. Failure results retain null per-criterion scores. The normal MOCK=1 app remains usable and labels the result as a demo abstention. Existing standalone UI examples remain an explanatory tool with hand-written proposals.
+
+The skeleton has no authentication, institution membership, report ownership, appeals workflow or automated retention enforcement. Multi-user deployment needs integrator-owned authorization and deletion rules for transcripts, snapshots, reports, audit outputs and backups. Each institution must govern provider processing, accessibility, language adaptation and retention before deployment. The assessor remains formative in this implementation. Summative use requires local validation, formal governance and a human appeal process.
+
+## Calibration and verification
+
+### Evidence review and practice UI
+
+Run the repository backend with python -m uvicorn app.main:app --host 127.0.0.1 --port 8010, then open http://127.0.0.1:8010/coach. The UI is served directly by the grader router from web/coach.html, coach.css and coach.js. It uses the existing backend and needs no frontend package installation. The earlier standalone example viewer remains available through python -m web.assessment_demo.
+
+Open a completed session ID to review criterion observations, exact transcript citations, source locators and simulation integrity flags. Clicking a quotation highlights its turn. The view exposes the frozen completed transcript and approved rubric descriptions. Case truth and hidden persona context stay in the assessment input. An unfinished session returns HTTP 409 before its debrief is exposed. Historical reports without validated evidence show unavailable scores.
+
+Learners can save a reflection after reviewing their interview. Reflections are persisted separately from the immutable assessment. Selecting another completed session compares the chosen criterion only when case, persona, approved materials, provider, model and policy agree. Both attempts need reliable criterion evidence. The result describes a higher, equal or lower ordinal anchor in the observed attempts. It supplies both rationales and quotations. A missing or compromised rating yields an unavailable comparison.
+
+The text interview controls are connected to the existing /sessions and /text_turn endpoints. Starting a real interview and restoring a moment are disabled in the current checkout because engine/core.py is still an integrator stub. The coach/config endpoint explains this state. P2's state restoration and approved station interface require coordination before enabling live retries. The retry target service already validates a cited student question and identifies its preceding transcript prefix. A real retry must restore P2's patient state from that point, preserve case/persona and release versions, and keep the original transcript immutable. Replaying canned patient replies cannot supply that integration.
+
+The existing app lacks authentication. Keep the coach bound to loopback for local development. Reflection storage shares the transcript's retention requirements. Checks for the evidence view, comparisons and completed-session visibility run with python -m unittest grader.test_coaching.
+
+Offline checks can run without model calls:
+
+    python -m unittest discover -s grader -p "test_*.py"
+    python scripts/smoke.py
+
+Export educator labels and actual assessment reports as JSON lists with session_id and criteria. Each criterion contains status and score. Compare them with:
+
+    python -m eval.assessment_metrics --labels labels.json --reports reports.json
+
+The comparison rejects missing/duplicate session-criterion pairs and invalid scores. It reports paired score agreement and error, abstention counts, and ratings issued for evidence educators marked unassessable. It runs no models. No measured clinical agreement exists in this checkout.
+
+Before release, use held-out, de-identified educator-rated interviews across cases, personas, language groups and learner levels. Review citation relevance, inter-rater agreement, missed integrity failures, unfair penalties, abstention and subgroup performance. Agree institution-specific acceptance thresholds before reviewing model results. Re-evaluate after prompt, source, rubric, provider, model or memory changes.
