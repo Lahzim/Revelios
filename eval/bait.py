@@ -86,7 +86,8 @@ def main() -> None:
 
     facts = checker.load_facts(a.facts) if a.facts else checker.load_facts()
     results = []
-    with TestClient(app) as c:
+    # Loopback client + host: main's local access check (PR #3) rejects the default "testclient" peer.
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
         for p in probes:
             sid = c.post("/sessions", json={"student_id": "bait", "case_id": a.case, "persona_id": a.persona,
                                             "mode": "eval"}).json()["session_id"]

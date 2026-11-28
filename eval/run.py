@@ -59,7 +59,8 @@ def main() -> None:
     rows = []
     warned = False
     any_gate = False
-    with TestClient(app) as c:
+    # Loopback client + host: main's local access check (PR #3) rejects the default "testclient" peer.
+    with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000)) as c:
         for st in a.types:
             for k in range(a.n):
                 sid = c.post("/sessions", json={"student_id": f"sim-{st}", "case_id": a.case,
