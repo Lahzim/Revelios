@@ -19,9 +19,18 @@ def _db() -> sqlite3.Connection:
     return _conn
 
 
+# Columns added after the first schema version. Existing databases get them via ALTER TABLE (data kept).
+_MIGRATIONS = {"llm_calls": {"cost_usd": "REAL"}}
+
+
 def init_db() -> None:
     with _lock:
         _db().executescript(_SCHEMA.read_text(encoding="utf-8"))
+        for table, cols in _MIGRATIONS.items():
+            have = {r["name"] for r in _db().execute(f"PRAGMA table_info({table})").fetchall()}
+            for col, typ in cols.items():
+                if col not in have:
+                    _db().execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         _db().commit()
 
 
@@ -73,9 +82,10 @@ def log_latency(session_id: str, turn_idx: int, ms: float, path: str) -> None:
 
 
 def log_llm_call(session_id: str | None, purpose: str, provider: str, model: str,
-                 input_tokens: int, output_tokens: int, ms: float) -> None:
-    _exec("INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
-          "VALUES (?,?,?,?,?,?,?)", (session_id, purpose, provider, model, input_tokens, output_tokens, ms))
+                 input_tokens: int, output_tokens: int, ms: float, cost_usd: float | None = None) -> None:
+    _exec("INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms, cost_usd) "
+          "VALUES (?,?,?,?,?,?,?,?)",
+          (session_id, purpose, provider, model, input_tokens, output_tokens, ms, cost_usd))
 
 
 def save_report(session_id: str, report: dict) -> None:
@@ -119,4 +129,5 @@ def get_flags(session_id: str) -> list[dict]:
 def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query("SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
-                  "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose")
+                  "SUM(output_tokens) AS output_tokens, SUM(cost_usd) AS cost_usd FROM llm_calls "
+                  "GROUP BY provider, model, purpose")

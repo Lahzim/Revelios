@@ -1,10 +1,14 @@
-"""The ONLY place that calls a text LLM. Owner: P3. Everyone calls `complete()` or `complete_json()`.
+"""The ONLY place that calls a TEXT LLM. Owner: P3. Everyone calls `complete()` or `complete_json()`.
 
-Provider is chosen in .env (LLM_PROVIDER=openai | openrouter). Every call is logged with tokens and
-duration (db.llm_calls) so we can watch the shared key budget.
-With MOCK=1 nothing goes over the network: a canned answer is returned.
+- Provider from .env: LLM_PROVIDER=openai | openrouter | grok (all OpenAI-compatible APIs).
+  grok was added by Cursor: text eval/grader/sim students only; voice stays on the OpenAI Realtime key.
+- Every call is logged (purpose, provider, model, tokens, duration, estimated cost if prices are set) in
+  db.llm_calls, so we can watch the shared key budget. Prompt and answer text are never logged here.
+- Timeouts and bounded retries come from the OpenAI client (LLM_TIMEOUT_S, LLM_MAX_RETRIES).
+- MOCK=1: no network, canned answer (same convention as the routers: MOCK unset means real).
 
-The standalone prototype also uses create_call() for Realtime voice session setup.
+The Realtime voice functions at the bottom (create_call, hangup_call) were added by Hazem on main and are
+kept unchanged here; moving them to voice/ is an open team decision.
 """
 import json
 import logging
@@ -18,61 +22,120 @@ from typing import Any
 
 from db import store
 
+_TLOG = logging.getLogger("bedside.llm.text")
+
+PURPOSES = {"patient", "rater", "grader", "sim_student", "checker", "extractor", "labeler"}
+
+
+class LLMError(Exception):
+    """A text-LLM call failed after the client's own retries. The message is safe to show (no secrets)."""
+
+
 _client = None
-_provider = None
-
-
-def _get_client():
-    global _client, _provider
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
-    if _client is None or provider != _provider:
-        from openai import OpenAI
-
-        if provider == "openrouter":
-            _client = OpenAI(api_key=os.environ["OPENROUTER_API_KEY"],
-                             base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"))
-        elif provider == "openai":
-            _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        else:
-            raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
-        _provider = provider
-    return _client, provider
-
-
-def _default_model(provider: str) -> str:
-    if provider == "openrouter":
-        return os.getenv("OPENROUTER_TEXT_MODEL", "openai/gpt-4o-mini")
-    return os.getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini")
+_client_key: tuple | None = None
 
 
 def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
+def _provider() -> str:
+    p = os.getenv("LLM_PROVIDER", "openai").strip().lower()
+    if p not in ("openai", "openrouter", "grok"):
+        raise LLMError(f"Unknown LLM_PROVIDER '{p}' (use openai, openrouter or grok).")
+    return p
+
+
+def _get_client(http_client=None):
+    """Create (or reuse) the client. `http_client` is only for tests (fake transport, no network)."""
+    global _client, _client_key
+    provider = _provider()
+    timeout = float(os.getenv("LLM_TIMEOUT_S", "30"))
+    retries = int(os.getenv("LLM_MAX_RETRIES", "2"))
+    key = (provider, timeout, retries, id(http_client))
+    if _client is None or key != _client_key:
+        from openai import OpenAI
+
+        kwargs: dict[str, Any] = {"timeout": timeout, "max_retries": retries}
+        if http_client is not None:
+            kwargs["http_client"] = http_client
+        if provider == "openrouter":
+            api_key = os.getenv("OPENROUTER_API_KEY")
+            kwargs["base_url"] = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+        elif provider == "grok":
+            api_key = os.getenv("GROK_API_KEY")
+            kwargs["base_url"] = os.getenv("GROK_BASE_URL", "https://api.x.ai/v1")
+        else:
+            api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise LLMError(f"No API key for provider '{provider}' in .env.")
+        _client = OpenAI(api_key=api_key, **kwargs)
+        _client_key = key
+    return _client, provider
+
+
+def _default_model(provider: str) -> str:
+    if provider == "openrouter":
+        return os.getenv("OPENROUTER_TEXT_MODEL", "openai/gpt-4o-mini")
+    if provider == "grok":
+        return os.getenv("GROK_TEXT_MODEL", "grok-4-fast")  # Cursor's default; not verified against xAI
+    return os.getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini")
+
+
+def estimate_cost(input_tokens: int, output_tokens: int) -> float | None:
+    """USD estimate from LLM_PRICE_IN_PER_M / LLM_PRICE_OUT_PER_M (prices per 1M tokens). None if not set:
+    we never guess prices."""
+    pin, pout = os.getenv("LLM_PRICE_IN_PER_M"), os.getenv("LLM_PRICE_OUT_PER_M")
+    if not pin or not pout:
+        return None
+    return round(input_tokens / 1e6 * float(pin) + output_tokens / 1e6 * float(pout), 6)
+
+
 def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | None = None,
              model: str | None = None, temperature: float = 0.7, max_tokens: int = 400,
-             json_mode: bool = False) -> str:
+             json_mode: bool = False, _http_client=None) -> str:
     """Return the assistant text.
 
-    `purpose` is required: patient | rater | grader | sim_student | checker | extractor.
+    `purpose` is required, one of PURPOSES. Raises LLMError on failure (after the client's retries).
     """
+    if purpose not in PURPOSES:
+        raise ValueError(f"purpose must be one of {sorted(PURPOSES)}")
     if _mock():
         text = json.dumps({"mock": True}) if json_mode else "[mock] Honestly, it's probably nothing."
         store.log_llm_call(session_id, purpose, "mock", "mock", 0, 0, 0.0)
         return text
 
-    client, provider = _get_client()
+    client, provider = _get_client(_http_client)
     model = model or _default_model(provider)
     kwargs: dict[str, Any] = dict(model=model, messages=messages, temperature=temperature, max_tokens=max_tokens)
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
+    import openai
+
     t0 = time.perf_counter()
-    resp = client.chat.completions.create(**kwargs)
+    try:
+        resp = client.chat.completions.create(**kwargs)
+    except openai.APITimeoutError as exc:
+        _TLOG.warning("LLM timeout purpose=%s provider=%s model=%s", purpose, provider, model)
+        raise LLMError("The language model timed out. Try again.") from exc
+    except openai.RateLimitError as exc:
+        _TLOG.warning("LLM rate limit purpose=%s provider=%s", purpose, provider)
+        raise LLMError("Rate limit or quota reached on the shared key.") from exc
+    except openai.APIStatusError as exc:
+        _TLOG.warning("LLM HTTP %s purpose=%s provider=%s model=%s", exc.status_code, purpose, provider, model)
+        raise LLMError(f"Language model request failed (HTTP {exc.status_code}).") from exc
+    except openai.APIConnectionError as exc:
+        _TLOG.warning("LLM connection error purpose=%s provider=%s", purpose, provider)
+        raise LLMError("Could not reach the language model. Check the network.") from exc
     ms = (time.perf_counter() - t0) * 1000
+
     usage = getattr(resp, "usage", None)
-    store.log_llm_call(session_id, purpose, provider, model,
-                       getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0, ms)
+    tin = getattr(usage, "prompt_tokens", 0) or 0
+    tout = getattr(usage, "completion_tokens", 0) or 0
+    store.log_llm_call(session_id, purpose, provider, model, tin, tout, ms, estimate_cost(tin, tout))
+    if not resp.choices:
+        raise LLMError("The language model returned no answer.")
     return resp.choices[0].message.content or ""
 
 
@@ -83,6 +146,9 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
         return json.loads(raw)
     except json.JSONDecodeError:
         return {"_parse_error": True, "raw": raw}
+
+
+# --- Realtime voice (added on main by Hazem, kept verbatim) ---------------------------------------
 LOG = logging.getLogger("medlearn.llm")
 MODEL = "gpt-realtime-2.1"
 

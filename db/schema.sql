@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   input_tokens INTEGER,
   output_tokens INTEGER,
   ms REAL,
+  cost_usd REAL,             -- NULL when prices are not configured (we never guess prices)
   t TEXT DEFAULT (datetime('now'))
 );
 

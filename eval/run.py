@@ -46,6 +46,8 @@ def main() -> None:
 
     from dotenv import load_dotenv
     load_dotenv()
+    if not a.mock and os.getenv("MOCK", "0") == "1":
+        sys.exit("Real run requested but MOCK=1 is set (in .env or the shell). Set MOCK=0 for a real run.")
     from fastapi.testclient import TestClient
 
     from app.main import app
@@ -56,6 +58,7 @@ def main() -> None:
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
     rows = []
     warned = False
+    any_gate = False
     with TestClient(app) as c:
         for st in a.types:
             for k in range(a.n):
@@ -75,6 +78,7 @@ def main() -> None:
                     history += [{"role": "student", "text": q},
                                 {"role": "patient", "text": body["patient_text"],
                                  "fact_id": body.get("unlocked"), "stage": body.get("stage")}]
+                    any_gate = any_gate or bool(body.get("unlocked"))
                 flags = checker.check_dialogue(history, facts)
                 for f in flags:
                     store.log_flag(sid, f["turn"], f["type"], f["detail"])
@@ -89,6 +93,9 @@ def main() -> None:
                       f"of {cov['key_total']}, leaks {rows[-1]['leaks']}, "
                       f"possible invented {rows[-1]['possible_invented']}")
 
+    if not any_gate:
+        print("\n  WARNING: the patient returned NO gate record (unlocked/stage empty) in any turn. Leak and coverage\n"
+              "  numbers fall back to word matching only. Ask P2: does text_turn use the fact gate?")
     summary = _summarise(rows)
     _print_table(summary, a)
     result = {"run_id": run_id, "mock": a.mock, "config": vars(a), "facts_source": a.facts or "fixtures stub",
