@@ -152,3 +152,24 @@ def claim_assessment(session_id: str) -> str | None:
 
 def release_assessment(session_id: str, token: str) -> None:
     _exec("DELETE FROM assessment_leases WHERE session_id = ? AND token = ?", (session_id, token))
+
+
+def get_assessment_input(session_id: str) -> dict | None:
+    rows = _query("SELECT snapshot FROM assessment_inputs WHERE session_id = ?", (session_id,))
+    return json.loads(rows[0]["snapshot"]) if rows else None
+
+
+def get_session_record(session_id: str) -> dict | None:
+    rows = _query("SELECT * FROM sessions WHERE id = ?", (session_id,))
+    return rows[0] if rows else None
+
+
+def save_reflection(session_id: str, reflection: dict[str, str]) -> None:
+    _exec("INSERT INTO coaching_reflections(session_id,reflection_json) VALUES (?,?) "
+          "ON CONFLICT(session_id) DO UPDATE SET reflection_json=excluded.reflection_json, updated_at=datetime('now')",
+          (session_id, json.dumps(reflection)))
+
+
+def get_reflection(session_id: str) -> dict | None:
+    rows = _query("SELECT reflection_json FROM coaching_reflections WHERE session_id = ?", (session_id,))
+    return json.loads(rows[0]["reflection_json"]) if rows else None

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bedside · Interview practice</title>
+  <link rel="stylesheet" href="/coach/assets/coach.css">
+  <script defer src="/coach/assets/coach.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/coach">Bedside<span>Interview practice</span></a><span id="connection">Connecting…</span></header>
+  <main>
+    <div class="intro"><div><h1>Interview practice</h1></div>
+      <form id="load-form"><label for="session-id">Open a completed interview</label><div class="inline"><input id="session-id" required placeholder="Session ID" autocomplete="off"><button class="secondary">Open review</button></div></form></div>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+    <nav class="steps" aria-label="Practice stages"><span id="step-interview" aria-current="step">Interview</span><span id="step-review">Review evidence</span><span id="step-retry">Practise again</span><span id="step-compare">Compare attempts</span></nav>
+
+    <div class="workspace">
+      <section class="conversation">
+        <div class="section-heading"><div><p class="eyebrow" id="conversation-label">Your interview</p><h2 id="conversation-title">Start a conversation</h2></div><span id="session-label"></span></div>
+        <form id="start-form">
+          <div class="fields"><label>Student ID<input name="student_id" value="demo-student" required></label><label>Case ID<input name="case_id" placeholder="Station case ID" required></label><label>Persona ID<input name="persona_id" placeholder="Station persona ID" required></label></div>
+          <button id="start-button">Start interview</button>
+          <p id="availability" class="muted"></p>
+        </form>
+        <ol id="transcript" class="transcript" aria-label="Interview transcript"></ol>
+        <form id="turn-form" hidden><label for="question">Your next question</label><textarea id="question" rows="3" maxlength="4000" required placeholder="Write what you would say to the patient…"></textarea><div class="inline"><button>Send to patient</button><button id="end-button" class="secondary" type="button">Finish &amp; review</button></div></form>
+        <form id="reflection" hidden><label for="reflection-text">What would you change in your next question?</label><textarea id="reflection-text" rows="3" maxlength="2000" placeholder="Write your reflection…"></textarea><button class="secondary">Save reflection</button></form>
+      </section>
+
+      <aside class="review">
+        <div id="review-empty"><h2>Your debrief</h2><p>Complete an interview to review its evidence and choose a question to practise.</p></div>
+        <div id="review-content" hidden>
+          <div class="section-heading"><div><p class="eyebrow">Evidence &amp; feedback</p><h2 id="review-title">Your interview</h2></div><span id="assessment-status" class="status"></span></div>
+          <div id="integrity" class="integrity" hidden></div>
+          <label for="criterion">Explore a skill</label><select id="criterion"></select>
+          <div id="criterion-detail"></div>
+          <button id="retry-button" hidden>Practise this moment</button>
+          <p id="retry-explanation" class="muted"></p>
+          <form id="compare-form"><label for="comparison-session">Compare this skill with another completed attempt</label><div class="inline"><input id="comparison-session" required placeholder="Other session ID" autocomplete="off"><button class="secondary">Compare</button></div></form>
+        </div>
+        <section id="comparison" hidden><p class="eyebrow">Before &amp; after</p><h2 id="comparison-title">What changed?</h2><div id="comparison-detail"></div></section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

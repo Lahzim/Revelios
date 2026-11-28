@@ -112,3 +112,9 @@ CREATE TABLE IF NOT EXISTS assessment_leases (
   token TEXT NOT NULL,
   expires_at REAL NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS coaching_reflections (
+  session_id TEXT PRIMARY KEY,
+  reflection_json TEXT NOT NULL,
+  updated_at TEXT DEFAULT (datetime('now'))
+);

@@ -79,6 +79,18 @@ The skeleton has no authentication, institution membership, report ownership, ap
 
 ## Calibration and verification
 
+### Evidence review and practice UI
+
+Run the repository backend with python -m uvicorn app.main:app --host 127.0.0.1 --port 8010, then open http://127.0.0.1:8010/coach. The UI is served directly by the grader router from web/coach.html, coach.css and coach.js. It uses the existing backend and needs no frontend package installation. The earlier standalone example viewer remains available through python -m web.assessment_demo.
+
+Open a completed session ID to review criterion observations, exact transcript citations, source locators and simulation integrity flags. Clicking a quotation highlights its turn. The view exposes the frozen completed transcript and approved rubric descriptions. Case truth and hidden persona context stay in the assessment input. An unfinished session returns HTTP 409 before its debrief is exposed. Historical reports without validated evidence show unavailable scores.
+
+Learners can save a reflection after reviewing their interview. Reflections are persisted separately from the immutable assessment. Selecting another completed session compares the chosen criterion only when case, persona, approved materials, provider, model and policy agree. Both attempts need reliable criterion evidence. The result describes a higher, equal or lower ordinal anchor in the observed attempts. It supplies both rationales and quotations. A missing or compromised rating yields an unavailable comparison.
+
+The text interview controls are connected to the existing /sessions and /text_turn endpoints. Starting a real interview and restoring a moment are disabled in the current checkout because engine/core.py is still an integrator stub. The coach/config endpoint explains this state. P2's state restoration and approved station interface require coordination before enabling live retries. The retry target service already validates a cited student question and identifies its preceding transcript prefix. A real retry must restore P2's patient state from that point, preserve case/persona and release versions, and keep the original transcript immutable. Replaying canned patient replies cannot supply that integration.
+
+The existing app lacks authentication. Keep the coach bound to loopback for local development. Reflection storage shares the transcript's retention requirements. Checks for the evidence view, comparisons and completed-session visibility run with python -m unittest grader.test_coaching.
+
 Offline checks can run without model calls:
 
     python -m unittest grader.test_assessment grader.test_mock_interview grader.test_pipeline grader.test_provenance
