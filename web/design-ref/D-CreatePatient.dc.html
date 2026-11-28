@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios — Create a patient</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f9fc}
+a{color:#533afd}a:hover{color:#2e2b8c}
+input:focus{outline:none;border-color:#533afd !important;box-shadow:0 0 0 3px rgba(83,58,253,.15)}button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+input[type=range]{accent-color:#533afd}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,50px) scale(1.12)}}.m1{animation:drift1 22s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glass{background:rgba(255,255,255,.8);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 24px rgba(0,55,112,.08),0 2px 6px rgba(0,55,112,.04)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.pv{transition:transform .3s cubic-bezier(.2,.8,.2,1)}.pv:hover{transform:rotate(-1deg) translateY(-3px)}
+@keyframes toast{0%{opacity:0;transform:translateY(8px)}15%,85%{opacity:1;transform:none}100%{opacity:0}}.toast{animation:toast 2.4s ease both}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1500px; background: #f6f9fc; color: #0d253d; font-family: Inter, system-ui, sans-serif; font-feature-settings: 'ss01'; font-weight: 300; overflow: hidden">
+  <svg aria-hidden="true" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" style="position: absolute; left: 0; top: 0; width: 100%; height: 420px"><defs><filter id="bl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"></feGaussianBlur></filter></defs><g filter="url(#bl)"><circle class="m1" cx="260" cy="40" r="240" fill="#f5e9d4"></circle><circle cx="1100" cy="40" r="260" fill="#b9b9f9"></circle></g></svg>
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+    <a href="D-Supervisor.dc.html" style="display: flex; align-items: center; min-height: 44px; color: #0d253d; text-decoration: none; font-weight: 500; font-size: 20px; letter-spacing: -0.4px">← Revelios</a>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <sc-if value="{{ published }}" hint-placeholder-val="{{ false }}"><span class="toast" style="font-size: 14px; color: #4434d4">Published to your students ✓</span></sc-if>
+      <a href="D-Supervisor.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 9999px; border: 1px solid #533afd; background: #ffffff; color: #533afd; text-decoration: none; font-size: 15px; font-weight: 400">Save draft</a>
+      <button type="button" onClick="{{ publish }}" style="min-height: 44px; padding: 0 20px; border-radius: 9999px; border: 0; background: #533afd; color: #ffffff; font: inherit; font-size: 15px; font-weight: 400; cursor: pointer">Publish to my students</button>
+    </div>
+  </header>
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 24px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+    <form style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div class="rise" style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 48px; font-weight: 300; letter-spacing: -0.96px">Create a patient</h1><p style="margin: 0; font-size: 17px; color: #273951">What reception knows, how they talk, what they only reveal when asked well.</p></div>
+      <fieldset class="glass rise" style="margin: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 14px; animation-delay: .06s">
+        <legend style="padding: 4px 10px; border-radius: 9999px; background: #e9e6ff; font-size: 12px; font-weight: 400; color: #2e2b8c">A · Patient file — students see this</legend>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Name<input type="text" value="{{ name }}" onChange="{{ setName }}" placeholder="Patient name" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Age<input type="number" value="{{ age }}" onChange="{{ setAge }}" placeholder="58" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+        </div>
+        <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; font-weight: 400; margin-bottom: 8px">Sex</legend><div style="display: flex; gap: 8px"><sc-for list="{{ sexes }}" as="x" hint-placeholder-count="3"><button type="button" onClick="{{ x.pick }}" aria-pressed="{{ x.on }}" style="min-height: 40px; padding: 0 16px; border-radius: 9999px; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; background: {{ x.bg }}; color: {{ x.fg }}; border: 1px solid {{ x.line }}; transition: background-color .2s">{{ x.label }}</button></sc-for></div></fieldset>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Occupation<input type="text" value="{{ job }}" onChange="{{ setJob }}" placeholder="e.g. truck driver" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; color: #0d253d"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Phone (fictional)<input type="text" placeholder="+49 89 0000 0000" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 400">Past appointments<input type="text" placeholder="Date · department" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #a8c3de; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+      </fieldset>
+      <fieldset class="glass rise" style="margin: 0; padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px; animation-delay: .12s">
+        <legend style="padding: 4px 10px; border-radius: 9999px; background: #e9e6ff; font-size: 12px; font-weight: 400; color: #2e2b8c">B · Personality — how the patient talks</legend>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px">
+          <sc-for list="{{ traits }}" as="t" hint-placeholder-count="5">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 400">
+              <span style="display: flex; justify-content: space-between; align-items: baseline">{{ t.k }}<span style="font-size: 14px; font-weight: 300; color: #4434d4; font-feature-settings: 'tnum'">{{ t.v }} · {{ t.word }}</span></span>
+              <input type="range" min="0" max="100" step="5" value="{{ t.v }}" onChange="{{ t.set }}" style="width: 100%; min-height: 28px">
+              <span style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 300; color: #64748d"><span>{{ t.lo }}</span><span>{{ t.hi }}</span></span>
+            </label>
+          </sc-for>
+        </div>
+      </fieldset>
+      <fieldset class="rise" style="margin: 0; padding: 24px; border-radius: 16px; background: #1c1e54; color: #ffffff; border: 0; display: flex; flex-direction: column; gap: 14px; animation-delay: .18s">
+        <legend style="padding: 4px 10px; border-radius: 9999px; background: #1c1e54; border: 1px solid rgba(255,255,255,.3); font-size: 12px; font-weight: 400">C · Hidden facts — never shown to students</legend>
+        <div style="overflow-x: auto"><table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px"><thead><tr style="text-align: left; color: #b9b9f9; font-size: 12px"><th style="padding: 8px; font-weight: 400">Topic</th><th style="padding: 8px; font-weight: 400">Vague</th><th style="padding: 8px; font-weight: 400">Partial</th><th style="padding: 8px; font-weight: 400">Full</th><th style="padding: 8px; font-weight: 400">Red flag</th></tr></thead>
+          <tbody><tr style="border-top: 1px solid rgba(255,255,255,.15)"><td style="padding: 10px 8px">[Topic]</td><td style="padding: 10px 8px; color: #d9dcff">[evasive wording]</td><td style="padding: 10px 8px; color: #d9dcff">[more detail]</td><td style="padding: 10px 8px; color: #d9dcff">[whole truth]</td><td style="padding: 10px 8px">[yes/no]</td></tr></tbody></table></div>
+        <button type="button" style="align-self: flex-start; min-height: 42px; padding: 0 16px; border-radius: 9999px; border: 1px dashed rgba(255,255,255,.4); background: transparent; color: #ffffff; font: inherit; font-size: 14px; cursor: pointer">+ Add a hidden fact</button>
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px"><input type="checkbox" style="width: 20px; height: 20px; accent-color: #533afd">I checked this case medically. Patients may evade or downplay, never lie.</label>
+      </fieldset>
+    </form>
+    <aside style="flex: 1 1 280px; max-width: 320px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 13px; font-weight: 400; color: #273951">Live preview · what students see</span>
+      <div class="pv" style="position: relative; padding-top: 26px">
+        <div style="position: absolute; top: 0; left: 16px; height: 26px; padding: 0 12px; border-radius: 8px 8px 0 0; background: #e8d6b5; display: flex; align-items: center; font-size: 10px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: #273951">New file</div>
+        <div style="border-radius: 4px 14px 14px 14px; background: #f5e9d4; box-shadow: 0 18px 40px rgba(0,55,112,.18); padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 330px; box-sizing: border-box">
+          <div style="align-self: flex-start; transform: rotate(-2deg); background: #fffdf8; border: 1px solid #eadfcb; border-radius: 3px; padding: 10px 14px; box-shadow: 0 2px 6px rgba(0,0,0,.08)"><div style="font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #64748d">Patient</div><div style="font-family: Caveat, cursive; font-size: 30px; line-height: 1.05; color: {{ nameC }}">{{ nameShown }}</div></div>
+          <div style="display: flex; gap: 14px; align-items: flex-end">
+            <div aria-hidden="true" style="height: 120px; width: 100px; border-radius: 3px; background: #efe4cf; border: 4px solid #fffdf8; box-shadow: 0 2px 6px rgba(0,0,0,.08); transform: rotate(2deg); display: flex; align-items: flex-end; justify-content: center; overflow: hidden"><svg width="70" height="80" viewBox="0 0 24 28" fill="#c9b48e"><circle cx="12" cy="9" r="5"></circle><path d="M2 28c1-7 5-11 10-11s9 4 10 11z"></path></svg></div>
+            <span style="font-size: 12px; color: #273951; line-height: 1.4">3D avatar:<br>{{ avatarLine }}</span>
+          </div>
+          <span style="font-size: 15px; color: #273951">{{ ageShown }} · {{ jobShown }}</span>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #64748d">The avatar is chosen from age and sex. Section C stays hidden and maps to P2’s case and persona files.</p>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { name: '', age: '', job: '', sex: 'Male', pub: 0, tv: { talk: 40, anx: 30, down: 85, lit: 35, trust: 50 } }; }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state;
+    const sexes = ['Female', 'Male', 'Diverse'].map((label) => { const on = st.sex === label; return { label, on: on ? 'true' : 'false', bg: on ? '#533afd' : '#ffffff', fg: on ? '#ffffff' : '#0d253d', line: on ? '#533afd' : '#e3e8ee', pick: () => this.setState({ sex: label }) }; });
+    const word = (v) => v < 25 ? 'low' : v < 50 ? 'medium-low' : v < 75 ? 'medium-high' : 'high';
+    const defs = [['talk', 'Talkativeness', 'few words', 'chatty'], ['anx', 'Anxiety', 'calm', 'anxious'], ['down', 'Downplaying', 'tells it straight', '“it’s nothing”'], ['lit', 'Health literacy', 'lay terms', 'knows the words'], ['trust', 'Baseline trust', 'guarded', 'open']];
+    const traits = defs.map(([id, k, lo, hi]) => ({ k, lo, hi, v: st.tv[id], word: word(st.tv[id]), set: (e) => this.setState({ tv: { ...this.state.tv, [id]: Number(e.target.value) } }) }));
+    const a = Number(st.age), band = !st.age ? 'age not set' : a < 30 ? 'under 30' : a < 50 ? '30–49' : a < 65 ? '50–64' : '65+';
+    return { sexes, traits, name: st.name, age: st.age, job: st.job,
+      setName: (e) => this.setState({ name: e.target.value }), setAge: (e) => this.setState({ age: e.target.value }), setJob: (e) => this.setState({ job: e.target.value }),
+      nameShown: st.name || 'Name', nameC: st.name ? '#1c1e54' : '#8a97a8', ageShown: st.age || '[Age]', jobShown: st.job || '[Occupation]',
+      avatarLine: st.sex.toLowerCase() + ' · ' + band,
+      published: st.pub > 0, publish: () => { clearTimeout(this.t); this.setState({ pub: st.pub + 1 }); this.t = setTimeout(() => this.setState({ pub: 0 }), 2400); } };
+  }
+}
+</script>
+</body>
+</html>
