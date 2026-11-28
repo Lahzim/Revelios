@@ -106,6 +106,15 @@ def get_student_reports(student_id: str) -> list[dict]:
     return [json.loads(r["json"]) for r in rows]
 
 
+def save_eval_run(run_id: str, prompt_version: str, config: dict, results: dict) -> None:
+    _exec("INSERT INTO eval_runs (id, prompt_version, config_json, results_json) VALUES (?,?,?,?)",
+          (run_id, prompt_version, json.dumps(config), json.dumps(results)))
+
+
+def get_flags(session_id: str) -> list[dict]:
+    return _query("SELECT * FROM flags WHERE session_id = ? ORDER BY id", (session_id,))
+
+
 def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query("SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
