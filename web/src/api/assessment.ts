@@ -31,6 +31,8 @@ export interface Report {
   validation_adjustments?: { kind: string; criterion?: string; index?: number; reason: string }[]
   review?: { verdict: string; reason_codes: string[] }
   grading?: Grading
+  excluded_turn_ids?: number[]
+  integrity_observations?: { kind: string; reason: string; original_flag: unknown }[]
 }
 export interface LabView {
   run_id: string; preview_sha256: string;

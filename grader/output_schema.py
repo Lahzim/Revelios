@@ -2,6 +2,8 @@
 
 from copy import deepcopy
 
+from grader.evidence import excluded_turn_ids
+
 
 def closed(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
@@ -13,12 +15,13 @@ def output_schema(
     result = deepcopy(schema)
     definitions = result.setdefault("$defs", {})
     criteria = list(release.criteria)
-    students = [turn["id"] for turn in turns if turn["role"] == "student"]
+    eligible = turns if stage == "integrity" else [turn for turn in turns if turn["id"] not in excluded_turn_ids(turns)]
+    students = [turn["id"] for turn in eligible if turn["role"] == "student"]
     patients = [turn["id"] for turn in turns if turn["role"] == "patient"]
     conversation = release.assessment_scope == "conversation"
     compromised = {key for flag in integrity_flags or [] for key in flag["affected"]}
     if "Citation" in definitions:
-        definitions["Citation"]["properties"]["turn_id"] = {"type": "integer", "enum": [t["id"] for t in turns]}
+        definitions["Citation"]["properties"]["turn_id"] = {"type": "integer", "enum": [t["id"] for t in eligible]}
         definitions["StudentCitation"] = deepcopy(definitions["Citation"])
         definitions["StudentCitation"]["properties"]["turn_id"]["enum"] = students
         definitions["PatientCitation"] = deepcopy(definitions["Citation"])

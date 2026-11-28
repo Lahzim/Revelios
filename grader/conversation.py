@@ -111,7 +111,7 @@ def build_context(snapshot: dict):
             "scope": key.replace("_", " ").capitalize(),
             "observable": observable,
             "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-            "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+            "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
             "allow_na": False,
             "anchors": [
                 "Relevant inquiry absent in a complete interview",
@@ -143,9 +143,9 @@ def build_context(snapshot: dict):
     return Release(
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
         assessment_scope="conversation",
-        rubric_version="automatic-flow-3-" + profile,
+        rubric_version="automatic-flow-4-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-5",
+        prompt_version="automatic-flow-6",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",

@@ -270,15 +270,15 @@
     "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
   },
   "assessment_profile": "chest_discomfort",
-  "policy_sha256": "5e3389fee61bd2bb392ae6266fbd7a8f23b8f13ee0b945e9ead8ebb7e165679e",
+  "policy_sha256": "8fad9c444a74581b802ee9401a4114f44932e17874be958af90932464295f3d6",
   "release": {
     "case_id": null,
     "case_version": null,
     "persona_id": "reserved_downplayer",
     "persona_version": "1",
-    "rubric_version": "automatic-flow-3-chest_discomfort",
+    "rubric_version": "automatic-flow-4-chest_discomfort",
     "source_version": "source-backed-2026-11-28.2",
-    "prompt_version": "automatic-flow-5",
+    "prompt_version": "automatic-flow-6",
     "approver": null,
     "calibration_record": null,
     "objective": "Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
@@ -419,7 +419,7 @@
         "scope": "Characterization",
         "observable": "Clarify where the discomfort is, what it feels like and how severe it is.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",
@@ -434,7 +434,7 @@
         "scope": "Timing",
         "observable": "Clarify episode duration and frequency in the patient's account.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",
@@ -449,7 +449,7 @@
         "scope": "Radiation",
         "observable": "Ask whether discomfort spreads and clarify where.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",
@@ -464,7 +464,7 @@
         "scope": "Triggers relief",
         "observable": "Explore what brings on the discomfort and what relieves it.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",
@@ -479,7 +479,7 @@
         "scope": "Associated symptoms",
         "observable": "Ask about associated symptoms, including breathlessness when relevant.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",
@@ -494,7 +494,7 @@
         "scope": "Relevant history",
         "observable": "Explore relevant cardiovascular history and risk factors, including the disclosed smoking history.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
         "allow_na": false,
         "anchors": [
           "Relevant inquiry absent in a complete interview",

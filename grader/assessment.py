@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 import llm
 from db import store
+from grader.evidence import excluded_turn_ids, grading_transcript, separate_unavailable_information
 from grader.knowledge import Resource, ResourcePack
 from grader.output_schema import decode_output, output_schema
 
@@ -28,6 +29,9 @@ ASSESSMENT_POLICY = {
     "For conversation-only assessment, check observable transcript contradictions and unreliable turns. "
     "A patient's inability to provide an unspecified detail cannot establish a disclosure failure. "
     "Abstain on each affected criterion. Hidden facts and gate events cannot establish competence.",
+    "source_reliability": "Explicitly interrupted or unverified turns cannot support ratings or feedback. "
+    "Keep them in the audit transcript, mask their content in grading/review, and preserve reliable inquiries. "
+    "Patient uncertainty about a detail is distinct from transcription failure.",
     "fairness": "Interpret patient cues within this persona. Never reward a preferred personality, "
     "demographic stereotype, or exact wording. Require only station-specific behavior.",
     "feedback": "Give short evidence-linked strengths and up to three prioritized next steps. "
@@ -255,14 +259,17 @@ def capture(session: dict) -> dict:
 def validate(findings: Findings, release: Release, turns: list[dict]) -> None:
     by_id = {turn["id"]: turn for turn in turns}
     positions = {turn["id"]: index for index, turn in enumerate(turns)}
+    unreliable = excluded_turn_ids(turns)
     if len(by_id) != len(turns):
         raise ValueError("duplicate turn IDs")
 
-    def check(evidence, question=None, student=False):
+    def check(evidence, question=None, student=False, allow_unreliable=False):
         for ref in evidence:
             turn = by_id.get(ref.turn_id)
             if not turn or not ref.quote.strip() or ref.quote not in turn["text"]:
                 raise ValueError("invalid citation")
+            if not allow_unreliable and ref.turn_id in unreliable:
+                raise ValueError("unreliable citation")
             if question is not None and positions[ref.turn_id] > positions[question]:
                 raise ValueError("later evidence")
         if student and not any(by_id[r.turn_id]["role"] == "student" for r in evidence):
@@ -286,7 +293,7 @@ def validate(findings: Findings, release: Release, turns: list[dict]) -> None:
             raise ValueError("integrity impact required")
         if not flag.evidence and flag.reason != "incomplete_transcript":
             raise ValueError("integrity evidence required")
-        check(flag.evidence)
+        check(flag.evidence, allow_unreliable=True)
         for key in flag.affected:
             if key not in findings.criteria or findings.criteria[key].status != "unable_to_assess":
                 raise ValueError("compromised rating")
@@ -364,13 +371,12 @@ You may supply corrections keyed by existing criterion IDs. Each corrected ratin
 the same anchors and exact transcript evidence. Use unable_to_assess with score null when
 support is insufficient. Do not invent evidence or change criteria. Set verdict to supported
 only when the findings, after applying these corrections, are adequately grounded.
-Use validation_adjustments to revisit withheld criteria using the full transcript. Repair an
+Revisit withheld criteria using their current rationale and the reliable transcript. Repair an
 evidence reference only when the transcript directly supports it. question_turn_id must refer
 to a cited student turn; use null for a whole-conversation judgment. If completeness is unknown,
 withhold absence-based zero scores. Missing patient information cannot become a student penalty.
-Review the current findings, which have already passed code validation. validation_adjustments is
-an audit of proposals already removed or withheld; those past errors alone do not reject the current
-findings. A supported review may contain unable_to_assess criteria. Reject unsupported interpretations
+Review the current findings, which have already passed code validation. Removed proposals are excluded
+from your input. A supported review may contain unable_to_assess criteria. Reject unsupported interpretations
 that remain in current findings, citing the relevant criterion in reason_codes.
 Conversation ratings require student_evidence with an exact student quotation; case ratings
 require student quotations in their evidence list, following their supplied schema.
@@ -609,6 +615,8 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         )
     if reasons:
         return abstain(*reasons)
+    if not any(turn["role"] == "student" and turn["id"] not in excluded_turn_ids(turns) for turn in turns):
+        return abstain("no_reliable_student_evidence")
     if snapshot.get("protocol") != PROMPT_PROTOCOL or snapshot.get(
         "policy_sha256", fingerprint(ASSESSMENT_POLICY)
     ) != fingerprint(ASSESSMENT_POLICY):
@@ -679,10 +687,6 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             observed = ConversationIntegrity.model_validate(
                 call("integrity", base, ConversationIntegrity.model_json_schema(), "checker")
             )
-            integrity = Integrity(
-                integrity_flags=[Flag.model_validate(flag.model_dump()) for flag in observed.integrity_flags],
-                available_fact_indices=[],
-            )
             unavailable = [ref.model_dump() for ref in observed.unavailable_information]
             by_id = {turn["id"]: turn for turn in turns}
             if any(
@@ -692,6 +696,20 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 for ref in unavailable
             ):
                 raise ValueError("Unavailable information requires an exact patient quotation")
+            # Validate original observations before resolving conflicting classifications.
+            observed_flags = [Flag.model_validate(flag.model_dump()) for flag in observed.integrity_flags]
+            inspection = Findings(
+                criteria={key: Rating(status="unable_to_assess", score=None, rationale="Integrity inspection",
+                                      question_turn_id=None, evidence=[]) for key in release.criteria},
+                integrity_flags=observed_flags, strengths=[], actions=[],
+            )
+            validate(inspection, release, turns)
+            blocking, observations = separate_unavailable_information(
+                [flag.model_dump() for flag in observed_flags], unavailable, turns,
+            )
+            integrity = Integrity(integrity_flags=[Flag.model_validate(flag) for flag in blocking],
+                                  available_fact_indices=[])
+            report["integrity_observations"] = observations
         if len(set(integrity.available_fact_indices)) != len(integrity.available_fact_indices) or any(
             i < 0 or i >= len(release.facts_and_disclosure) for i in integrity.available_fact_indices
         ):
@@ -716,12 +734,25 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         report["integrity_flags"] = [flag.model_dump() for flag in integrity.integrity_flags]
         report["available_fact_indices"] = integrity.available_fact_indices
         report["unavailable_information"] = unavailable
-        scoring_input = {**base, "integrity": {**integrity.model_dump(), "unavailable_information": unavailable}}
+        excluded = excluded_turn_ids(turns)
+        report["excluded_turn_ids"] = sorted(excluded)
+        scoring_input = {
+            **base, "transcript": grading_transcript(turns),
+            "integrity": {**integrity.model_dump(),
+                          "unavailable_information": [ref for ref in unavailable if ref["turn_id"] not in excluded],
+                          "excluded_turn_ids": sorted(excluded)},
+        }
         active_stage = "grading"
         raw_findings = call("grading", scoring_input, Findings.model_json_schema(), "grader")
         if case_mode:
             findings = Findings.model_validate(raw_findings)
         else:
+            proposed_flags = [Flag.model_validate(flag).model_dump() for flag in raw_findings.get("integrity_flags", [])]
+            blocking, observations = separate_unavailable_information(proposed_flags, unavailable, turns)
+            raw_findings = {**raw_findings, "integrity_flags": blocking}
+            for observation in observations:
+                if observation not in report["integrity_observations"]:
+                    report["integrity_observations"].append(observation)
             findings, adjustments = contain_invalid_evidence(
                 raw_findings, release, turns, integrity.integrity_flags, snapshot.get("transcript_complete") is True
             )
@@ -744,7 +775,6 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 {
                     **scoring_input,
                     "findings": findings.model_dump(),
-                    "validation_adjustments": report.get("validation_adjustments", []),
                 },
                 Review.model_json_schema(),
                 "checker",

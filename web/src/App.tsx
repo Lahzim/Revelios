@@ -201,7 +201,7 @@ export default function App() {
             </article>)}
             {release && tab === 'persona' && <><p className="inline-note">This is the full patient persona included in the frozen assessment context.</p><pre>{pretty(release.persona_context)}</pre></>}
             {release && tab === 'requests' && <>
-              <p className="inline-note">Requests appear after a model call is attempted. Each stage includes the full conversation and frozen context.</p>
+              <p className="inline-note">Requests appear after a model call is attempted. Every turn ID and its order are retained. Unverified speech is masked for grading and review; the original text remains in the transcript.</p>
               {!view?.trace.length && <p className="subtle">Run the assessment to inspect its exact messages.</p>}
               {view?.trace.map((stage, i) => <article className="source-card" key={i}><h3>{readable(stage.stage)}</h3>
                 {stage.messages?.map((message, j) => <details key={j}><summary>{message.role} message</summary><pre>{message.content}</pre></details>)}
@@ -240,6 +240,8 @@ export default function App() {
           <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
           {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}
           {!!view.report.validation_adjustments?.length && <details className="json-details"><summary>Evidence checks and withheld proposals</summary><ul>{view.report.validation_adjustments.map((adjustment, index) => <li key={index}>{adjustment.criterion ? release?.criteria[adjustment.criterion]?.scope || readable(adjustment.criterion) : readable(adjustment.kind)} · {adjustment.reason}</li>)}</ul></details>}
+          {!!view.report.excluded_turn_ids?.length && <div className="inline-note">Unverified turns were excluded from grading evidence. Their original text remains available: <span className="small-actions">{view.report.excluded_turn_ids.map(id => <button className="quiet" key={id} onClick={() => showTurn(id)}>Turn {id}</button>)}</span></div>}
+          {!!view.report.integrity_observations?.length && <details className="json-details"><summary>Patient information and source-quality observations</summary>{view.report.integrity_observations.map((observation, index) => <p key={index}>{observation.reason}</p>)}</details>}
           <JsonDetails label="Full assessment report" value={view.report} />
         </>}
         {view?.grading && release && <AssessmentGrades key={view.run_id} grading={view.grading} report={view.report} cards={release.criteria} sources={release.reference_context} onShowTurn={showTurn} />}

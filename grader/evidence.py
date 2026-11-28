@@ -1,0 +1,54 @@
+"""Keep source reliability separate from the patient's ability to recall a detail."""
+
+from copy import deepcopy
+
+UNRELIABLE_QUALITY = frozenset({"interrupted_or_unverified", "unreliable", "inaudible"})
+
+
+def excluded_turn_ids(turns: list[dict]) -> set[int]:
+    return {turn["id"] for turn in turns if isinstance(turn.get("transcription_quality"), str)
+            and turn["transcription_quality"] in UNRELIABLE_QUALITY}
+
+
+def grading_transcript(turns: list[dict]) -> list[dict]:
+    """Retain every position/ID, masking explicitly unreliable content for grading only."""
+    excluded = excluded_turn_ids(turns)
+    return [
+        {**turn, "text": "[Unverified speech excluded from grading]", "excluded_from_assessment": True}
+        if turn["id"] in excluded else dict(turn)
+        for turn in turns
+    ]
+
+
+def separate_unavailable_information(flags: list[dict], unavailable: list[dict], turns: list[dict]):
+    """Resolve a conflicting model classification without discarding ASR metadata.
+
+    A patient's quoted admission of missing information does not establish an ASR
+    failure. An explicitly unverified source turn remains excluded independently.
+    Contradictions, case flags and other transcription findings remain blocking.
+    """
+    by_id = {turn["id"]: turn for turn in turns}
+    blocking, observations = [], []
+    for original in flags:
+        flag = deepcopy(original)
+        references = flag.get("evidence", [])
+        only_unavailable = bool(references) and all(
+            by_id.get(ref["turn_id"], {}).get("role") == "patient"
+            and any(
+                ref["turn_id"] == item["turn_id"]
+                and (ref["quote"] in item["quote"] or item["quote"] in ref["quote"])
+                for item in unavailable
+            )
+            for ref in references
+        )
+        if flag["reason"] == "unreliable_transcription" and only_unavailable:
+            observations.append({
+                "kind": "patient_information_unavailable",
+                "reason": "The same patient quotations were classified as missing information and transcription failure. "
+                "Missing patient information alone does not invalidate a reliable student inquiry. "
+                "Explicitly unverified source turns remain excluded from evidence.",
+                "original_flag": flag,
+            })
+        else:
+            blocking.append(flag)
+    return blocking, observations

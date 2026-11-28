@@ -59,6 +59,11 @@ def debrief(snapshot: dict, report: dict) -> dict:
         "case_consistency": report.get("case_consistency", "unverified"),
         "diagnosis_claims": report.get("diagnosis_claims", []) if valid else [],
         "grading": summarize(snapshot, report),
+        "excluded_turn_ids": report.get("excluded_turn_ids", []),
+        "integrity_observations": [
+            {"kind": observation["kind"], "reason": observation["reason"]}
+            for observation in report.get("integrity_observations", [])
+        ],
     }
 
 

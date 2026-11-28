@@ -195,6 +195,19 @@ def get_lab_run(run_id: str) -> dict | None:
     }
 
 
+def recent_lab_runs(limit: int = 20) -> list[dict]:
+    """Bounded local diagnostics; preserve stored input and report artifacts."""
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise ValueError("Diagnostic run limit must be between 1 and 50")
+    return [
+        {"id": row["id"], "snapshot": json.loads(row["input_json"]),
+         "report": json.loads(row["report_json"]) if row["report_json"] else None}
+        for row in _query(
+            "SELECT id,input_json,report_json FROM assessment_lab_runs ORDER BY rowid DESC LIMIT ?", (limit,)
+        )
+    ]
+
+
 def save_lab_report(run_id: str, report: dict) -> None:
     _exec("UPDATE assessment_lab_runs SET report_json=? WHERE id=?", (json.dumps(report), run_id))
 
