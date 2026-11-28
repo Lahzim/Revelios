@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -29,15 +30,22 @@ _client_lock = threading.RLock()
 class IncompleteResponseError(ValueError):
     """A provider stopped generation; incomplete text must never become grading JSON."""
 
-    def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int):
+    def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int | None, content: str = ""):
         super().__init__("Incomplete model response")
-        self.finish_reason = finish_reason if finish_reason in {"length", "content_filter", "tool_calls", "function_call"} else "other"
+        self.finish_reason = finish_reason if finish_reason in {"length", "content_filter", "tool_calls", "function_call", "whitespace_loop"} else "other"
         self.max_tokens = max_tokens
         self.output_tokens = output_tokens
+        self._audit = ({"output_characters": len(content), "partial_response_preview": {
+            "prefix": content[:1000], "suffix": content[-500:] if len(content) > 1000 else "",
+        }} if self.finish_reason in {"length", "whitespace_loop"} and content else {})
 
     def diagnostics(self) -> dict:
         # Only code-owned labels and numeric usage. Never retain partial output or provider error text.
         return {"finish_reason": self.finish_reason, "max_tokens": self.max_tokens, "output_tokens": self.output_tokens}
+
+    def audit_details(self) -> dict:
+        """Bounded, untrusted response excerpt for the restricted stage audit, never grading evidence."""
+        return self._audit
 
 
 def _get_client():
@@ -92,6 +100,56 @@ def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
+def _guarded_stream(response, *, purpose, session_id, provider, model, max_tokens, request_timeout, started):
+    """Consume one response and close it early if JSON generation stalls into whitespace."""
+    parts = []
+    usage = None
+    finish = None
+    whitespace = 0
+    quoted = escaped = False
+    try:
+        with closing(response):
+            for chunk in response:
+                if time.perf_counter() - started >= request_timeout:
+                    raise TimeoutError("Assessment stream exceeded its request deadline")
+                model = getattr(chunk, "model", None) or model
+                usage = getattr(chunk, "usage", None) or usage
+                for choice in chunk.choices:
+                    text = getattr(choice.delta, "content", None) or ""
+                    parts.append(text)
+                    for char in text:
+                        if quoted:
+                            if escaped:
+                                escaped = False
+                            elif char == "\\":
+                                escaped = True
+                            elif char == '"':
+                                quoted = False
+                            whitespace = 0
+                        elif char == '"':
+                            quoted = True
+                            whitespace = 0
+                        elif char in " \t\r\n":
+                            whitespace += 1
+                        else:
+                            whitespace = 0
+                        if whitespace >= 128:
+                            raise IncompleteResponseError("whitespace_loop", max_tokens, None, "".join(parts))
+                    finish = choice.finish_reason or finish
+        content = "".join(parts)
+        if finish != "stop":
+            raise IncompleteResponseError(finish, max_tokens, getattr(usage, "completion_tokens", None), content)
+        return content
+    finally:
+        # An interrupted stream may never supply its final usage chunk. NULL is
+        # unknown usage, not a fabricated zero-token/billing claim.
+        store.log_llm_call(
+            session_id, purpose, provider, model,
+            getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
+            (time.perf_counter() - started) * 1000,
+        )
+
+
 def complete(
     messages: list[dict[str, str]],
     *,
@@ -103,6 +161,7 @@ def complete(
     json_mode: bool = False,
     response_schema: dict | None = None,
     request_timeout: float = 60.0,
+    stream_guard: bool = False,
 ) -> str:
     """Return the assistant text.
 
@@ -130,6 +189,14 @@ def complete(
         kwargs["response_format"] = {"type": "json_object"}
 
     t0 = time.perf_counter()
+    if stream_guard:
+        response = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(
+            **kwargs, stream=True, stream_options={"include_usage": True},
+        )
+        return _guarded_stream(
+            response, purpose=purpose, session_id=session_id, provider=provider, model=model,
+            max_tokens=max_tokens, request_timeout=request_timeout, started=t0,
+        )
     resp = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(**kwargs)
     ms = (time.perf_counter() - t0) * 1000
     usage = getattr(resp, "usage", None)
@@ -145,6 +212,7 @@ def complete(
     if resp.choices[0].finish_reason != "stop":
         raise IncompleteResponseError(
             resp.choices[0].finish_reason, max_tokens, getattr(usage, "completion_tokens", 0) or 0,
+            resp.choices[0].message.content or "",
         )
     return resp.choices[0].message.content or ""
 

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 import llm
 from db import store
-from grader.assessment import assess, fingerprint
+from grader.assessment import ASSESSMENT_POLICY, assess, fingerprint
 from grader.conversation import PROFILES, prepare
 from grader.scoring import summarize
 
@@ -64,6 +64,8 @@ def retry_prefix(run_id: str) -> tuple[dict, list[dict], str] | None:
     source = store.get_lab_run(run_id)
     if source is None or not source["report"]:
         return None
+    if source["snapshot"].get("policy_sha256") != fingerprint(ASSESSMENT_POLICY):
+        return None
     failure = source["report"].get("provider_failure") or historical_output_limit(run_id, source["report"]) or {}
     if not (failure.get("type") in {"APITimeoutError", "APIConnectionError"}
             or failure.get("type") in {"IncompleteResponseError", "HistoricalOutputLimit"}
@@ -105,6 +107,7 @@ def view(run_id: str) -> dict:
         "grading": summarize(run["snapshot"], run["report"]),
         "recovery": recovery,
         "failure_diagnostics": historical_output_limit(run_id, run["report"]) if run["report"] else None,
+        "requires_preview": run["snapshot"].get("policy_sha256") != fingerprint(ASSESSMENT_POLICY),
     }
 
 

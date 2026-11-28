@@ -36,10 +36,11 @@ export interface Report {
 }
 export interface ProviderFailure {
   stage: string; type: string; http_status?: number; timeout_seconds?: number;
-  finish_reason?: string; max_tokens?: number; output_tokens?: number; inferred_from_recorded_usage?: boolean
+  finish_reason?: string; max_tokens?: number; output_tokens?: number | null; inferred_from_recorded_usage?: boolean
 }
 export interface LabView {
   run_id: string; preview_sha256: string;
+  requires_preview?: boolean;
   grading: Grading;
   recovery?: { source_run_id: string; from_stage: string; reused_stages: string[]; model_calls_remaining: number; prepared: boolean } | null;
   prepared: {

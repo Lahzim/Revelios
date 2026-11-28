@@ -18,7 +18,7 @@ class SchemaIntegrity(unittest.TestCase):
                          {"$ref": "#/$defs/WithheldRating"})
         withheld = schema["$defs"]["WithheldRating"]["properties"]
         self.assertEqual(withheld["status"]["enum"], ["unable_to_assess"])
-        self.assertEqual(withheld["score"], {"type": "null"})
+        self.assertNotIn("score", withheld)
         self.assertEqual(withheld["student_evidence"]["maxItems"], 0)
 
     def test_reviewer_cannot_generate_a_scored_override_of_a_compromised_criterion(self):

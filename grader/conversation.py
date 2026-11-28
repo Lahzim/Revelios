@@ -145,7 +145,7 @@ def build_context(snapshot: dict):
         assessment_scope="conversation",
         rubric_version="automatic-flow-4-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-6",
+        prompt_version="automatic-flow-8",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
@@ -171,7 +171,7 @@ List every diagnostic statement in diagnosis_claims. For a supported_hypothesis,
 inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
 A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.
 Interpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.
-These are whole-interview ratings: question_turn_id must be null. Put exact student quotations
+These are whole-interview ratings: omit question_turn_id; the server sets it to null. Put exact student quotations
 in student_evidence, and any contextual patient quotations in evidence. Patient statements alone
 cannot demonstrate a student's listening, empathy or symptom exploration. Feedback evidence must
 quote the student and reuse a citation in that criterion's evidence or student_evidence.
@@ -182,8 +182,8 @@ When language is understandable in context, apply that anchor rather than invent
 For a zero in a complete interview, cite relevant observed student speech and explain the scope of
 the absence judgment. If reliable evidence is unavailable, use unable_to_assess rather than guessing.
 Use not_applicable only when the criterion allows it. Missing symptom inquiry is not inapplicability.
-An unable_to_assess or not_applicable rating has score null, question_turn_id null, and empty evidence
-and student_evidence lists. Return empty feedback arrays if no properly evidenced feedback is available.
+For unable_to_assess or not_applicable, omit score and question_turn_id; the server sets both to null.
+Use empty evidence and student_evidence lists. Return empty feedback arrays if no properly evidenced feedback is available.
 """,
     )
 

@@ -85,7 +85,7 @@ def log_latency(session_id: str, turn_idx: int, ms: float, path: str) -> None:
 
 
 def log_llm_call(
-    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int, output_tokens: int, ms: float
+    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int | None, output_tokens: int | None, ms: float
 ) -> None:
     _exec(
         "INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
@@ -131,7 +131,9 @@ def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query(
         "SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
-        "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose"
+        "SUM(output_tokens) AS output_tokens, "
+        "SUM(CASE WHEN input_tokens IS NULL OR output_tokens IS NULL THEN 1 ELSE 0 END) AS calls_without_usage "
+        "FROM llm_calls GROUP BY provider, model, purpose"
     )
 
 

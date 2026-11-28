@@ -27,7 +27,7 @@ class ConstrainedAssessment(unittest.TestCase):
         self.assertEqual(schema["$defs"]["PatientCitation"]["properties"]["turn_id"]["enum"], [2])
         rated = schema["$defs"]["RequiredRating"]["anyOf"][0]["properties"]
         self.assertEqual(rated["student_evidence"]["minItems"], 1)
-        self.assertEqual(rated["question_turn_id"], {"type": "null"})
+        self.assertNotIn("question_turn_id", rated)
         self.assertEqual(schema["$defs"]["Feedback"]["properties"]["evidence"]["items"],
                          {"$ref": "#/$defs/StudentCitation"})
 

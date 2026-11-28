@@ -17,9 +17,33 @@ def output_schema(
     criteria = list(release.criteria)
     eligible = turns if stage == "integrity" else [turn for turn in turns if turn["id"] not in excluded_turn_ids(turns)]
     students = [turn["id"] for turn in eligible if turn["role"] == "student"]
-    patients = [turn["id"] for turn in turns if turn["role"] == "patient"]
+    patients = [turn["id"] for turn in eligible if turn["role"] == "patient"]
     conversation = release.assessment_scope == "conversation"
     compromised = {key for flag in integrity_flags or [] for key in flag["affected"]}
+    # Keep the response proportional to the assessment. A strict object alone does not
+    # stop the decoder from emitting the same evidence item thousands of times.
+    for name in ("Flag", "TranscriptFlag"):
+        if name in definitions:
+            definitions[name]["properties"]["affected"]["maxItems"] = len(criteria)
+    if "Feedback" in definitions:
+        definitions["Feedback"]["properties"]["evidence"]["maxItems"] = 1
+    if "DiagnosisClaim" in definitions:
+        definitions["DiagnosisClaim"]["properties"]["prior_evidence"]["maxItems"] = 4
+        definitions["DiagnosisClaim"]["properties"]["source_ids"]["maxItems"] = len(release.sources)
+        definitions["DiagnosisClaim"]["properties"]["source_ids"]["items"] = {
+            "type": "string", "enum": list(release.sources),
+        }
+        definitions["DiagnosisClaim"]["properties"]["turn_id"] = {"type": "integer", "enum": students}
+    for name, limit in {
+        "integrity_flags": 6,
+        "diagnosis_claims": max(1, len(students)),
+        "available_fact_indices": len(release.facts_and_disclosure),
+        "unavailable_information": len(patients),
+        "reason_codes": 3,
+    }.items():
+        if name in result["properties"]:
+            field = result["properties"][name]
+            field["maxItems"] = min(field.get("maxItems", limit), limit)
     if "Citation" in definitions:
         definitions["Citation"]["properties"]["turn_id"] = {"type": "integer", "enum": [t["id"] for t in eligible]}
         definitions["StudentCitation"] = deepcopy(definitions["Citation"])
@@ -45,14 +69,19 @@ def output_schema(
             properties["score"] = {"type": "integer", "enum": [0, 1, 2] if complete else [1, 2]}
             properties["evidence"]["minItems"] = 0 if conversation else 1
         else:
-            properties["score"] = {"type": "null"}
+            # Server-owned null fields are not a generation task. The saved response
+            # stalled into whitespace at a forced-null question_turn_id field.
+            properties.pop("score")
             properties["evidence"]["maxItems"] = 0
+        if conversation or status != "rated":
+            properties.pop("question_turn_id")
         if conversation:
             # Separate learner evidence from contextual patient speech at generation time.
             properties["student_evidence"] = {
                 "type": "array", "items": {"$ref": "#/$defs/StudentCitation"},
                 **({"minItems": 1} if status == "rated" else {"maxItems": 0}),
             }
+            properties["evidence"]["items"] = {"$ref": "#/$defs/PatientCitation"}
         return closed(properties)
 
     if stage in {"grading", "review"}:
@@ -76,6 +105,12 @@ def output_schema(
         if isinstance(node, dict):
             node.pop("default", None)
             node.pop("title", None)
+            if node.get("type") == "array":
+                node.setdefault("maxItems", 2)
+            if node.get("type") == "string" and "enum" not in node:
+                node["maxLength"] = min(node.get("maxLength", 240), 240)
+            if "quote" in node.get("properties", {}):
+                node["properties"]["quote"]["maxLength"] = 120
             if node.get("type") == "object":
                 if node.get("additionalProperties") not in (False, None):
                     raise ValueError("Assessment output schema has an unbounded object")
@@ -107,6 +142,7 @@ def decode_output(stage: str, output: dict) -> dict:
                 del result[field][key]
                 continue
             if isinstance(rating, dict) and "student_evidence" in rating:
+                rating.setdefault("question_turn_id", None)
                 student = rating.pop("student_evidence")
                 evidence = rating.get("evidence")
                 if not isinstance(student, list) or not isinstance(evidence, list):
@@ -116,4 +152,7 @@ def decode_output(stage: str, output: dict) -> dict:
                     if reference not in combined:
                         combined.append(reference)
                 rating["evidence"] = combined
+            if isinstance(rating, dict) and rating.get("status") in {"unable_to_assess", "not_applicable"}:
+                rating.setdefault("score", None)
+                rating.setdefault("question_turn_id", None)
     return result

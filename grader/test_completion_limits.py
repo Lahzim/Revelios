@@ -50,7 +50,7 @@ class CompletionGateway(unittest.TestCase):
                     report = assess(snapshot)
                 self.assertEqual(report["status"], "assessed")
                 self.assertEqual([c.kwargs["max_tokens"] for c in provider.call_args_list],
-                                 [4000, 4000, 4000] if model == "test-model" else [4000, 12000, 12000])
+                                 [4000, 4000, 4000])
                 self.assertEqual([c.kwargs["request_timeout"] for c in provider.call_args_list], [300, 300, 300])
 
 

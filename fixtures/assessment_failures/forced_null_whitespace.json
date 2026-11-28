@@ -1,0 +1,34 @@
+{
+  "kind": "recorded_failure_excerpt_not_a_successful_assessment",
+  "run_id": "lab-3120fefc849e4fa6bccf27a5b4d5ec1d",
+  "stage": "grading",
+  "output": {
+    "error_type": "IncompleteResponseError",
+    "finish_reason": "length",
+    "max_tokens": 4000,
+    "output_tokens": 4000,
+    "output_characters": 4143,
+    "partial_response_preview": {
+      "prefix": "{\"criteria\":{\"opening\":{\"status\":\"rated\",\"score\":2,\"rationale\":\"The student invited the patient's agenda effectively by asking about the reason for the visit.\",\"question_turn_id\":                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ",
+      "suffix": "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    "
+    }
+  },
+  "call_usage": [
+    {
+      "purpose": "checker",
+      "provider": "openai",
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 5350,
+      "output_tokens": 128,
+      "ms": 3847.3212999961106
+    },
+    {
+      "purpose": "grader",
+      "provider": "openai",
+      "model": "gpt-4o-mini-2024-07-18",
+      "input_tokens": 8578,
+      "output_tokens": 4000,
+      "ms": 54966.095299998415
+    }
+  ]
+}
