@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Face2D } from './Face2D'
 import { moodIntensity, toAvatarMood, type AvatarMood } from './moods'
 import { getPersona } from './personas'
-import { SLOTS, ageBand, normSex, slotKey } from './models'
+import { SLOTS, ageBand, modelBytes, normSex, slotKey } from './models'
 import type { AvatarEngine } from './engine'
 
 export type AvatarStatus = 'loading' | '3d' | '2d'
@@ -166,5 +166,5 @@ export function preloadAvatar(patient?: AvatarPatient | null, persona = 'anxious
   const sex = normSex(patient?.sex) ?? getPersona(persona).defaultSex
   const slot = SLOTS[sex][ageBand(patient?.age)]
   void import('./engine')
-  void fetch(slot.url).catch(() => undefined)
+  void modelBytes(slot.url).catch(() => undefined)
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { preloadAvatar } from '../avatar'
 import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import PatientFolder from '../components/ui/PatientFolder'
@@ -9,6 +10,8 @@ import { PATIENTS as PILE, localStudentId, saveSelection } from '../api/patients
 export default function ChooseScreen() {
   const [selected, setSelected] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
+  // Download the 3D patients while the student picks one, so Practise opens with the face ready.
+  useEffect(() => PILE.forEach((p) => preloadAvatar({ age: Number(p.sub) || null, sex: 'M' }, p.id)), [])
   const n = PILE.length
   const si = PILE.findIndex((p) => p.id === selected)
   const chosen = PILE[si]

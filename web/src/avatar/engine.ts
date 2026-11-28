@@ -10,7 +10,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm'
 import { HeadAudio } from '@met4citizen/headaudio/modules/headaudio.mjs'
 import workletUrl from '@met4citizen/headaudio/dist/headworklet.min.mjs?url'
 import modelUrl from '@met4citizen/headaudio/dist/model-en-mixed.bin?url'
-import type { ModelSlot } from './models'
+import { modelBytes, type ModelSlot } from './models'
 import type { AvatarMood } from './moods'
 
 // ---- Tuning (kept subtle on purpose: a patient, not a cartoon) ---------------------------------
@@ -205,7 +205,7 @@ export class AvatarEngine {
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
     loader.register((parser) => new VRMLoaderPlugin(parser))
-    const gltf = await loader.loadAsync(slot.url)
+    const gltf = await loader.parseAsync(await modelBytes(slot.url), '')
     const vrm = gltf.userData.vrm as VRM | undefined
     if (!vrm) throw new Error('Not a VRM file: ' + slot.url)
     VRMUtils.removeUnnecessaryVertices(gltf.scene)

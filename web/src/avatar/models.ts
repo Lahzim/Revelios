@@ -52,3 +52,19 @@ export function normSex(sex: string | null | undefined): Sex | null {
 export function slotKey(sex: Sex, band: AgeBand): string {
   return `${sex}-${band}`
 }
+
+// One download per model file, shared by preloadAvatar() and the engine (no second request, no
+// revalidation round trip). A failed download is dropped from the cache so the next try refetches.
+const bytes = new Map<string, Promise<ArrayBuffer>>()
+export function modelBytes(url: string): Promise<ArrayBuffer> {
+  let p = bytes.get(url)
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`Model download failed (${r.status}): ${url}`)
+      return r.arrayBuffer()
+    })
+    p.catch(() => bytes.delete(url))
+    bytes.set(url, p)
+  }
+  return p
+}
