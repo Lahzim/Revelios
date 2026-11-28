@@ -37,13 +37,37 @@ class RunInput(BaseModel):
     preview_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+def historical_output_limit(run_id: str, report: dict) -> dict | None:
+    """Recognize the old gateway's lossy error using recorded token usage, without rewriting it."""
+    failure = report.get("validation_failure") or {}
+    if report.get("reason_codes") != ["unsupported_assessment"] or failure.get("issues") != [
+        {"type": "ValueError", "message": "Incomplete model response"},
+    ]:
+        return None
+    stages = ["integrity", "grading", "review"]
+    if failure.get("stage") not in stages:
+        return None
+    index = stages.index(failure["stage"])
+    trace = store.get_assessment_trace(run_id)
+    usage = store.assessment_call_usage(run_id)
+    if (len(trace) != index + 1 or len(usage) != index + 1
+        or trace[index]["stage"] != failure["stage"] or trace[index]["output"] != {"error_type": "ValueError"}
+        or usage[index]["purpose"] != ["checker", "grader", "checker"][index]
+        or usage[index]["output_tokens"] != 4000):
+        return None
+    return {"stage": failure["stage"], "type": "HistoricalOutputLimit", "finish_reason": "length",
+            "max_tokens": 4000, "output_tokens": 4000, "inferred_from_recorded_usage": True}
+
+
 def retry_prefix(run_id: str) -> tuple[dict, list[dict], str] | None:
-    """Only transport failures can reuse a validated, contiguous completed prefix."""
+    """Only transport or output-limit failures may reuse a validated, contiguous prefix."""
     source = store.get_lab_run(run_id)
     if source is None or not source["report"]:
         return None
-    failure = source["report"].get("provider_failure") or {}
-    if failure.get("type") not in {"APITimeoutError", "APIConnectionError"}:
+    failure = source["report"].get("provider_failure") or historical_output_limit(run_id, source["report"]) or {}
+    if not (failure.get("type") in {"APITimeoutError", "APIConnectionError"}
+            or failure.get("type") in {"IncompleteResponseError", "HistoricalOutputLimit"}
+            and failure.get("finish_reason") == "length"):
         return None
     stages = ["integrity", "grading", "review"]
     failed = failure.get("stage")
@@ -80,6 +104,7 @@ def view(run_id: str) -> dict:
         "trace": store.get_assessment_trace(run_id),
         "grading": summarize(run["snapshot"], run["report"]),
         "recovery": recovery,
+        "failure_diagnostics": historical_output_limit(run_id, run["report"]) if run["report"] else None,
     }
 
 
@@ -157,7 +182,7 @@ def retry_preview(run_id: str, body: RunInput) -> dict:
         raise HTTPException(409, "The input differs from the saved failed run.")
     plan = retry_prefix(run_id)
     if plan is None:
-        raise HTTPException(409, "Only a saved timeout or connection failure can resume its completed stages.")
+        raise HTTPException(409, "Only a saved timeout, connection failure or output limit can resume completed stages.")
     snapshot, prefix, failed = plan
     child_id = "lab-" + uuid.uuid4().hex
     child = {

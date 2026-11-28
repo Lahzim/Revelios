@@ -27,12 +27,16 @@ export interface Report {
   status: string; mock: boolean; reason_codes: string[]; criteria: Record<string, Rating>;
   strengths: Feedback[]; actions: Feedback[]; case_consistency?: string
   validation_failure?: { stage: string; issues: { path?: string; type: string; message?: string }[] }
-  provider_failure?: { stage: string; type: string; http_status?: number; timeout_seconds?: number }
+  provider_failure?: ProviderFailure
   validation_adjustments?: { kind: string; criterion?: string; index?: number; reason: string }[]
   review?: { verdict: string; reason_codes: string[] }
   grading?: Grading
   excluded_turn_ids?: number[]
   integrity_observations?: { kind: string; reason: string; original_flag: unknown }[]
+}
+export interface ProviderFailure {
+  stage: string; type: string; http_status?: number; timeout_seconds?: number;
+  finish_reason?: string; max_tokens?: number; output_tokens?: number; inferred_from_recorded_usage?: boolean
 }
 export interface LabView {
   run_id: string; preview_sha256: string;
@@ -45,6 +49,7 @@ export interface LabView {
       persona_context: Record<string, unknown>; rubric_version: string }
   };
   report: Report | null;
+  failure_diagnostics?: ProviderFailure | null;
   trace: { stage: string; messages: { role: string; content: string }[] | null; output: unknown }[]
 }
 export interface LabConfig {

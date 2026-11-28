@@ -26,6 +26,20 @@ _provider = None
 _client_lock = threading.RLock()
 
 
+class IncompleteResponseError(ValueError):
+    """A provider stopped generation; incomplete text must never become grading JSON."""
+
+    def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int):
+        super().__init__("Incomplete model response")
+        self.finish_reason = finish_reason if finish_reason in {"length", "content_filter", "tool_calls", "function_call"} else "other"
+        self.max_tokens = max_tokens
+        self.output_tokens = output_tokens
+
+    def diagnostics(self) -> dict:
+        # Only code-owned labels and numeric usage. Never retain partial output or provider error text.
+        return {"finish_reason": self.finish_reason, "max_tokens": self.max_tokens, "output_tokens": self.output_tokens}
+
+
 def _get_client():
     global _client, _provider
     with _client_lock:
@@ -129,7 +143,9 @@ def complete(
         ms,
     )
     if resp.choices[0].finish_reason != "stop":
-        raise ValueError("Incomplete model response")
+        raise IncompleteResponseError(
+            resp.choices[0].finish_reason, max_tokens, getattr(usage, "completion_tokens", 0) or 0,
+        )
     return resp.choices[0].message.content or ""
 
 

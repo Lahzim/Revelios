@@ -135,6 +135,14 @@ def usage_summary() -> list[dict]:
     )
 
 
+def assessment_call_usage(session_id: str) -> list[dict]:
+    """Read recorded token usage and timings without another provider call."""
+    return _query(
+        "SELECT purpose,provider,model,input_tokens,output_tokens,ms FROM llm_calls "
+        "WHERE session_id = ? ORDER BY id", (session_id,),
+    )
+
+
 def freeze_assessment(session_id: str, context: dict) -> dict:
     """Close the session and capture the first assessment input in one transaction."""
     with _lock, _db() as conn:

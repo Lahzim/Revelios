@@ -18,6 +18,7 @@ from grader.output_schema import decode_output, output_schema
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
 STAGE_TIMEOUTS = {"integrity": 300.0, "grading": 300.0, "review": 300.0}
+STAGE_OUTPUT_TOKENS = {"integrity": 4000, "grading": 12000, "review": 12000}
 
 
 # These constraints apply to every approved station and review pass.
@@ -634,6 +635,10 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
     base = {"station": context, "transcript": turns, "transcript_complete": snapshot.get("transcript_complete")}
 
     def call(stage, data, schema, purpose):
+        structured = snapshot["provider"] == "openai" and (
+            snapshot["model"] == "gpt-4o-mini" or snapshot["model"].startswith("gpt-4o-mini-")
+            or snapshot["model"] == "gpt-4o-2024-08-06"
+        )
         schema = output_schema(
             schema, stage, release, turns, snapshot.get("transcript_complete") is True,
             data.get("integrity", {}).get("integrity_flags", [])
@@ -664,16 +669,16 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 session_id=snapshot["session_id"],
                 model=snapshot["model"],
                 temperature=0,
-                max_tokens=4000,
+                # These supported models allow 16,384 output tokens. Keep unknown providers' old bound.
+                max_tokens=STAGE_OUTPUT_TOKENS[stage] if structured else 4000,
                 request_timeout=STAGE_TIMEOUTS[stage],
-                **({"response_schema": schema} if snapshot["provider"] == "openai" and (
-                    snapshot["model"] == "gpt-4o-mini" or snapshot["model"].startswith("gpt-4o-mini-")
-                    or snapshot["model"] == "gpt-4o-2024-08-06"
-                ) else {}),
+                **({"response_schema": schema} if structured else {}),
             )
         except Exception as error:
             store.log_assessment_stage(
-                snapshot["session_id"], stage, {"error_type": type(error).__name__}, messages=messages
+                snapshot["session_id"], stage,
+                {"error_type": type(error).__name__,
+                 **(error.diagnostics() if isinstance(error, llm.IncompleteResponseError) else {})}, messages=messages,
             )
             raise
         store.log_assessment_stage(snapshot["session_id"], stage, result, messages=messages)
@@ -800,6 +805,9 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             return abstain("review_flagged", *review.reason_codes, status="needs_review")
     except OverflowError:
         return abstain("context_limit")
+    except llm.IncompleteResponseError as error:
+        report["provider_failure"] = {"stage": active_stage, "type": type(error).__name__, **error.diagnostics()}
+        return abstain("provider_output_limit" if error.finish_reason == "length" else "provider_incomplete_response")
     except (ValueError, TypeError, KeyError) as error:
         if isinstance(error, ValidationError):
             issues = [

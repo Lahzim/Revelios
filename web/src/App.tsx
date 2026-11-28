@@ -29,10 +29,12 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const dirty = stamp !== input + profile;
   const release = view?.prepared.release;
-  const failedValidation = view?.report?.reason_codes.includes('unsupported_assessment');
-  const processingFailure = failedValidation || !!view?.report?.provider_failure || view?.report?.reason_codes.includes('provider_unavailable');
+  const providerFailure = view?.report?.provider_failure || view?.failure_diagnostics;
+  const outputLimitReached = providerFailure?.finish_reason === 'length';
+  const failedValidation = view?.report?.reason_codes.includes('unsupported_assessment') && !outputLimitReached;
+  const processingFailure = failedValidation || !!providerFailure || view?.report?.reason_codes.includes('provider_unavailable');
   const reviewRejected = view?.report?.reason_codes.includes('review_flagged');
-  const failedStage = view?.report?.validation_failure?.stage || view?.report?.provider_failure?.stage || view?.trace.at(-1)?.stage;
+  const failedStage = view?.report?.validation_failure?.stage || providerFailure?.stage || view?.trace.at(-1)?.stage;
   const providerTimedOut = view?.report?.provider_failure?.type === 'APITimeoutError' || view?.report?.reason_codes.includes('provider_timeout');
   const callLimit = view?.recovery?.prepared ? view.recovery.model_calls_remaining : 3;
   let completeInterview = false;
@@ -243,7 +245,8 @@ export default function App() {
         {view?.report && <>
           {processingFailure && <div className="alert error validation-error" role="alert">
             <h3>Stopped during {readable(failedStage || 'assessment')}{failedValidation ? ' validation' : ''}</h3>
-            <p>{failedValidation ? 'The model response could not support a validated assessment.' : providerTimedOut ? `OpenAI did not finish the ${failedStage || 'model'} request before its deadline.` : 'The provider request could not be completed.'} This is a processing failure and supplies no student rating.</p>
+            <p>{outputLimitReached ? `The ${failedStage || 'model'} response reached its output limit before it was complete.` : failedValidation ? 'The model response could not support a validated assessment.' : providerTimedOut ? `OpenAI did not finish the ${failedStage || 'model'} request before its deadline.` : 'The provider request could not be completed.'} This is a processing failure and supplies no student rating.</p>
+            {outputLimitReached && <p>{providerFailure.output_tokens?.toLocaleString()} output tokens used; saved limit: {providerFailure.max_tokens?.toLocaleString()}. {providerFailure.inferred_from_recorded_usage ? 'Identified from the saved error and token usage. ' : ''}Grading and review now allow up to 12,000 output tokens on supported OpenAI models. The five-minute deadline still applies.</p>}
             {view.report.provider_failure?.timeout_seconds && <p>Request timeout: {view.report.provider_failure.timeout_seconds} seconds.</p>}
             {view.recovery && !view.recovery.prepared && <p>Completed {view.recovery.reused_stages.map(readable).join(' and ') || 'stage'} outputs are saved. Prepare a retry to resume at {readable(view.recovery.from_stage)} with at most {view.recovery.model_calls_remaining} new model {view.recovery.model_calls_remaining === 1 ? 'call' : 'calls'}.</p>}
             {view.report.provider_failure?.http_status && <p>Provider HTTP status {view.report.provider_failure.http_status}</p>}
@@ -257,8 +260,8 @@ export default function App() {
             <p>Review findings: {(view.report.review?.reason_codes || view.report.reason_codes.filter(code => code !== 'review_flagged')).map(readable).join(' · ')}.</p>
             <button className="secondary" onClick={() => { setTab('requests'); document.querySelector('.context-panel')?.scrollIntoView({ behavior: 'smooth' }); }}>Inspect grading and review responses</button>
           </div>}
-          <div className="report-status"><strong>{readable(view.report.status)}</strong><span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span></div>
-          {!!view.report.reason_codes.length && <p className="inline-note">{view.report.reason_codes.map(readable).join(' · ')}</p>}
+          <div className="report-status"><strong>{processingFailure ? 'Assessment unavailable' : readable(view.report.status)}</strong>{!processingFailure && <span>{view.report.mock ? 'Mock mode · no measured scores' : `Case consistency ${view.report.case_consistency || 'unverified'}`}</span>}</div>
+          {!!view.report.reason_codes.length && <p className="inline-note">{outputLimitReached ? 'Response output limit reached' : view.report.reason_codes.map(readable).join(' · ')}</p>}
           {!!view.report.validation_adjustments?.length && <details className="json-details"><summary>Evidence checks and withheld proposals</summary><ul>{view.report.validation_adjustments.map((adjustment, index) => <li key={index}>{adjustment.criterion ? release?.criteria[adjustment.criterion]?.scope || readable(adjustment.criterion) : readable(adjustment.kind)} · {adjustment.reason}</li>)}</ul></details>}
           {!!view.report.excluded_turn_ids?.length && <div className="inline-note">Unverified turns were excluded from grading evidence. Their original text remains available: <span className="small-actions">{view.report.excluded_turn_ids.map(id => <button className="quiet" key={id} onClick={() => showTurn(id)}>Turn {id}</button>)}</span></div>}
           {!!view.report.integrity_observations?.length && <details className="json-details"><summary>Patient information and source-quality observations</summary>{view.report.integrity_observations.map((observation, index) => <p key={index}>{observation.reason}</p>)}</details>}
