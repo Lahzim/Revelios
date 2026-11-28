@@ -29,16 +29,25 @@ def end_session(session_id: str, body: EndIn) -> dict:
             session = core.get_session(session_id)
         except KeyError:
             raise HTTPException(404, "unknown session")
-        snapshot = store.freeze_assessment(session_id, capture(session))
-        report = assess(snapshot)
-        report.update(diagnosis_given=body.diagnosis, diagnosis_correct=None, reflection=body.reflection,
-                      covered=[], missed=[], stub=snapshot["mock"],
-                      feedback=("Demo session. No measured scores." if snapshot["mock"] else
-                                "See the criterion feedback." if report["status"] == "assessed" else
-                                "Assessment requires review."))
-        if "provider_unavailable" in report["reason_codes"]:
-            raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
-        return store.publish_assessment(session_id, report)
+        token = store.claim_assessment(session_id)
+        if token is None:
+            raise HTTPException(409, "Assessment is already running for this session.")
+        try:
+            previous = store.get_report(session_id)
+            if previous is not None:
+                return previous
+            snapshot = store.freeze_assessment(session_id, capture(session))
+            report = assess(snapshot)
+            report.update(diagnosis_given=body.diagnosis, diagnosis_correct=None, reflection=body.reflection,
+                          covered=[], missed=[], stub=snapshot["mock"],
+                          feedback=("Demo session. No measured scores." if snapshot["mock"] else
+                                    "See the criterion feedback." if report["status"] == "assessed" else
+                                    "Assessment requires review."))
+            if "provider_unavailable" in report["reason_codes"]:
+                raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
+            return store.publish_assessment(session_id, report)
+        finally:
+            store.release_assessment(session_id, token)
 
 
 @router.get("/students/{student_id}/progress")

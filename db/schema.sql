@@ -98,3 +98,17 @@ CREATE TABLE IF NOT EXISTS assessment_inputs (
   session_id TEXT PRIMARY KEY REFERENCES sessions(id),
   snapshot TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS assessment_stages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  output_json TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS assessment_leases (
+  session_id TEXT PRIMARY KEY,
+  token TEXT NOT NULL,
+  expires_at REAL NOT NULL
+);

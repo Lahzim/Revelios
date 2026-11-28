@@ -3,6 +3,8 @@ import json
 import os
 import sqlite3
 import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -130,3 +132,23 @@ def publish_assessment(session_id: str, report: dict) -> dict:
         conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
         row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
         return json.loads(row["json"])
+
+
+def log_assessment_stage(session_id: str, stage: str, output: dict) -> None:
+    """Restricted audit record, governed by the same retention policy as transcripts."""
+    _exec("INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
+          (session_id, stage, json.dumps(output)))
+
+
+def claim_assessment(session_id: str) -> str | None:
+    """Bound each session to one worker for longer than the three provider timeouts."""
+    token = uuid.uuid4().hex
+    now = time.time()
+    with _lock, _db() as conn:
+        conn.execute("DELETE FROM assessment_leases WHERE session_id = ? AND expires_at < ?", (session_id, now))
+        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 300))
+        return token if cursor.rowcount else None
+
+
+def release_assessment(session_id: str, token: str) -> None:
+    _exec("DELETE FROM assessment_leases WHERE session_id = ? AND token = ?", (session_id, token))

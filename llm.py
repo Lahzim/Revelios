@@ -63,11 +63,13 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
         kwargs["response_format"] = {"type": "json_object"}
 
     t0 = time.perf_counter()
-    resp = client.chat.completions.create(**kwargs)
+    resp = client.with_options(timeout=60.0, max_retries=0).chat.completions.create(**kwargs)
     ms = (time.perf_counter() - t0) * 1000
     usage = getattr(resp, "usage", None)
-    store.log_llm_call(session_id, purpose, provider, model,
+    store.log_llm_call(session_id, purpose, provider, getattr(resp, "model", model),
                        getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0, ms)
+    if resp.choices[0].finish_reason != "stop":
+        raise ValueError("Incomplete model response")
     return resp.choices[0].message.content or ""
 
 
