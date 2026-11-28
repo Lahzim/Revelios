@@ -97,6 +97,7 @@ pre { font:11px/1.7 'IBM Plex Mono',Consolas,monospace; background:#f3f5ef; colo
 @media(prefers-reduced-motion:reduce) { .spinner { animation:none; } * { scroll-behavior:auto !important; } }
 .assessment-grades { padding:22px; border-top:1px solid #dfe6d9; }
 .completion-setting { margin:0 22px 17px; }
+.profile-notice { margin:0 22px 16px; padding:10px 12px; border-left:3px solid #a28a54; background:#f6f1e2; font-size:12px; color:#6e623f; }
 .completion-setting label { display:flex; align-items:center; gap:9px; font-size:12px; font-weight:600; }
 .completion-setting input { accent-color:#24553f; width:16px; height:16px; }
 .completion-setting p { margin:6px 0 0; font-size:11px; color:#6c7e65; }

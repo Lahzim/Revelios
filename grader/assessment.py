@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 import llm
 from db import store
 from grader.knowledge import Resource, ResourcePack
+from grader.output_schema import decode_output, output_schema
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
@@ -367,6 +368,20 @@ Use validation_adjustments to revisit withheld criteria using the full transcrip
 evidence reference only when the transcript directly supports it. question_turn_id must refer
 to a cited student turn; use null for a whole-conversation judgment. If completeness is unknown,
 withhold absence-based zero scores. Missing patient information cannot become a student penalty.
+Review the current findings, which have already passed code validation. validation_adjustments is
+an audit of proposals already removed or withheld; those past errors alone do not reject the current
+findings. A supported review may contain unable_to_assess criteria. Reject unsupported interpretations
+that remain in current findings, citing the relevant criterion in reason_codes.
+Conversation ratings require student_evidence with an exact student quotation; case ratings
+require student quotations in their evidence list, following their supplied schema.
+Patient quotations are context, not proof the student explored or acknowledged a concern.
+Ordinary history questions are not medical jargon. A jargon penalty requires an identifiable technical
+term and evidence that it impeded the exchange. Do not repeat a scorer's jargon claim without checking.
+Credit a response to a patient concern only when the cited student behavior follows that concern.
+An opening complaint question cannot demonstrate exploration of a later emotional cue. Require an
+actual follow-up for the 'acknowledged and explored' anchor. Check the subject of clinical questions:
+timing of a risk behavior is not timing of the presenting symptom. Missing closure in a completed
+interview is a performance observation, not a reason to declare a required closure task inapplicable.
 """
 
 
@@ -610,6 +625,11 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
     base = {"station": context, "transcript": turns, "transcript_complete": snapshot.get("transcript_complete")}
 
     def call(stage, data, schema, purpose):
+        schema = output_schema(
+            schema, stage, release, turns, snapshot.get("transcript_complete") is True,
+            data.get("integrity", {}).get("integrity_flags", [])
+            + data.get("findings", {}).get("integrity_flags", []),
+        )
         messages = [
             {
                 "role": "system",
@@ -627,7 +647,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             if fingerprint(cached.get("messages")) != fingerprint(messages):
                 raise ValueError("Cached stage request does not match this assessment input")
             report["stages"].append({"stage": stage, "output_sha256": fingerprint(cached["output"]), "reused": True})
-            return cached["output"]
+            return decode_output(stage, cached["output"])
         try:
             result = llm.complete_json(
                 messages,
@@ -636,6 +656,10 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 model=snapshot["model"],
                 temperature=0,
                 max_tokens=4000,
+                **({"response_schema": schema} if snapshot["provider"] == "openai" and (
+                    snapshot["model"] == "gpt-4o-mini" or snapshot["model"].startswith("gpt-4o-mini-")
+                    or snapshot["model"] == "gpt-4o-2024-08-06"
+                ) else {}),
             )
         except Exception as error:
             store.log_assessment_stage(
@@ -644,7 +668,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             raise
         store.log_assessment_stage(snapshot["session_id"], stage, result, messages=messages)
         report["stages"].append({"stage": stage, "output_sha256": fingerprint(result)})
-        return result
+        return decode_output(stage, result)
 
     active_stage = "integrity"
     try:

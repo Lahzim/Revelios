@@ -65,6 +65,10 @@ def build_context(snapshot: dict):
         raise ValueError("Unknown assessment profile")
     selected = ("opening", "clarification", "patient_perspective", "clear_language", "synthesis")
     criteria = {key: dict(DRAFT_CARDS[key]) for key in selected}
+    criteria["synthesis"].update(
+        allow_na=False,
+        applicability="This interview task includes synthesis and closure; missing speech requires abstention.",
+    )
     for card in criteria.values():
         card["abstain_when"] += (
             " For an excerpt, withhold absence-based penalties when relevant context may be missing."
@@ -139,10 +143,10 @@ def build_context(snapshot: dict):
     return Release(
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
         assessment_scope="conversation",
-        rubric_version="automatic-flow-2-" + profile,
+        rubric_version="automatic-flow-3-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-3",
-        objective="Assess observable question flow and communication using the supplied transcript and fixed source-backed criteria.",
+        prompt_version="automatic-flow-5",
+        objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
         facts_and_disclosure=[],
@@ -167,6 +171,19 @@ List every diagnostic statement in diagnosis_claims. For a supported_hypothesis,
 inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
 A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.
 Interpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.
+These are whole-interview ratings: question_turn_id must be null. Put exact student quotations
+in student_evidence, and any contextual patient quotations in evidence. Patient statements alone
+cannot demonstrate a student's listening, empathy or symptom exploration. Feedback evidence must
+quote the student and reuse a citation in that criterion's evidence or student_evidence.
+Opening covers the exchange that establishes the presenting concern, not only the first greeting.
+Do not call ordinary understandable history questions jargon. A 0 or 1 jargon-anchor rating needs
+an identifiable technical term and evidence of the language barrier described by that exact anchor.
+When language is understandable in context, apply that anchor rather than inventing a jargon problem.
+For a zero in a complete interview, cite relevant observed student speech and explain the scope of
+the absence judgment. If reliable evidence is unavailable, use unable_to_assess rather than guessing.
+Use not_applicable only when the criterion allows it. Missing symptom inquiry is not inapplicability.
+An unable_to_assess or not_applicable rating has score null, question_turn_id null, and empty evidence
+and student_evidence lists. Return empty feedback arrays if no properly evidenced feedback is available.
 """,
     )
 

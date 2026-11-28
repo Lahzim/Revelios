@@ -87,6 +87,7 @@ def complete(
     temperature: float = 0.7,
     max_tokens: int = 400,
     json_mode: bool = False,
+    response_schema: dict | None = None,
 ) -> str:
     """Return the assistant text.
 
@@ -105,7 +106,12 @@ def complete(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    if json_mode:
+    if response_schema is not None:
+        kwargs["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "bedside_assessment", "strict": True, "schema": response_schema},
+        }
+    elif json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
     t0 = time.perf_counter()
