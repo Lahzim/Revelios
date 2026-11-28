@@ -54,7 +54,7 @@ export interface LabConfig {
 
 export async function request<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), body && path.startsWith('/runs/') && !path.endsWith('/retry-preview') ? 315_000 : 15_000);
+  const timeout = setTimeout(() => controller.abort(), body && path.startsWith('/runs/') && !path.endsWith('/retry-preview') ? 915_000 : 15_000);
   try {
     const response = await fetch(`/api/assessment-lab${path}`, {
       method: body === undefined ? 'GET' : 'POST',

@@ -58,8 +58,8 @@ class TimeoutRecovery(unittest.TestCase):
 
     def test_review_timeout_retries_only_review_and_preserves_the_failed_attempt(self):
         failed, calls = self.failed("review")
-        self.assertEqual([call.kwargs["request_timeout"] for call in calls.call_args_list], [60, 120, 120])
-        self.assertEqual(failed["report"]["provider_failure"]["timeout_seconds"], 120)
+        self.assertEqual([call.kwargs["request_timeout"] for call in calls.call_args_list], [300, 300, 300])
+        self.assertEqual(failed["report"]["provider_failure"]["timeout_seconds"], 300)
         original = copy.deepcopy(store.get_lab_run(failed["run_id"]))
         with patch("grader.assessment.llm.complete_json") as provider:
             response = self.prepare_retry(failed)

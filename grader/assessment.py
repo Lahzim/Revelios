@@ -17,7 +17,7 @@ from grader.output_schema import decode_output, output_schema
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
-STAGE_TIMEOUTS = {"integrity": 60.0, "grading": 120.0, "review": 120.0}
+STAGE_TIMEOUTS = {"integrity": 300.0, "grading": 300.0, "review": 300.0}
 
 
 # These constraints apply to every approved station and review pass.

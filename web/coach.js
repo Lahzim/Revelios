@@ -18,7 +18,7 @@ function notice(message = '') {
 
 async function api(path, body) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 210000);
+  const timeout = setTimeout(() => controller.abort(), body && path.endsWith('/end') ? 915000 : 210000);
   try {
     const response = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST', signal: controller.signal,

@@ -218,7 +218,7 @@ def claim_assessment(session_id: str) -> str | None:
     now = time.time()
     with _lock, _db() as conn:
         conn.execute("DELETE FROM assessment_leases WHERE session_id = ? AND expires_at < ?", (session_id, now))
-        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 450))
+        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 1050))
         return token if cursor.rowcount else None
 
 
