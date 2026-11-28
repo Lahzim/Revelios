@@ -4,12 +4,34 @@
 <style>body{font:16px system-ui;max-width:850px;margin:2rem auto;padding:0 1rem;background:#f5f8fb;color:#1b2738}section{background:white;border:1px solid #d9e1e8;border-radius:10px;padding:1rem;margin:1rem 0}button,select,input{font:inherit;padding:.55rem;border:1px solid #aab7c5;border-radius:6px}button:disabled{opacity:.5}#conversation{height:280px;overflow:auto;white-space:pre-wrap}#conversation div{padding:.5rem;border-bottom:1px solid #eef1f4}.error{color:#a21d27}#log{max-height:200px;overflow:auto;font:13px monospace}form{display:flex;gap:.5rem}input{flex:1;min-width:0}</style></head>
 <body>
 <h1>Bedside voice demo</h1><p>Shared FastAPI session · demonstration case is not medically reviewed. Text transcripts are stored in the local session database. Five-minute limit; this is not a spending cap.</p>
-<section><label>Patient <select id="persona"><option value="reserved">Reserved, downplays concerns</option><option value="anxious">Anxious and talkative</option></select></label> <button id="connect">Start session</button> <button id="end" disabled>End session</button> <button id="mic" disabled>Mute microphone</button><p id="status">Not connected</p></section>
+<section><label>Student ID <input id="student-id" placeholder="Your student ID or pseudonym" maxlength="100"></label> <label>Access token (if configured) <input id="access-token" type="password" autocomplete="off"></label> <label>Patient <select id="persona"><option value="reserved">Reserved, downplays concerns</option><option value="anxious">Anxious and talkative</option></select></label> <button id="connect">Start session</button> <button id="end" disabled>End session</button> <button id="mic" disabled>Mute microphone</button> <button id="download" disabled>Download conversation JSON</button><p id="status">Not connected</p></section>
 <section><div id="conversation" aria-live="polite"></div><form id="form"><input id="message" placeholder="Type a question" maxlength="4000"><button id="send" disabled>Send</button></form><audio id="audio" autoplay></audio><p>Allow microphone access and speak naturally or type. A headset helps reduce echo.</p></section>
+<section><button id="find-sessions">Find saved sessions for student ID</button> <select id="saved-sessions" aria-label="Saved sessions"><option value="">Select a saved session</option></select> <button id="recover">Retry unsaved transcripts</button><p>Enter the same student ID above, select a session, then download its JSON record. Unsaved transcript fragments are temporarily kept in this browser for recovery.</p></section>
 <section><strong>Activity and errors</strong><div id="log" aria-live="polite"></div></section>
 <script>
 const $ = id => document.getElementById(id);
-let active = null;
+let active = null, lastSessionId = null, recovering = false;
+const storageKey='medlearn-transcript-outbox-v1', draftsKey='medlearn-transcript-drafts-v1';
+const entryPrefix='medlearn-transcript-entry-v2:', legacyAckPrefix='medlearn-transcript-legacy-ack-v1:';
+const ownedDrafts=new Map();
+const authHeaders=()=>({'X-Medlearn-Token':$('access-token').value});
+function loadLocal(key) { try { return JSON.parse(globalThis.localStorage?.getItem(key) || '{}'); } catch { return {}; } }
+function writeLocal(key, value) { if (!globalThis.localStorage) return; globalThis.localStorage.setItem(key,JSON.stringify(value)); }
+function eventId() { return globalThis.crypto?.randomUUID?.() || (Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)); }
+function separateEntries() { return !!globalThis.localStorage && typeof localStorage.key === 'function' && typeof localStorage.removeItem === 'function'; }
+function persistRevision(entry) { const key=entryPrefix+eventId(); localStorage.setItem(key,JSON.stringify(entry)); return key; }
+function saveDraft(key, value) { try { if(separateEntries()){const next=persistRevision(value),previous=ownedDrafts.get(key);ownedDrafts.set(key,next);if(previous)localStorage.removeItem(previous)}else{const drafts=loadLocal(draftsKey);drafts[key]=value;writeLocal(draftsKey,drafts)} } catch(e) { log('Could not store a transcript recovery draft: '+e.message,true); if(active)active.incomplete=true; } }
+function removeDraft(key) { try { if(separateEntries()){const previous=ownedDrafts.get(key);if(previous)localStorage.removeItem(previous);ownedDrafts.delete(key)}else{const drafts=loadLocal(draftsKey);delete drafts[key];writeLocal(draftsKey,drafts)} } catch(e) { log('Could not clear a recovery draft: '+e.message,true); } }
+function persistOutbox(entry) { if(separateEntries())return persistRevision(entry);const all=loadLocal(storageKey);all[entry.body.event_id]=entry;writeLocal(storageKey,all);return entry.body.event_id; }
+function removeOutbox(ref) { if(!ref)return;if(separateEntries())localStorage.removeItem(ref);else{const all=loadLocal(storageKey);delete all[ref];writeLocal(storageKey,all)} }
+function recoveryEntries() {
+  if(!separateEntries())return null;
+  const entries=[];
+  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(entryPrefix)){try{entries.push({entry:JSON.parse(localStorage.getItem(key)),ref:key})}catch(e){log('Unreadable recovery entry retained.',true)}}}
+  // Legacy maps are left untouched because another older tab might still write them.
+  for(const source of [storageKey,draftsKey])for(const [key,entry] of Object.entries(loadLocal(source))){const ref=legacyAckPrefix+encodeURIComponent(source+':'+key),value=JSON.stringify(entry);if(localStorage.getItem(ref)!==value)entries.push({entry,legacyRef:ref,legacyValue:value})}
+  return entries;
+}
 
 function log(text, error = false) {
   const d = document.createElement('div');
@@ -22,8 +44,11 @@ function state(s) {
   $('send').disabled = !ready;
   $('mic').disabled = !ready;
   $('end').disabled = !s || s.stopping;
-  $('connect').disabled = !!s;
+  $('connect').disabled = !!s || recovering;
   $('persona').disabled = !!s;
+  $('student-id').disabled = !!s || recovering;
+  $('access-token').disabled = !!s || recovering;
+  $('recover').disabled = !!s || recovering;
   $('status').textContent = !s ? 'Not connected' : ready ? 'Connected · shared session' : 'Connecting…';
 }
 function display(role, text, idx) {
@@ -39,34 +64,42 @@ function display(role, text, idx) {
   $('conversation').scrollTop = $('conversation').scrollHeight;
 }
 async function post(url, body, options = {}) {
-  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:AbortSignal.timeout(10000), ...options});
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json',...authHeaders()}, body:JSON.stringify(body), signal:AbortSignal.timeout(10000), ...options});
   const data = await r.json();
   if (!r.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Request failed (HTTP ' + r.status + ')');
   return data;
 }
-function queueRecord(s, role, text, idx) {
-  if (!idx) { s.incomplete = true; log('Transcript could not be matched to a turn; not saved.', true); return; }
+function queueRecord(s, role, text, idx, meta = {}) {
+  if (!idx) { s.incomplete = true; log('Transcript could not be matched to a turn; saving it as unmatched.', true); }
   const id = s.id;
-  s.posts = s.posts.then(() => post('/sessions/' + encodeURIComponent(id) + '/' + (role === 'student' ? 'turn' : 'patient_turn'), {text, turn_idx:idx}))
-    .catch(e => { s.incomplete = true; log('Transcript could not be saved: ' + e.message, true); });
+  const body = {text, turn_idx:idx || null, occurred_at:meta.occurred_at || new Date().toISOString(), source:meta.source || 'voice', delivery_status:meta.delivery_status || 'final', association_status:idx ? 'matched' : 'unmatched',event_id:meta.event_id || eventId()};
+  const endpoint = idx ? (role === 'student' ? 'turn' : 'patient_turn') : 'transcript_fragment';
+  if (!idx) body.role=role;
+  const entry={session_id:id,role,body};
+  let outboxRef;
+  try { outboxRef=persistOutbox(entry); if(meta.draft_key)removeDraft(meta.draft_key); } catch(e) { s.incomplete=true; log('Could not keep transcript for recovery: '+e.message,true); }
+  s.posts = s.posts.then(async()=>{let last;for(let attempt=0;attempt<3;attempt++){try{await post('/sessions/' + encodeURIComponent(id) + '/' + endpoint, body);removeOutbox(outboxRef);return}catch(e){last=e;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)))}}throw last;})
+    .catch(e => { s.incomplete = true; log('Transcript save failed; retained for retry: ' + e.message, true); });
 }
-function saveStudent(s, itemId, text) {
+function saveStudent(s, itemId, text, occurredAt = new Date().toISOString()) {
   const idx = s.inputItems.get(itemId);
-  if (!idx) { s.earlyTranscripts.set(itemId, text); return; }
+  const draftKey='input:'+s.id+':'+itemId, id='input:'+itemId;
+  if (!idx) { const item={text, occurredAt, event_id:id, draft_key:draftKey}; s.earlyTranscripts.set(itemId,item); saveDraft(draftKey,{session_id:s.id,role:'student',body:{text,occurred_at:occurredAt,source:'voice',delivery_status:'unverified',association_status:'unmatched',event_id:id}}); return; }
   s.pendingInputs.delete(itemId);
   display('Student', text, idx);
-  queueRecord(s, 'student', text, idx);
+  queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey});
 }
 function onEvent(s, event) {
   let e; try { e = JSON.parse(event.data); } catch { s.incomplete = true; log('Unreadable Realtime event.', true); return; }
   switch (e.type) {
     case 'session.created': log('Realtime session created.'); break;
     case 'session.updated': log('Realtime session configured.'); break;
-    case 'input_audio_buffer.speech_started': log('Student speech detected.'); break;
-    case 'input_audio_buffer.speech_stopped': s.speechStoppedAt = performance.now(); log('Student stopped speaking.'); break;
+    case 'input_audio_buffer.speech_started': s.speaking=true; s.pendingSpeechCommits=(s.pendingSpeechCommits || 0)+1; log('Student speech detected.'); break;
+    case 'input_audio_buffer.speech_stopped': s.speaking=false; s.speechStoppedAt = performance.now(); log('Student stopped speaking.'); break;
     case 'input_audio_buffer.committed': {
+      s.pendingSpeechCommits=Math.max(0,(s.pendingSpeechCommits || 0)-1);
       const idx = ++s.nextTurn; s.currentTurn = idx; s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx); s.pendingInputs.add(e.item_id);
-      if (s.earlyTranscripts.has(e.item_id)) { const text=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,text); }
+      if (s.earlyTranscripts.has(e.item_id)) { const item=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,item.text,item.occurredAt); }
       break;
     }
     case 'output_audio_buffer.started':
@@ -74,6 +107,7 @@ function onEvent(s, event) {
       break;
     case 'conversation.item.input_audio_transcription.completed':
       if (e.item_id && e.transcript) saveStudent(s, e.item_id, e.transcript);
+      else if (e.transcript) { display('Student (unmatched)',e.transcript); queueRecord(s,'student',e.transcript,null); }
       else { s.incomplete=true; log('Student transcription was empty or missing an item ID.',true); }
       break;
     case 'conversation.item.input_audio_transcription.failed':
@@ -82,35 +116,54 @@ function onEvent(s, event) {
       if (e.response?.id && s.pendingTurns.length === 1) s.responseTurns.set(e.response.id, s.pendingTurns.shift());
       else { s.incomplete=true; s.pendingTurns=[]; log('Could not unambiguously associate a patient response with a question.',true); }
       log('Patient response started.'); break;
+    case 'response.output_audio_transcript.delta':
+      if (e.response_id && e.delta) { const old=s.responseText.get(e.response_id),item={text:(old?.text || '')+e.delta,occurredAt:new Date().toISOString()}; s.responseText.set(e.response_id,item); saveDraft('response:'+s.id+':'+e.response_id,{session_id:s.id,role:'patient',body:{text:item.text,occurred_at:item.occurredAt,source:'voice',delivery_status:'unverified',association_status:'unmatched',event_id:'response:'+e.response_id}}); }
+      break;
     case 'response.output_audio_transcript.done':
-      if (e.response_id && e.transcript) s.responseText.set(e.response_id, e.transcript);
+      if (e.response_id && e.transcript) { const item={text:e.transcript,occurredAt:new Date().toISOString()};s.responseText.set(e.response_id,item);saveDraft('response:'+s.id+':'+e.response_id,{session_id:s.id,role:'patient',body:{text:item.text,occurred_at:item.occurredAt,source:'voice',delivery_status:'unverified',association_status:'unmatched',event_id:'response:'+e.response_id}}); }
+      else if (e.transcript) { display('Patient (unmatched)',e.transcript); queueRecord(s,'patient',e.transcript,null,{delivery_status:'unverified'}); }
       else { s.incomplete=true; log('Patient transcript missing response ID or text.',true); }
       break;
     case 'response.done': {
-      const response=e.response||{}, idx=s.responseTurns.get(response.id), text=s.responseText.get(response.id);
+      const response=e.response||{}, idx=s.responseTurns.get(response.id), item=s.responseText.get(response.id), text=typeof item === 'string' ? item : item?.text;
       const usage=response.usage;
       log('Patient response ' + (response.status || 'completed') + (usage ? ' · input tokens ' + usage.input_tokens + ', output tokens ' + usage.output_tokens : ''));
-      if (response.status === 'completed' && text && idx) { display('Patient',text,idx); queueRecord(s,'patient',text,idx); }
-      else if (response.status !== 'completed' || !text || !idx) {
-        s.incomplete=true;
-        if (text) display('Patient (interrupted or unverified)',text,idx);
-        log('Patient transcript not saved as a complete answer; response was interrupted, incomplete or unassociated.',true);
+      if (text) {
+        const complete=response.status === 'completed' && idx;
+        display(complete ? 'Patient' : 'Patient (interrupted or unverified)',text,idx);
+        queueRecord(s,'patient',text,idx,{occurred_at:item?.occurredAt,event_id:'response:'+response.id,draft_key:'response:'+s.id+':'+response.id,delivery_status:response.status === 'completed' ? 'generated_unverified' : 'interrupted'});
       }
+      if (response.status !== 'completed' || !text || !idx) { s.incomplete=true; log('Patient transcript is interrupted, incomplete or unassociated.',true); }
       s.responseText.delete(response.id); s.responseTurns.delete(response.id);
       break;
     }
-    case 'error': s.incomplete=true; log('OpenAI error: ' + (e.error?.message || 'unknown error'), true); break;
+    case 'error': s.incomplete=true; s.pendingSpeechCommits=0; log('OpenAI error: ' + (e.error?.message || 'unknown error'), true); break;
   }
 }
-async function finish(s, reason) {
-  if (!s || s.stopping) return;
+function finish(s, reason) {
+  if (!s) return Promise.resolve();
+  if (!s.finishPromise) s.finishPromise=finishImpl(s,reason);
+  return s.finishPromise;
+}
+async function finishImpl(s, reason) {
+  if (s.stopping) return;
   s.stopping=true; s.ready=false; clearTimeout(s.timer); s.abort.abort();
+  if (active === s) state(s);
+  if (s.speaking) { s.pendingSpeechCommits=Math.max(1,s.pendingSpeechCommits || 0); if (s.dc?.readyState === 'open') { try { s.dc.send(JSON.stringify({type:'input_audio_buffer.commit'})); } catch { s.incomplete=true; } } }
+  if (s.stream) s.stream.getTracks().forEach(t => t.stop());
+  if (s.dc?.readyState === 'open') {
+    // Allow final transcription/response events to arrive after the microphone is stopped.
+    const started=Date.now();
+    do { await new Promise(resolve=>setTimeout(resolve,100)); } while (Date.now()-started<4000 && (Date.now()-started<800 || s.pendingSpeechCommits || s.pendingInputs.size || s.earlyTranscripts.size || s.pendingTurns.length || s.responseTurns.size));
+  }
   if (s.dc) { s.dc.onclose=null; s.dc.close(); }
   if (s.pc) { s.pc.onconnectionstatechange=null; s.pc.close(); }
-  if (s.stream) s.stream.getTracks().forEach(t => t.stop());
-  if (active === s) { active=null; $('audio').srcObject=null; $('mic').textContent='Mute microphone'; state(null); }
   if (reason) log(reason);
-  if (s.pendingInputs.size || s.earlyTranscripts.size || s.responseText.size || s.pendingTurns.length || s.responseTurns.size) s.incomplete=true;
+  if (s.pendingSpeechCommits || s.pendingInputs.size || s.earlyTranscripts.size || s.responseText.size || s.pendingTurns.length || s.responseTurns.size) s.incomplete=true;
+  for (const item of s.earlyTranscripts.values()) { display('Student (unmatched)',item.text); queueRecord(s,'student',item.text,null,{occurred_at:item.occurredAt,event_id:item.event_id,draft_key:item.draft_key}); }
+  s.earlyTranscripts.clear();
+  for (const [responseId,item] of s.responseText) { const text=typeof item === 'string' ? item : item.text; if (text) { const idx=s.responseTurns.get(responseId); display('Patient (interrupted or unverified)',text,idx); queueRecord(s,'patient',text,idx,{occurred_at:item.occurredAt,event_id:'response:'+responseId,draft_key:'response:'+s.id+':'+responseId,delivery_status:'unverified'}); } }
+  s.responseText.clear();
   if (s.id) {
     await s.posts;
     try {
@@ -121,9 +174,12 @@ async function finish(s, reason) {
       if(report.voice_cleanup==='failed'||report.voice_cleanup==='unavailable')log('Unable to confirm server-side call cleanup. Check server logs and usage.',true);
     } catch (e) { log('Could not close session: '+e.message,true); }
   }
+  if (active === s) { active=null; $('audio').srcObject=null; $('mic').textContent='Mute microphone'; state(null); }
 }
 $('connect').onclick=async()=>{
-  if (active) return;
+  if (active || recovering) return;
+  const studentId=$('student-id').value.trim();
+  if (!studentId) { log('Enter a student ID or pseudonym before starting.',true); $('student-id').focus(); return; }
   const s={ready:false,stopping:false,id:null,stream:null,pc:null,dc:null,abort:new AbortController(),posts:Promise.resolve(),incomplete:false,nextTurn:0,currentTurn:0,pendingTurns:[],inputItems:new Map(),earlyTranscripts:new Map(),pendingInputs:new Set(),responseTurns:new Map(),responseText:new Map(),speechStoppedAt:null};
   active=s; $('conversation').replaceChildren(); state(s);
   s.timer=setTimeout(()=>{s.incomplete=true;finish(s,'Setup timed out. A pending upstream call will be ended if possible.');},30000);
@@ -141,10 +197,11 @@ $('connect').onclick=async()=>{
     s.dc.onmessage=e=>onEvent(s,e);
     const offer=await s.pc.createOffer(); if(s.stopping)return;
     await s.pc.setLocalDescription(offer); if(s.stopping)return;
-    const session=await post('/sessions',{student_id:'demo-student',case_id:'chest_tightness_draft',persona_id:$('persona').value,mode:'voice'});
+    const session=await post('/sessions',{student_id:studentId,case_id:'chest_tightness_draft',persona_id:$('persona').value,mode:'voice'});
     s.id=session.session_id;
+    lastSessionId=s.id; $('download').disabled=false;
     if(s.stopping){await post('/sessions/'+encodeURIComponent(s.id)+'/end',{diagnosis:'',reflection:{},transcript_complete:false});return}
-    log('Shared session created. Connecting to Realtime…');
+    log('Shared session '+s.id+' created. Connecting to Realtime…');
     const result=await post('/voice/realtime',{session_id:s.id,sdp:offer.sdp},{signal:s.abort.signal});
     if(s.stopping)return;
     await s.pc.setRemoteDescription({type:'answer',sdp:result.sdp});
@@ -153,7 +210,13 @@ $('connect').onclick=async()=>{
 };
 $('end').onclick=()=>finish(active,'Session ended.');
 $('mic').onclick=()=>{const s=active;if(!s?.stream)return;const track=s.stream.getAudioTracks()[0];track.enabled=!track.enabled;$('mic').textContent=track.enabled?'Mute microphone':'Unmute microphone';log(track.enabled?'Microphone unmuted.':'Microphone muted.')};
-$('form').onsubmit=e=>{e.preventDefault();const s=active,text=$('message').value.trim();if(!text||!s?.ready||s.dc.readyState!=='open')return;const idx=++s.nextTurn;s.currentTurn=idx;s.pendingTurns.push(idx);s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));s.dc.send(JSON.stringify({type:'response.create'}));display('Student',text,idx);queueRecord(s,'student',text,idx);$('message').value='';log('Text sent to Realtime.')};
+$('form').onsubmit=e=>{e.preventDefault();const s=active,text=$('message').value.trim();if(!text||!s?.ready||s.dc.readyState!=='open')return;const idx=++s.nextTurn;s.currentTurn=idx;s.pendingTurns.push(idx);s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));s.dc.send(JSON.stringify({type:'response.create'}));display('Student',text,idx);queueRecord(s,'student',text,idx,{source:'typed'});$('message').value='';log('Text sent to Realtime.')};
+$('download').onclick=async()=>{const id=lastSessionId;if(!id)return;try{if(active?.id===id){if(active.finishPromise)await active.finishPromise;else await active.posts}const r=await fetch('/sessions/'+encodeURIComponent(id)+'/conversation',{headers:authHeaders()});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json(), url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='conversation-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);log('Conversation JSON downloaded.');}catch(e){log('Could not download conversation: '+e.message,true)}};
+function clearSelection(){lastSessionId=null;$('download').disabled=true;$('saved-sessions').replaceChildren();}
+$('student-id').oninput=()=>{if(!active)clearSelection()};
+$('find-sessions').onclick=async()=>{clearSelection();const id=$('student-id').value.trim();if(!id){log('Enter a student ID to find saved sessions.',true);return}try{const r=await fetch('/students/'+encodeURIComponent(id)+'/sessions',{headers:authHeaders()});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json(),select=$('saved-sessions');if($('student-id').value.trim()!==id)return;select.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Select a saved session';select.append(blank);for(const session of data.sessions){const option=document.createElement('option');option.value=session.id;option.textContent=[session.started_at,session.patient_name||'Patient unknown',session.persona_label||session.persona_id,session.id].join(' · ');select.append(option)}log('Found '+data.sessions.length+' saved session(s).')}catch(e){log('Could not find saved sessions: '+e.message,true)}};
+$('saved-sessions').onchange=()=>{lastSessionId=$('saved-sessions').value || null;$('download').disabled=!lastSessionId};
+$('recover').onclick=async()=>{if(active || recovering){log('End the current session before recovering transcripts.',true);return}recovering=true;state(null);try{let pending=recoveryEntries(),saved=0,failed=0;if(pending===null){const drafts=loadLocal(draftsKey);for(const [key,entry] of Object.entries(drafts)){try{persistOutbox(entry);delete drafts[key];writeLocal(draftsKey,drafts)}catch(e){failed++;log('Could not prepare recovery: '+e.message,true)}}pending=Object.values(loadLocal(storageKey)).map(entry=>({entry,ref:entry.body.event_id}))}for(const item of pending){const entry=item.entry;try{await post('/sessions/'+encodeURIComponent(entry.session_id)+'/transcript_recovery',{...entry.body,role:entry.role});if(item.legacyRef)localStorage.setItem(item.legacyRef,item.legacyValue);else removeOutbox(item.ref);saved++}catch(e){failed++;log('Could not recover a transcript: '+e.message,true)}}log('Recovery: '+saved+' saved, '+failed+' still pending.');}finally{recovering=false;state(active)}};
 fetch('/health').then(async r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(()=>log('Shared backend ready.')).catch(e=>log('Backend health check failed: '+e.message,true));
-window.addEventListener('pagehide',()=>{const s=active;if(!s)return;s.stopping=true;s.abort.abort();if(s.stream)s.stream.getTracks().forEach(t=>t.stop());if(s.pc)s.pc.close();if(s.id)navigator.sendBeacon('/sessions/'+encodeURIComponent(s.id)+'/end',new Blob([JSON.stringify({diagnosis:'',reflection:{},transcript_complete:false})],{type:'application/json'}));});
+window.addEventListener('pagehide',()=>{const s=active;if(!s)return;s.stopping=true;s.abort.abort();if(s.stream)s.stream.getTracks().forEach(t=>t.stop());if(s.pc)s.pc.close();if(s.id)fetch('/sessions/'+encodeURIComponent(s.id)+'/end',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({diagnosis:'',reflection:{},transcript_complete:false}),keepalive:true}).catch(()=>{});});
 </script></body></html>

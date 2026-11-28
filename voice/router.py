@@ -13,6 +13,7 @@ from pydantic import BaseModel
 import llm
 from db import store
 from engine import core
+from engine.router import authorize_session
 
 router = APIRouter(prefix="/voice", tags=["voice (P1)"])
 
@@ -37,6 +38,7 @@ def demo() -> FileResponse:
 @router.post("/realtime")
 def realtime(body: RealtimeIn, request: Request) -> dict:
     """Exchange WebRTC SDP on the server; do not expose the OpenAI key."""
+    authorize_session(request, body.session_id)
     if os.getenv("MOCK", "0") == "1":
         raise HTTPException(503, "Realtime voice is disabled in MOCK mode; no network call was made")
     origin = request.headers.get("origin")
@@ -85,6 +87,7 @@ def token() -> dict:
 
 
 @router.post("/latency")
-def latency(body: LatencyIn) -> dict:
+def latency(body: LatencyIn, request: Request) -> dict:
+    authorize_session(request, body.session_id)
     store.log_latency(body.session_id, body.turn_idx, body.ms, body.path)
     return {"ok": True}
