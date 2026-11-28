@@ -10,6 +10,10 @@ Supply the selected profile and the case or authorized fact-tool instructions to
 
 This is prompt guidance, not a guarantee of selective disclosure or factual consistency. The actor may invent, disclose early or contradict a fact, including after a tool call. Review transcripts and measure failures.
 
+## Context-dependent reactions
+
+Each profile includes guidance for ordinary questions, unclear jargon, reassurance, concerning statements, repeated questions and sensitive topics. The actor uses the current utterance and conversation history to choose whether a reaction fits; these are suggestions, not a state machine or guaranteed outcomes. Reactions must not change the clinical case or independently assert an unconfirmed diagnosis; patients can respond naturally to a clinician’s assessment. After the initial broad complaint, James may occasionally volunteer one known directly related clinical detail during discussion of a specific topic; other profiles normally wait for a question. Ambiguous transitions do not authorize guessing the next question. Judge differences and disclosure in real transcripts, not from prompt text alone.
+
 ## Gemini trial
 
 For a text prototype, try `gemini-3.8-flash`; for live spoken interaction, evaluate `gemini-3.8-live` through the Live API. Model and account availability, credentials, latency, tool calling and costs must be verified in the team's environment. Use the project-owned model gateway and agreed interfaces when they exist; these files do not connect to a provider. Do not place credentials in profiles or commits.

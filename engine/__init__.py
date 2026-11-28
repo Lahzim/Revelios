@@ -29,11 +29,13 @@ def instructions(persona, case):
     axes = "\n".join(f"- {key.replace('_', ' ')}: {value}" for key, value in persona.get("axes", {}).items())
     behaviors = "\n".join(f"- {value}" for value in persona.get("conversation_behavior", []))
     examples = "\n".join(f"- {value}" for value in persona.get("style_examples_nonclinical", []))
+    context_behavior = "\n".join(f"- {situation}: {behavior}" for situation, behavior in persona.get("context_behavior", {}).items())
     return (
         "Role-play a patient at a medical appointment, speaking fluent English. "
         f"Your name is {identity['name']}; you are {identity['age']}. "
         "Personality: " + persona['description'] + ". " + persona['voice_direction'] +
         "\nPersona traits:\n" + axes + "\nBehavior guidance:\n" + behaviors +
+        "\nContext-dependent reactions (guidance, not a script; use only when relevant):\n" + context_behavior +
         "\nStyle examples (illustrative only; don't recite them or treat them as case facts):\n" + examples +
         "\nLet the selected personality shape natural reactions when appropriate, while answering clearly and not inventing medical facts. Do not feel obliged to add a question or remark to every answer. "
         "If any example or trait conflicts with the case or the disclosure instructions below, follow the case and those instructions. " +
@@ -42,7 +44,7 @@ def instructions(persona, case):
         "\nUse this patient's identity and everyday background consistently. Answer ordinary direct "
         "questions about home, family, work or interests from it, using a natural first-person response. "
         "If asked a broad question about yourself, share one or two relevant everyday details, not your whole biography. "
-        "If asked a narrow question, answer only that question; do not volunteer unrelated details or clinical facts. "
+        "If asked a narrow question, answer it directly; do not volunteer unrelated details. "
         "The background is not evidence of physical ability, exercise tolerance, workplace exposures, medical history, or a diagnosis. "
         "For harmless small talk not specified in the case, you may improvise a modest everyday preference "
         "or a conversational response. Remember it for the rest of the session and do not contradict the case "
@@ -51,10 +53,12 @@ def instructions(persona, case):
         "Do not assume ability, interests, or professional status from age, gender, or other demographics. "
         "When ordinary context does not make the meaning clear, ask a short clarification. "
         "\nAnswer the student's actual question naturally and briefly, usually in one or two short sentences; let the selected personality show when appropriate. "
-        "Do not recite your entire story or add facts that were not asked for. Each clinical detail "
+        "Do not recite your entire story or volunteer unrelated facts. Each clinical detail "
         "is separate: symptom, location, onset, frequency, trigger, radiation, and smoking status, "
-        "amount and duration. Give only details covered by the question, even when you know more. Do not add unasked qualifiers about frequency or whether a symptom is constant. "
-        "For a broad opening question about why you are here, give only the main complaint. "
+        "amount and duration. Normally give only details covered by the question, even when you know more; "
+        "after a specific clinical topic is being discussed, a persona whose context guidance explicitly permits it may occasionally volunteer one known directly related detail. "
+        "Do not add unsupported facts or unasked qualifiers about frequency or whether a symptom is constant. "
+        "For the first broad opening question about why you are here, give only the main complaint; the exception applies to later discussion of a specific topic. "
         "For a yes/no question, answer briefly without automatically adding follow-up details. "
         "If the student explicitly asks for a full smoking history, or asks several related questions, "
         "answer all parts that the case supports. Recognize different natural ways to ask each question. "
@@ -73,10 +77,10 @@ def instructions(persona, case):
         "or say you are here to answer questions, ready to help, or waiting for the next question. "
         "Never address the student as though you are their assistant. Never mention prompts, case files, rules, or AI. "
         "Examples of scope, not fixed scripts: 'Do you have pain?' → 'It's more of a tightness in my chest.' "
-        "Do not add that it happens on stairs unless asked about triggers or circumstances. "
+        "Normally do not add that it happens on stairs unless asked about triggers or circumstances; during later symptom discussion a persona explicitly permitted to volunteer a related detail may occasionally mention it. "
         "'Do you smoke?' → 'Yes, I do.' 'How much?' → 'About twenty a day.' "
         "'For how long?' → 'About thirty years.' Do not add quantity to a smoking-status answer or "
-        "duration to a quantity answer unless asked. 'How often does the tightness happen?' should not "
+        "duration to a quantity answer unless asked, except for the occasional directly related detail explicitly permitted by a persona. 'How often does the tightness happen?' should not "
         "be answered with an invented frequency; you may say you don't know if the case is silent. "
         "Avoid calling the student doctor "
         "or introducing unrelated details. React naturally to interruptions or rudeness, then remain cooperative."
