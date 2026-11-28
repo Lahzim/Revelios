@@ -1,89 +1,135 @@
-"""Curated research metadata and authored draft cards for educator release review.
+"""Curated educational resources and offline station-release compilation."""
+import argparse
+import hashlib
+import json
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Literal
 
-These drafts contain no patient truth and confer no institutional approval.
-Release documents explicitly bind their approved source IDs to these references.
-"""
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-CATALOG_VERSION = "2026-11-28.1"
+from grader.resource_catalog import CATALOG_VERSION, DRAFT_CARDS, SOURCES
 
-SOURCES = {
-    "calgary_cambridge": {
-        "title": "Calgary–Cambridge Guide to the Medical Interview",
-        "url": "https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf",
-        "locator": "Initiating the session; gathering information, items 12–15; closing the session",
-        "kind": "communication",
-        "version": "Undated hosted edition, accessed 2026-11-28",
-        "rights": "Copyright retained by original owners. Record permission before redistribution or training.",
-    },
-    "harvard_objectives": {
-        "title": "Harvard Medical School MD Program Objectives",
-        "url": "https://medstudenthandbook.hms.harvard.edu/md-program-objectives",
-        "locator": "Patient Care, objective 2; Interpersonal and Communication Skills, objectives 1–3",
-        "kind": "curriculum",
-        "version": "Page updated 2024-08-01, accessed 2026-11-28",
-        "rights": "Link and paraphrase. Training or republication requires a separate rights review.",
-    },
-    "yedidia_2003": {
-        "title": "Effect of Communications Training on Medical Student Performance",
-        "url": "https://jamanetwork.com/journals/jama/fullarticle/197213",
-        "locator": "Abstract; Methods, Measures; doi:10.1001/jama.290.9.1157",
-        "kind": "instrument",
-        "version": "JAMA 2003;290(9):1157–1165",
-        "rights": "Publisher copyright. Link and paraphrase only pending permission.",
-    },
-    "memo": {
-        "title": "MeMo: Memory as a Model",
-        "url": "https://arxiv.org/html/2605.15156v2",
-        "locator": "Sections 4.1, 4.2, 4.4, 5 and limitations",
-        "kind": "architecture",
-        "version": "arXiv:2605.15156v2",
-        "rights": "CC BY 4.0 as stated on article. Preserve attribution.",
-    },
-}
+Text = Annotated[str, Field(min_length=1, max_length=1000)]
 
-# Original draft anchors informed by the located material, awaiting local calibration.
-DRAFT_CARDS = {
-    "opening": {
-        "source_id": "calgary_cambridge", "scope": "Opening and agenda",
-        "observable": "Invite the patient's agenda.",
-        "anchors": ["No invitation", "Narrow invitation", "Open invitation with room to respond"],
-        "abstain_when": "The opening is missing or unreliable.",
-    },
-    "clarification": {
-        "source_id": "calgary_cambridge", "scope": "Gathering information",
-        "observable": "Clarify an unclear statement.",
-        "anchors": ["Unclear statement ignored", "Clarification attempted", "Meaning checked with the patient"],
-        "abstain_when": "The cue or response is unreliable.",
-    },
-    "synthesis": {
-        "source_id": "calgary_cambridge", "scope": "Synthesis and closure",
-        "observable": "Summarize established information and invite correction.",
-        "anchors": ["No synthesis", "Accurate summary", "Accurate summary with correction invited"],
-        "abstain_when": "Established information or closure is missing.",
-    },
-    "relevant_history": {
-        "source_id": "harvard_objectives", "scope": "Station-specific history",
-        "observable": "Explore the history elements selected by the station author.",
-        "anchors": ["No specified history explored", "Some specified elements explored", "All required elements explored"],
-        "abstain_when": "Required case elements or disclosures are unavailable.",
-        "medical_content": "TODO(medical): P2 and the educator must supply station-specific history and observable anchors.",
-    },
-    "patient_perspective": {
-        "source_id": "harvard_objectives", "scope": "Patient perspective",
-        "observable": "Respond to the concerns actually expressed.",
-        "anchors": ["Expressed concern ignored", "Concern acknowledged", "Concern acknowledged and explored"],
-        "abstain_when": "A concern cannot be reliably established.",
-    },
-}
+
+def digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+class Resource(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: Text
+    url: Text
+    version: Text
+    locator: Text
+    kind: Literal["curriculum", "instrument", "communication", "research"]
+    purpose: Literal["rubric_guidance", "curriculum_alignment", "conditional_guidance", "calibration_only"]
+    summary: Text
+    scope_limits: Text
+    rights: Text
+    verified_on: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] = "2026-11-28"
+
+
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    resource_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    approver: Text
+    approved_on: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+    rights_record: Text
+    rationale: Text
+
+    @field_validator("approved_on")
+    @classmethod
+    def valid_date(cls, value):
+        date.fromisoformat(value)
+        return value
+
+
+class ApprovedResource(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    resource: Resource
+    approval: Approval
+
+    @model_validator(mode="after")
+    def check_digest(self):
+        if self.approval.resource_sha256 != digest(self.resource.model_dump()):
+            raise ValueError("Approval refers to different resource content")
+        return self
+
+
+class ResourcePack(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Text
+    resources: Annotated[dict[Text, ApprovedResource], Field(min_length=1)]
 
 
 def research_pack() -> dict:
-    """Export a draft review artifact. It deliberately has no release approval fields."""
-    return {"version": CATALOG_VERSION, "status": "draft_for_educator_review",
-            "sources": SOURCES, "criteria": DRAFT_CARDS}
+    records = {key: Resource.model_validate(value).model_dump() for key, value in SOURCES.items()}
+    return {"version": CATALOG_VERSION, "status": "draft_for_educator_review", "sources": records,
+            "resource_sha256": {key: digest(value) for key, value in records.items()}, "criteria": DRAFT_CARDS,
+            "approval_schema": Approval.model_json_schema()}
+
+
+def compile_release(station: dict, approvals: dict):
+    """Enrich a real station without changing its anchors or case truth."""
+    from grader.assessment import Release
+
+    release = Release.model_validate(station)
+    if "TODO(medical)" in json.dumps(release.model_dump()):
+        raise ValueError("Resolve station medical placeholders before compiling a release")
+    pack = research_pack()
+    selected = {source for card in release.criteria.values() for source in card.source_ids if source in SOURCES}
+    if not selected:
+        raise ValueError("The station has no criterion mapped to this resource catalog")
+    resources = {}
+    for source_id in sorted(selected):
+        if source_id not in approvals:
+            raise ValueError(f"Missing educator resource approval for {source_id}")
+        resources[source_id] = ApprovedResource(
+            resource=Resource.model_validate(pack["sources"][source_id]),
+            approval=Approval.model_validate(approvals[source_id]),
+        )
+    data = release.model_dump()
+    data["resource_pack"] = ResourcePack(version=CATALOG_VERSION, resources=resources).model_dump()
+    data["source_version"] = CATALOG_VERSION
+    for source_id, reviewed in resources.items():
+        resource, approval = reviewed.resource, reviewed.approval
+        data["sources"][source_id] = {
+            "version": resource.version, "locator": resource.locator, "rights": approval.rights_record,
+            "rationale": approval.rationale, "approver": approval.approver,
+            "kind": resource.kind, "validation_status": "approved",
+            "resource_sha256": approval.resource_sha256,
+        }
+    return Release.model_validate(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command")
+    catalog = sub.add_parser("catalog", help="Export records, digests and draft criterion cards")
+    catalog.add_argument("--output", type=Path)
+    compiler = sub.add_parser("compile", help="Compile reviewed resources into an existing station release")
+    compiler.add_argument("--release", type=Path, required=True)
+    compiler.add_argument("--approvals", type=Path, required=True)
+    compiler.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        if args.command == "compile":
+            result = compile_release(json.loads(args.release.read_text(encoding="utf-8")),
+                                     json.loads(args.approvals.read_text(encoding="utf-8"))).model_dump()
+        else:
+            result = research_pack()
+        serialized = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        output = getattr(args, "output", None)
+        if output:
+            with output.open("x", encoding="utf-8", newline="\n") as handle:
+                handle.write(serialized)
+        else:
+            print(serialized, end="")
+    except (OSError, ValueError) as error:
+        parser.exit(2, f"Resource preparation failed: {error}\n")
 
 
 if __name__ == "__main__":
-    import json
-
-    print(json.dumps(research_pack(), indent=2, ensure_ascii=False))
+    main()

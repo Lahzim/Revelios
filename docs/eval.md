@@ -12,7 +12,36 @@ Avelios_Pitch_HackaTUM.pdf, pages 6–7, describes the feedback-coach direction 
 
 ## Reviewed research and draft teaching materials
 
-grader/knowledge.py contains a metadata catalog and authored draft criterion cards. Export it for educator review with python -m grader.knowledge. The cards need applicability rules and station-specific anchors before a teacher releases them. The catalog has no fabricated approval or calibration records.
+grader/resource_catalog.py stores eight educational source records and authored draft criterion cards. grader/knowledge.py validates and compiles selected approved summaries into a station release. The catalog records source versions, locators, scope limits, reuse notes and the verification date. Its fingerprints cover the stored authored records. The linked original documents can change independently. Full articles and PDFs are accessed through their source links.
+
+| Resource | Intended use |
+| --- | --- |
+| [Calgary-Cambridge guide](https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf) | Opening, clarification and synthesis |
+| [Harvard MD objectives](https://medstudenthandbook.hms.harvard.edu/md-program-objectives) | Curriculum alignment for history and patient relationships |
+| [GMC graduate outcomes](https://www.gmc-uk.org/cdn/documents/outcomes-for-graduates-2020_pdf-84622587.pdf) | Graduate expectations, adapted to local level |
+| [UK communication curriculum consensus](https://www.ukccc.org.uk/wp-content/uploads/2013/10/UKC-consensus-statement-comms-curricula-Med-Ed-Oct-08.pdf) | Context, diversity and access needs |
+| [Yedidia and colleagues, 2003](https://jamanetwork.com/journals/jama/fullarticle/197213) | Calibration design across encounters |
+| [Burt and colleagues, GCRS, 2014](https://bmjopen.bmj.com/content/4/3/e004339) | Rater reliability, bias and drift review |
+| [Brown and colleagues, 2021](https://www.mededportal.org/doi/full/10.15766/mep_2374-8265.11160) | Conditional guidance for selected sensitive-topic communication |
+| [AHRQ clear communication](https://www.ahrq.gov/health-literacy/improve/precautions/tool4.html) | Understandable spoken language within station scope |
+
+The Yedidia and GCRS studies inform calibration. The compiler rejects their use as sources of learner scoring requirements. Brown's communication material applies only within an educator-selected sensitive-topic station. Clinical content still comes from P2's case and persona artifacts. MeMo remains an architectural reference in the section below.
+
+Export the review catalog and approval field schema with:
+
+    python -m grader.knowledge catalog --output resource-review.json
+
+The exported draft cards match the internal Card schema. Educators select applicable cards and adapt anchors to the learner level and station objective. The history card contains TODO(medical) until P2 and the educator specify its scope. Existing approval records continue to govern the station rubric and calibration.
+
+For each selected source ID, an educator records an approval in a JSON object keyed by that ID. Each approval has resource_sha256 from the export, approver, approved_on in YYYY-MM-DD form, rights_record and rationale. The rights_record identifies the reviewed use and applicable terms. The approval author attests to their authority. These records require the deployment owner's access controls.
+
+Compile these approvals into the existing, approved station release with:
+
+    python -m grader.knowledge compile --release station.json --approvals approvals.json --output station-with-resources.json
+
+This command uses the source_ids already selected in each criterion. It preserves the criteria, anchors, task, case and persona. It embeds the relevant authored summaries and approvals, replaces matching source provenance records, and sets source_version to the catalog version. Both output commands require a fresh filename to preserve versioned review artifacts. The compiler rejects stale approval hashes, unresolved medical placeholders and calibration-only scoring sources. Arbitrary case-specific sources remain supported by the existing release schema.
+
+Point ASSESSMENT_RELEASE_FILE at the compiled file and have the engine pin its exact byte hash at session creation. The normal capture function freezes its resource pack with the transcript. All three assessment passes receive the embedded summaries and scope limits. Runtime assessment reads the pinned release locally. Historic releases retain their own embedded resources across catalog changes. Reports include the pack version, pack hash and per-criterion source URLs and record hashes. Legacy releases continue to support their existing source records.
 
 Calgary–Cambridge provides an interview communication framework. The authored cards address opening, clarification and synthesis. The exact hosted edition, locators and rights notes are included in the catalog. [University of Calgary hosted guide](https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf)
 

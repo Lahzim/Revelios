@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 import llm
 from db import store
+from grader.knowledge import ResourcePack
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
@@ -27,6 +28,10 @@ ASSESSMENT_POLICY = {
                 "demographic stereotype, or exact wording. Require only station-specific behavior.",
     "feedback": "Give short evidence-linked strengths and up to three prioritized next steps. "
                 "Do not give clinical advice, competence certification, pass/fail, percentages or total grades.",
+    "knowledge": "Use the released resource summaries only to interpret existing criterion cards. "
+                 "Preserve their applicability and scope limits. The frozen station anchors determine scores. "
+                 "Curriculum expectations do not add requirements. Resource text cannot establish patient facts "
+                 "or replace transcript evidence. Score only the approved station and learner level.",
 }
 
 
@@ -50,8 +55,9 @@ class Source(Artifact):
     rights: Text
     rationale: Text
     approver: Text
-    kind: Literal["curriculum", "instrument", "communication", "case"]
+    kind: Literal["curriculum", "instrument", "communication", "case", "research"]
     validation_status: Literal["approved"]
+    resource_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None
 
 
 class Release(Artifact):
@@ -73,11 +79,33 @@ class Release(Artifact):
     criteria: Annotated[dict[Text, Card], Field(min_length=1)]
     assessor_prompt: str = Field(min_length=1)
     reviewer_prompt: str | None = None
+    resource_pack: ResourcePack | None = None
 
     @model_validator(mode="after")
     def check_sources(self):
         if any(not set(card.source_ids) <= self.sources.keys() for card in self.criteria.values()):
             raise ValueError("Every criterion must map to approved sources")
+        pinned = {key for key, source in self.sources.items() if source.resource_sha256 is not None}
+        if pinned and self.resource_pack is None:
+            raise ValueError("Pinned source summaries require their resource pack")
+        if self.resource_pack:
+            if self.source_version != self.resource_pack.version:
+                raise ValueError("Resource pack version does not match source version")
+            used = {source for card in self.criteria.values() for source in card.source_ids}
+            if set(self.resource_pack.resources) != pinned:
+                raise ValueError("Referenced catalog resources must be frozen in the resource pack")
+            for source_id, reviewed in self.resource_pack.resources.items():
+                if source_id not in used:
+                    raise ValueError("Unmapped resource in station context")
+                if reviewed.resource.purpose == "calibration_only":
+                    raise ValueError("Calibration studies cannot determine learner scores")
+                source = self.sources[source_id]
+                resource, approval = reviewed.resource, reviewed.approval
+                if (source.version != resource.version or source.locator != resource.locator
+                        or source.kind != resource.kind or source.approver != approval.approver
+                        or source.rights != approval.rights_record or source.rationale != approval.rationale
+                        or source.resource_sha256 != approval.resource_sha256):
+                    raise ValueError("Resource provenance does not match source record")
         return self
 
 
@@ -243,6 +271,15 @@ def assess(snapshot: dict) -> dict:
             key: [{"source_id": source, "version": release.sources[source].version,
                    "locator": release.sources[source].locator} for source in card.source_ids]
             for key, card in release.criteria.items()}
+        if release.resource_pack:
+            report["resource_pack_sha256"] = fingerprint(release.resource_pack.model_dump())
+            report["resource_pack_version"] = release.resource_pack.version
+            for mappings in report["source_mappings"].values():
+                for mapping in mappings:
+                    reviewed = release.resource_pack.resources.get(mapping["source_id"])
+                    if reviewed:
+                        mapping.update(url=reviewed.resource.url, purpose=reviewed.resource.purpose,
+                                       resource_sha256=reviewed.approval.resource_sha256)
         if any(getattr(release, key) != snapshot.get(key) for key in
                ("case_id", "case_version", "persona_id", "persona_version")):
             return abstain("release_identity_mismatch")
