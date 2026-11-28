@@ -1,8 +1,12 @@
 """All database access. Owner: P3. Everyone else calls these functions; nobody writes SQL elsewhere."""
+
 import json
 import os
 import sqlite3
 import threading
+import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +26,24 @@ def _db() -> sqlite3.Connection:
 def init_db() -> None:
     with _lock:
         _db().executescript(_SCHEMA.read_text(encoding="utf-8"))
+        # Existing databases are upgraded in place; legacy values remain unknown.
+        additions = {
+            "sessions": {"patient_name": "TEXT", "patient_age": "INTEGER", "persona_label": "TEXT",
+                         "assessment_stale": "INTEGER NOT NULL DEFAULT 0"},
+            "turns": {"occurred_at": "TEXT", "recorded_at": "TEXT", "source": "TEXT",
+                      "delivery_status": "TEXT", "association_status": "TEXT", "event_id": "TEXT"},
+        }
+        for table, columns in additions.items():
+            present = {row["name"] for row in _db().execute(f"PRAGMA table_info({table})")}
+            for name, kind in columns.items():
+                if name not in present:
+                    _db().execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+        _db().execute("CREATE UNIQUE INDEX IF NOT EXISTS turns_session_event ON turns(session_id, event_id)")
         _db().commit()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _exec(sql: str, args: tuple = ()) -> None:
@@ -37,54 +58,176 @@ def _query(sql: str, args: tuple = ()) -> list[dict[str, Any]]:
 
 
 # --- sessions -----------------------------------------------------------------
-def start_session(session_id: str, student_id: str, case_id: str, persona_id: str, mode: str) -> None:
+def start_session(session_id: str, student_id: str, case_id: str, persona_id: str, mode: str,
+                  patient_name: str | None = None, patient_age: int | None = None,
+                  persona_label: str | None = None) -> None:
     _exec("INSERT OR IGNORE INTO students (id) VALUES (?)", (student_id,))
-    _exec("INSERT INTO sessions (id, student_id, case_id, persona_id, mode) VALUES (?,?,?,?,?)",
-          (session_id, student_id, case_id, persona_id, mode))
+    _exec("INSERT INTO sessions (id, student_id, case_id, persona_id, mode, started_at, patient_name, patient_age, persona_label) VALUES (?,?,?,?,?,?,?,?,?)",
+          (session_id, student_id, case_id, persona_id, mode, _now(), patient_name, patient_age, persona_label))
 
 
 def end_session(session_id: str) -> None:
-    _exec("UPDATE sessions SET ended_at = datetime('now') WHERE id = ?", (session_id,))
+    _exec("UPDATE sessions SET ended_at = COALESCE(ended_at, ?) WHERE id = ?", (_now(), session_id))
 
 
 # --- logging (called by engine, voice, eval) ----------------------------------
-def log_turn(session_id: str, idx: int, role: str, text: str) -> None:
-    _exec("INSERT INTO turns (session_id, idx, role, text) VALUES (?,?,?,?)", (session_id, idx, role, text))
+def log_turn(session_id: str, idx: int | None, role: str, text: str, *, occurred_at: str | None = None,
+             source: str | None = None, delivery_status: str | None = None,
+             association_status: str | None = None, event_id: str | None = None,
+             recovered: bool = False) -> None:
+    with _lock:
+        changed = False
+        previous = _db().execute("SELECT * FROM turns WHERE session_id = ? AND event_id = ?", (session_id, event_id)).fetchone() if event_id else None
+        if previous:
+            if previous["role"] != role:
+                raise ValueError("event_id already belongs to a different speaker")
+            if previous["delivery_status"] == "unverified" and delivery_status in {"unverified", "final", "generated_unverified", "interrupted"} and text.startswith(previous["text"]):
+                if previous["idx"] is not None and idx is not None and previous["idx"] != idx:
+                    raise ValueError("event_id already belongs to a different turn")
+                if previous["idx"] is not None and idx is None:
+                    idx = previous["idx"]
+                    association_status = previous["association_status"]
+                changed = (previous["text"], previous["idx"], previous["delivery_status"], previous["association_status"]) != (text, idx, delivery_status, association_status)
+                if changed:
+                    _db().execute("UPDATE turns SET idx = ?, text = ?, occurred_at = ?, recorded_at = ?, source = ?, delivery_status = ?, association_status = ? WHERE id = ?",
+                                  (idx, text, occurred_at, _now(), source, delivery_status, association_status, previous["id"]))
+            elif delivery_status == "unverified" and previous["text"].startswith(text):
+                pass  # A delayed older draft must never replace the longer version.
+            elif previous["text"] != text:
+                raise ValueError("event_id already belongs to a different transcript")
+            # An identical retry or a stale shorter draft must not replace a finalized record.
+        else:
+            changed = True
+            _db().execute("INSERT INTO turns (session_id, idx, role, text, occurred_at, recorded_at, source, delivery_status, association_status, event_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                          (session_id, idx, role, text, occurred_at, _now(), source, delivery_status, association_status, event_id))
+        if recovered and changed:
+            _db().execute("UPDATE sessions SET assessment_stale = 1 WHERE id = ? AND EXISTS "
+                          "(SELECT 1 FROM assessment_inputs WHERE session_id = ?)", (session_id, session_id))
+        _db().commit()
 
 
 def log_unlock(session_id: str, turn_idx: int, topic: str, fact_id: str | None, stage: str) -> None:
-    _exec("INSERT INTO unlocks (session_id, turn_idx, topic, fact_id, stage) VALUES (?,?,?,?,?)",
-          (session_id, turn_idx, topic, fact_id, stage))
+    _exec(
+        "INSERT INTO unlocks (session_id, turn_idx, topic, fact_id, stage) VALUES (?,?,?,?,?)",
+        (session_id, turn_idx, topic, fact_id, stage),
+    )
 
 
 def log_trust(session_id: str, turn_idx: int, value: float, delta: float, reason: str) -> None:
-    _exec("INSERT INTO trust_events (session_id, turn_idx, value, delta, reason) VALUES (?,?,?,?,?)",
-          (session_id, turn_idx, value, delta, reason))
+    _exec(
+        "INSERT INTO trust_events (session_id, turn_idx, value, delta, reason) VALUES (?,?,?,?,?)",
+        (session_id, turn_idx, value, delta, reason),
+    )
 
 
 def log_flag(session_id: str, turn_idx: int, type_: str, detail: str) -> None:
-    _exec("INSERT INTO flags (session_id, turn_idx, type, detail) VALUES (?,?,?,?)",
-          (session_id, turn_idx, type_, detail))
+    _exec(
+        "INSERT INTO flags (session_id, turn_idx, type, detail) VALUES (?,?,?,?)", (session_id, turn_idx, type_, detail)
+    )
 
 
 def log_latency(session_id: str, turn_idx: int, ms: float, path: str) -> None:
-    _exec("INSERT INTO latency (session_id, turn_idx, ms, path) VALUES (?,?,?,?)",
-          (session_id, turn_idx, ms, path))
+    _exec("INSERT INTO latency (session_id, turn_idx, ms, path) VALUES (?,?,?,?)", (session_id, turn_idx, ms, path))
 
 
-def log_llm_call(session_id: str | None, purpose: str, provider: str, model: str,
-                 input_tokens: int, output_tokens: int, ms: float) -> None:
-    _exec("INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
-          "VALUES (?,?,?,?,?,?,?)", (session_id, purpose, provider, model, input_tokens, output_tokens, ms))
+def log_llm_call(
+    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int, output_tokens: int, ms: float
+) -> None:
+    _exec(
+        "INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (session_id, purpose, provider, model, input_tokens, output_tokens, ms),
+    )
 
 
 def save_report(session_id: str, report: dict) -> None:
     _exec("INSERT OR REPLACE INTO reports (session_id, json) VALUES (?,?)", (session_id, json.dumps(report)))
 
 
+def update_voice_cleanup(session_id: str, status: str) -> None:
+    """Update cleanup without replacing the frozen assessment with a filtered view."""
+    with _lock:
+        conn = _db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
+            if row:
+                report = json.loads(row["json"])
+                report["voice_cleanup"] = status
+                conn.execute("UPDATE reports SET json = ? WHERE session_id = ?", (json.dumps(report), session_id))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+
+def mark_report_incomplete(session_id: str) -> dict | None:
+    """Atomically withhold assessment scores without overwriting concurrent cleanup updates."""
+    with _lock:
+        conn = _db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
+            if row:
+                report = json.loads(row["json"])
+                if report.get("transcript_complete") is not False:
+                    report["transcript_complete"] = False
+                    report["status"] = "unable_to_assess"
+                    report["reason_codes"] = list(dict.fromkeys([*(report.get("reason_codes") or []), "incomplete_transcript"]))
+                    for rating in report.get("criteria", {}).values():
+                        rating.update(status="unable_to_assess", score=None, rationale="Transcript reported incomplete after assessment.",
+                                      question_turn_id=None, evidence=[])
+                    report.update(strengths=[], actions=[], diagnosis_claims=[], feedback="Transcript is incomplete; assessment is unavailable.")
+                    conn.execute("UPDATE reports SET json = ? WHERE session_id = ?", (json.dumps(report), session_id))
+            joined = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
+            conn.commit()
+            return _report_view(dict(joined)) if joined else None
+        except Exception:
+            conn.rollback()
+            raise
+
+
 # --- reads (grader, eval, progress) -------------------------------------------
 def get_turns(session_id: str) -> list[dict]:
-    return _query("SELECT * FROM turns WHERE session_id = ? ORDER BY idx, id", (session_id,))
+    return _query("SELECT * FROM turns WHERE session_id = ? "
+                  "ORDER BY CASE WHEN idx IS NULL THEN 1 ELSE 0 END, idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id", (session_id,))
+
+
+def get_turn_by_event_id(session_id: str, event_id: str) -> dict | None:
+    rows = _query("SELECT * FROM turns WHERE session_id = ? AND event_id = ?", (session_id, event_id))
+    return rows[0] if rows else None
+
+
+def get_conversation_turns(session_id: str) -> list[dict]:
+    # Matched turns retain question/answer order even when transcripts arrive late.
+    # Unmatched fragments are placed approximately by transcript-event receipt time.
+    rows = get_turns(session_id)
+    def timestamp(row: dict) -> str:
+        return row["occurred_at"] or row["recorded_at"] or (row["t"].replace(" ", "T") + "Z")
+    groups: list[list[dict]] = []
+    unmatched = []
+    for row in rows:
+        if row["idx"] is None or row["association_status"] == "unmatched":
+            unmatched.append(row)
+        elif groups and groups[-1][0]["idx"] == row["idx"]:
+            groups[-1].append(row)
+        else:
+            groups.append([row])
+    anchors = [min(timestamp(row) for row in group) for group in groups]
+    buckets: list[list[dict]] = [[] for _ in range(len(groups) + 1)]
+    for row in sorted(unmatched, key=lambda item: (timestamp(item), item["id"])):
+        position = next((i for i, anchor in enumerate(anchors) if timestamp(row) < anchor), len(groups))
+        buckets[position].append(row)
+    result = []
+    for index, group in enumerate(groups):
+        result.extend(buckets[index])
+        result.extend(group)
+    result.extend(buckets[-1])
+    return result
+
+
+def get_student_sessions(student_id: str) -> list[dict]:
+    return _query("SELECT id, case_id, persona_id, persona_label, patient_name, started_at, ended_at FROM sessions WHERE student_id = ? ORDER BY started_at DESC", (student_id,))
 
 
 def get_unlocks(session_id: str) -> list[dict]:
@@ -95,18 +238,123 @@ def get_trust_events(session_id: str) -> list[dict]:
     return _query("SELECT * FROM trust_events WHERE session_id = ? ORDER BY id", (session_id,))
 
 
+def assessment_turns_unreliable(turns: list[dict]) -> bool:
+    return any(
+        turn.get("association_status") != "matched"
+        or turn.get("delivery_status") != "final"
+        or turn.get("source") not in {"typed", "voice"}
+        for turn in turns
+    )
+
+
+def _report_view(row: dict) -> dict:
+    report = json.loads(row["json"])
+    snapshot_raw = row.get("snapshot")
+    try:
+        snapshot = json.loads(snapshot_raw) if snapshot_raw else None
+        turns = snapshot.get("turns") if isinstance(snapshot, dict) else None
+        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(turns)))
+    except (TypeError, ValueError, AttributeError):
+        unreliable = True
+    if row.get("assessment_stale") or unreliable:
+        reason = "transcript_changed_after_assessment" if row.get("assessment_stale") else "unreliable_transcription"
+        report.update(status="unable_to_assess", strengths=[], actions=[], diagnosis_claims=[],
+                      feedback="Transcript evidence is incomplete or unverified; assessment is unavailable.")
+        if row.get("assessment_stale"):
+            report["transcript_complete"] = False
+        report["reason_codes"] = list(dict.fromkeys([*(report.get("reason_codes") or []), reason]))
+        for rating in report.get("criteria", {}).values():
+            rating.update(status="unable_to_assess", score=None, rationale="Transcript evidence is incomplete or unverified.",
+                          question_turn_id=None, evidence=[])
+    return report
+
+
 def get_report(session_id: str) -> dict | None:
-    rows = _query("SELECT json FROM reports WHERE session_id = ?", (session_id,))
-    return json.loads(rows[0]["json"]) if rows else None
+    rows = _query("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,))
+    return _report_view(rows[0]) if rows else None
 
 
 def get_student_reports(student_id: str) -> list[dict]:
-    rows = _query("SELECT r.json FROM reports r JOIN sessions s ON s.id = r.session_id "
-                  "WHERE s.student_id = ? ORDER BY r.t", (student_id,))
-    return [json.loads(r["json"]) for r in rows]
+    rows = _query(
+        "SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE s.student_id = ? ORDER BY r.t",
+        (student_id,),
+    )
+    return [_report_view(r) for r in rows]
 
 
 def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
-    return _query("SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
-                  "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose")
+    return _query(
+        "SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
+        "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose"
+    )
+
+
+def freeze_assessment(session_id: str, context: dict) -> dict:
+    """Close the session and capture the first assessment input in one transaction."""
+    with _lock, _db() as conn:
+        conn.execute("UPDATE sessions SET ended_at = COALESCE(ended_at, datetime('now')) WHERE id = ?", (session_id,))
+        previous = conn.execute("SELECT snapshot FROM assessment_inputs WHERE session_id = ?", (session_id,)).fetchone()
+        if previous:
+            return json.loads(previous["snapshot"])
+        rows = conn.execute(
+            "SELECT id, idx, role, text, t, source, delivery_status, association_status, occurred_at, recorded_at "
+            "FROM turns WHERE session_id = ? "
+            "ORDER BY idx, CASE role WHEN 'student' THEN 0 ELSE 1 END, id",
+            (session_id,),
+        )
+        snapshot = {**context, "session_id": session_id, "turns": [dict(row) for row in rows]}
+        conn.execute("INSERT INTO assessment_inputs VALUES (?,?)", (session_id, json.dumps(snapshot)))
+        return snapshot
+
+
+def publish_assessment(session_id: str, report: dict) -> dict:
+    with _lock, _db() as conn:
+        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
+        row = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
+        return _report_view(dict(row))
+
+
+def log_assessment_stage(session_id: str, stage: str, output: dict) -> None:
+    """Restricted audit record, governed by the same retention policy as transcripts."""
+    _exec(
+        "INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
+        (session_id, stage, json.dumps(output)),
+    )
+
+
+def claim_assessment(session_id: str) -> str | None:
+    """Bound each session to one worker for longer than the three provider timeouts."""
+    token = uuid.uuid4().hex
+    now = time.time()
+    with _lock, _db() as conn:
+        conn.execute("DELETE FROM assessment_leases WHERE session_id = ? AND expires_at < ?", (session_id, now))
+        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 300))
+        return token if cursor.rowcount else None
+
+
+def release_assessment(session_id: str, token: str) -> None:
+    _exec("DELETE FROM assessment_leases WHERE session_id = ? AND token = ?", (session_id, token))
+
+
+def get_assessment_input(session_id: str) -> dict | None:
+    rows = _query("SELECT snapshot FROM assessment_inputs WHERE session_id = ?", (session_id,))
+    return json.loads(rows[0]["snapshot"]) if rows else None
+
+
+def get_session_record(session_id: str) -> dict | None:
+    rows = _query("SELECT * FROM sessions WHERE id = ?", (session_id,))
+    return rows[0] if rows else None
+
+
+def save_reflection(session_id: str, reflection: dict[str, str]) -> None:
+    _exec(
+        "INSERT INTO coaching_reflections(session_id,reflection_json) VALUES (?,?) "
+        "ON CONFLICT(session_id) DO UPDATE SET reflection_json=excluded.reflection_json, updated_at=datetime('now')",
+        (session_id, json.dumps(reflection)),
+    )
+
+
+def get_reflection(session_id: str) -> dict | None:
+    rows = _query("SELECT reflection_json FROM coaching_reflections WHERE session_id = ?", (session_id,))
+    return json.loads(rows[0]["reflection_json"]) if rows else None
