@@ -6,7 +6,19 @@ from pathlib import Path
 from grader.knowledge import Resource
 from grader.resource_catalog import DRAFT_CARDS, SOURCES
 
+PROFILES = ("general", "chest_discomfort", "suspected_heart_attack")
+
 CLINICAL_SOURCES = {
+    "nice_chest_history": {
+        "title": "NICE CG95: Recent-onset chest pain of suspected cardiac origin",
+        "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+        "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+        "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+        "kind": "clinical", "purpose": "clinical_reference",
+        "summary": "Chest-pain history includes location, spread, severity, episode duration and frequency, provoking and relieving factors, associated breathlessness, cardiovascular history and risk factors.",
+        "scope_limits": "Adapt history questions to reported chest discomfort. The referenced section addresses stable chest pain; symptom history alone cannot classify an uncharacterized presentation as stable or establish a cardiac cause.",
+        "rights": "NICE copyright and notice of rights apply. Authored paraphrase and source locator stored.",
+    },
     "nhlbi_heart_attack": {
         "title": "NHLBI Heart Attack Symptoms", "url": "https://www.nhlbi.nih.gov/health/heart-attack/symptoms",
         "version": "Updated 2022-03-24; accessed 2026-11-28", "locator": "What are the symptoms of a heart attack?",
@@ -39,13 +51,23 @@ def build_context(snapshot: dict):
     from grader.assessment import Release
 
     profile = snapshot.get("assessment_profile", "general")
-    if profile not in {"general", "suspected_heart_attack"}:
+    if profile not in PROFILES:
         raise ValueError("Unknown assessment profile")
     selected = ("opening", "clarification", "patient_perspective", "clear_language", "synthesis")
     criteria = {key: dict(DRAFT_CARDS[key]) for key in selected}
     for card in criteria.values():
         card["abstain_when"] += " For an excerpt, withhold absence-based penalties when relevant context may be missing."
-    if profile == "suspected_heart_attack":
+    topics = {}
+    if profile == "chest_discomfort":
+        topics = {
+            "characterization": ("Clarify where the discomfort is, what it feels like and how severe it is.", "nice_chest_history"),
+            "timing": ("Clarify episode duration and frequency in the patient's account.", "nice_chest_history"),
+            "radiation": ("Ask whether discomfort spreads and clarify where.", "nice_chest_history"),
+            "triggers_relief": ("Explore what brings on the discomfort and what relieves it.", "nice_chest_history"),
+            "associated_symptoms": ("Ask about associated symptoms, including breathlessness when relevant.", "nice_chest_history"),
+            "relevant_history": ("Explore relevant cardiovascular history and risk factors, including the disclosed smoking history.", "nice_chest_history"),
+        }
+    elif profile == "suspected_heart_attack":
         topics = {
             "chest_discomfort": ("Explore the character and time course of chest discomfort.", "aha_heart_attack"),
             "radiation": ("Ask whether discomfort spreads and clarify its location.", "nhlbi_heart_attack"),
@@ -53,16 +75,20 @@ def build_context(snapshot: dict):
             "associated_symptoms": ("Explore relevant associated features such as sweating, nausea or light-headedness.", "nhlbi_heart_attack"),
             "reasoning": ("Link earlier elicited information to a tentative hypothesis while acknowledging diagnostic uncertainty.", "nhs_heart_attack"),
         }
-        for key, (observable, source) in topics.items():
-            criteria["clinical_" + key] = {
-                "scope": key.replace("_", " ").capitalize(), "observable": observable,
-                "applicability": "Source-backed suspected-heart-attack history practice, within the transcript's available context.",
-                "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
-                "allow_na": False, "anchors": ["Inquiry or reasoning absent in a complete interview",
-                    "Relevant inquiry or reasoning attempted with limited follow-through",
-                    "Relevant inquiry clarified, or a tentative hypothesis supported by earlier elicited evidence"],
-                "source_ids": [source],
-            }
+    for key, (observable, source) in topics.items():
+        criteria["clinical_" + key] = {
+            "scope": key.replace("_", " ").capitalize(), "observable": observable,
+            "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+            "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+            "allow_na": False, "anchors": ["Relevant inquiry absent in a complete interview",
+                "Relevant inquiry attempted with limited follow-through", "Relevant inquiry clarified through follow-up"],
+            "source_ids": [source],
+        }
+    if "clinical_reasoning" in criteria:
+        criteria["clinical_reasoning"]["anchors"] = [
+            "No supported reasoning in a complete interview", "A tentative explanation with limited supporting evidence",
+            "A tentative hypothesis linked to earlier elicited evidence with uncertainty acknowledged",
+        ]
     ids = {source for card in criteria.values() for source in card["source_ids"]}
     catalog = {**SOURCES, **CLINICAL_SOURCES}
     references = {key: Resource.model_validate(catalog[key]) for key in ids}
@@ -73,8 +99,8 @@ def build_context(snapshot: dict):
     } for key, resource in references.items()}
     return Release(
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
-        assessment_scope="conversation", rubric_version="automatic-flow-1-" + profile,
-        source_version="source-backed-2026-11-28", prompt_version="automatic-flow-1",
+        assessment_scope="conversation", rubric_version="automatic-flow-2-" + profile,
+        source_version="source-backed-2026-11-28.2", prompt_version="automatic-flow-2",
         objective="Assess observable question flow and communication using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript", facts_and_disclosure=[],
@@ -93,8 +119,8 @@ transcript_complete=null means completion is unknown. For excerpts, cite observe
 on claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.
 List every diagnostic statement in diagnosis_claims. For a supported_hypothesis, cite both earlier student
 inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
-The suspected-heart-attack profile is a learning target and does not identify this patient's disease.
-Absence of symptoms alone cannot rule it out. Clinical certainty requires evidence beyond this interview.
+A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.
+Interpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.
 """,
     )
 
@@ -118,7 +144,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--profile", choices=["general", "suspected_heart_attack"], default="general")
+    parser.add_argument("--profile", choices=PROFILES)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--confirm", action="store_true")
     parser.add_argument("--runs", type=int, choices=[1])
@@ -128,7 +154,7 @@ def main():
     from dotenv import load_dotenv
     load_dotenv()
     snapshot = json.loads(args.input.read_text(encoding="utf-8"))
-    prepared = prepare(snapshot, args.profile)
+    prepared = prepare(snapshot, args.profile or snapshot.get("assessment_profile", "general"))
     with args.output.open("x", encoding="utf-8") as handle:
         result = prepared
         if not args.prepare_only:
