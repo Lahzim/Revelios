@@ -44,7 +44,9 @@ def test_conversation_survives_restart_and_preserves_fragments(tmp_path, monkeyp
         assert conversation['session']['student']['id'] == 'learner-42'
         assert conversation['session']['patient']['name'] == 'James Carter'
         assert conversation['session']['patient']['age'] == 61
-        assert conversation['session']['patient']['persona_id'] == 'anxious'
+        assert 'persona_id' not in conversation['session']['patient']
+        assert 'persona_label' not in conversation['session']['patient']
+        assert store.get_session_record(sid)['persona_id'] == 'anxious'
         assert conversation['session']['transcript_complete'] is False
         assert conversation['session']['ended_at'].endswith('Z')
         assert [m['text'] for m in conversation['messages']] == ['Name?', 'James.', 'A partial response']

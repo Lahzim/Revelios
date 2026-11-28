@@ -16,6 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 _SESSIONS: dict[str, dict[str, Any]] = {}
 _QUEUES: dict[str, list[tuple[asyncio.Queue, asyncio.AbstractEventLoop]]] = {}
 PERSONAS = {
+    "patient_01": ("reserved.json", "cedar"),
+    "patient_02": ("anxious.json", "cedar"),
+    "patient_03": ("friendly.json", "cedar"),
+    "patient_04": ("skeptical.json", "cedar"),
     "reserved": ("reserved.json", "cedar"),
     "anxious": ("anxious.json", "cedar"),
     "friendly": ("friendly.json", "cedar"),

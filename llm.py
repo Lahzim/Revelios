@@ -11,6 +11,8 @@ import json
 import logging
 import os
 import re
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -52,6 +54,76 @@ def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
+def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
+                     model: str | None, temperature: float, max_tokens: int) -> str:
+    """Call Bedrock through the installed AWS CLI using a private temporary request file."""
+    model = model or os.getenv("BEDROCK_PATIENT_MODEL", "eu.anthropic.claude-haiku-5-5")
+    region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "eu-central-1"
+    system, history = [], []
+    for message in messages:
+        role, content = message.get("role"), message.get("content")
+        if not isinstance(content, str):
+            raise ModelError("Invalid text message for Bedrock patient.")
+        if role == "system":
+            system.append({"text": content})
+        elif role in ("user", "assistant"):
+            history.append({"role": role, "content": [{"text": content}]})
+        else:
+            raise ModelError("Unsupported message role for Bedrock patient.")
+    if not history or history[-1]["role"] != "user":
+        raise ModelError("Bedrock patient requires a student question.")
+    payload = {"modelId": model, "system": system, "messages": history,
+               "inferenceConfig": {"maxTokens": max_tokens},
+               "additionalModelRequestFields": {"thinking": {"type": "disabled"}}}
+    env = {**os.environ, "AWS_MAX_ATTEMPTS": "1", "AWS_PAGER": ""}
+    started = time.perf_counter()
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json") as request_file:
+            json.dump(payload, request_file)
+            request_file.flush()
+            process = subprocess.run(
+                ["aws", "bedrock-runtime", "converse", "--region", region, "--output", "json",
+                 "--no-cli-pager", "--cli-input-json", "file://" + request_file.name],
+                text=True, capture_output=True, timeout=65, env=env, check=False)
+    except FileNotFoundError as exc:
+        raise ModelError("AWS CLI is not installed or not on the server PATH.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ModelError("Bedrock request timed out. Check connectivity and retry.") from exc
+    if process.returncode:
+        # Do not expose CLI stderr: it may contain request or credential details.
+        error = process.stderr or ""
+        if "AccessDenied" in error or "AccessDeniedException" in error:
+            message = "AWS denied Bedrock access. Check the account's model access and IAM permissions."
+        elif "NoCredentials" in error or "Unable to locate credentials" in error:
+            message = "AWS credentials were not found by the backend. Check the WSL AWS profile."
+        elif "Throttling" in error:
+            message = "AWS Bedrock throttled the request. Retry later."
+        elif "ExpiredToken" in error or "UnrecognizedClient" in error or "InvalidSignature" in error:
+            message = "AWS rejected the credentials. Check or refresh the WSL AWS profile."
+        elif "ValidationException" in error:
+            message = "AWS rejected the Bedrock request configuration (ValidationException)."
+        elif "ResourceNotFoundException" in error:
+            message = "AWS could not find the Bedrock model or inference profile (ResourceNotFoundException)."
+        else:
+            message = "AWS Bedrock request failed. Check the server configuration and AWS model access."
+        code = re.search(r"An error occurred \(([A-Za-z][A-Za-z0-9_]{0,79})\)", error)
+        logging.getLogger(__name__).warning("Bedrock patient request failed (CLI exit %s, AWS code %s)", process.returncode, code.group(1) if code else "unknown")
+        raise ModelError(message)
+    try:
+        result = json.loads(process.stdout)
+        blocks = result["output"]["message"]["content"]
+        text = "".join(block.get("text", "") for block in blocks if isinstance(block, dict))
+        usage = result.get("usage", {})
+        store.log_llm_call(session_id, "patient", "bedrock", model,
+                           usage.get("inputTokens", 0) or 0, usage.get("outputTokens", 0) or 0,
+                           (time.perf_counter() - started) * 1000)
+        if result.get("stopReason") != "end_turn" or not text.strip():
+            raise ModelError("Bedrock returned an incomplete patient response.")
+        return text
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ModelError("Bedrock returned an invalid patient response.") from exc
+
+
 def complete(
     messages: list[dict[str, str]],
     *,
@@ -71,6 +143,14 @@ def complete(
         store.log_llm_call(session_id, purpose, "mock", "mock", 0, 0, 0.0)
         return text
 
+    patient_provider = os.getenv("PATIENT_LLM_PROVIDER", "bedrock").lower()
+    if purpose == "patient" and patient_provider == "bedrock":
+        if json_mode:
+            raise ModelError("JSON mode is not supported for the Bedrock patient path.")
+        return _bedrock_patient(messages, session_id=session_id, model=model,
+                                temperature=temperature, max_tokens=max_tokens)
+    if purpose == "patient" and patient_provider != "default":
+        raise ModelError("Unknown PATIENT_LLM_PROVIDER. Use bedrock or default.")
     client, provider = _get_client()
     model = model or _default_model(provider)
     kwargs: dict[str, Any] = {
@@ -115,7 +195,7 @@ def text_model() -> tuple[str, str]:
 
 
 LOG = logging.getLogger("medlearn.llm")
-MODEL = "gpt-realtime-2.1"
+MODEL = os.getenv("OPENAI_REALTIME_MODEL") or "gpt-realtime-2.1-mini"
 
 
 class RealtimeBenchmark:
@@ -177,6 +257,31 @@ class RealtimeBenchmark:
 
 class ModelError(Exception):
     pass
+
+
+def create_live_transcription_secret():
+    """Create a short-lived credential for a separate live transcription session."""
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise ModelError("OPENAI_API_KEY is missing from .env or the environment.")
+    from openai import OpenAI
+    try:
+        client = OpenAI(api_key=key, timeout=15.0, max_retries=0)
+        result = client.realtime.client_secrets.create(
+            expires_after={"anchor": "created_at", "seconds": 60},
+            session={"type": "transcription", "audio": {"input": {
+                "transcription": {"model": "gpt-live-transcribe", "languages": ["en"], "delay": "low"},
+                "turn_detection": None,
+            }}},
+        )
+        if not result.value:
+            raise ModelError("Live transcription credential was not returned.")
+        return result.value
+    except ModelError:
+        raise
+    except Exception as exc:
+        LOG.warning("Live transcription credential request failed: %s", type(exc).__name__)
+        raise ModelError("Could not start live captions. Check model access and server logs.") from exc
 
 
 def create_call(sdp, instructions, voice, *, include_call_id=False):
@@ -255,6 +360,10 @@ def hangup_call(call_id):
     try:
         with urllib.request.urlopen(request, timeout=10):
             return True
+    except urllib.error.HTTPError as exc:
+        LOG.warning("Realtime hangup failed: HTTP %s; request_id=%s", exc.code,
+                    exc.headers.get("x-request-id", "unknown") if exc.headers else "unknown")
+        return False
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         LOG.warning("Realtime hangup failed: %s", type(exc).__name__)
         return False

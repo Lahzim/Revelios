@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 LOG = logging.getLogger("medlearn")
 PERSONAS = {name: ROOT / "personas" / f"{name}.json" for name in ("reserved", "anxious", "friendly", "skeptical")}
+PERSONAS.update({"patient_01": PERSONAS["reserved"], "patient_02": PERSONAS["anxious"], "patient_03": PERSONAS["friendly"], "patient_04": PERSONAS["skeptical"]})
 SESSIONS = {}
 SESSION_LOCK = threading.Lock()
 

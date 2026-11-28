@@ -7,7 +7,7 @@ export const ROUTES = ['home', 'login', 'profile', 'choose', 'practise', 'finish
 export type Route = (typeof ROUTES)[number]
 
 // Shows the small route nav on every screen. Turn off before the demo (it always shows on "kit").
-export const DEV_NAV = true
+export const DEV_NAV = false
 
 function read(): Route {
   const h = window.location.hash.slice(1)
