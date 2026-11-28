@@ -78,3 +78,8 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
         return json.loads(raw)
     except json.JSONDecodeError:
         return {"_parse_error": True, "raw": raw}
+
+
+def text_model() -> tuple[str, str]:
+    provider = os.getenv("LLM_PROVIDER", "openai").lower()
+    return provider, _default_model(provider)

@@ -110,3 +110,23 @@ def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query("SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
                   "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose")
+
+
+def freeze_assessment(session_id: str, context: dict) -> dict:
+    """Close the session and capture the first assessment input in one transaction."""
+    with _lock, _db() as conn:
+        conn.execute("UPDATE sessions SET ended_at = COALESCE(ended_at, datetime('now')) WHERE id = ?", (session_id,))
+        previous = conn.execute("SELECT snapshot FROM assessment_inputs WHERE session_id = ?", (session_id,)).fetchone()
+        if previous:
+            return json.loads(previous["snapshot"])
+        rows = conn.execute("SELECT id, idx, role, text, t FROM turns WHERE session_id = ? ORDER BY id", (session_id,))
+        snapshot = {**context, "session_id": session_id, "turns": [dict(row) for row in rows]}
+        conn.execute("INSERT INTO assessment_inputs VALUES (?,?)", (session_id, json.dumps(snapshot)))
+        return snapshot
+
+
+def publish_assessment(session_id: str, report: dict) -> dict:
+    with _lock, _db() as conn:
+        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
+        row = conn.execute("SELECT json FROM reports WHERE session_id = ?", (session_id,)).fetchone()
+        return json.loads(row["json"])

@@ -93,3 +93,8 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   results_json TEXT,
   t TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS assessment_inputs (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id),
+  snapshot TEXT NOT NULL
+);
