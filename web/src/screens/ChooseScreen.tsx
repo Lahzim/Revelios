@@ -17,6 +17,10 @@ export default function ChooseScreen() {
   const chosen = PILE[si]
   const playable = !!chosen
 
+  const pick = (mode: 'voice' | 'text') => {
+    if (chosen) saveSelection({ persona: chosen.id, studentId: localStudentId(), accessToken: '', mode })
+  }
+
   // Pile pose per folder, same maths as the design.
   const pose = (i: number, id: string, locked: boolean) => {
     const off = i - (n - 1) / 2
@@ -78,11 +82,14 @@ export default function ChooseScreen() {
         <p aria-live="polite" className="m-0 text-[15px] text-ink-secondary">
           {footer}
         </p>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <Button variant="secondary" className="min-h-[46px]!" onClick={() => setSelected(null)}>
             Back to the pile
           </Button>
-          <Button to="practise" disabled={!playable} onClick={() => { if (chosen) saveSelection({ persona: chosen.id, studentId: localStudentId(), accessToken: '', mode: 'voice' }) }} className="min-h-[46px]! px-[22px]!">
+          <Button variant="secondary" to="practise" disabled={!playable} onClick={() => pick('text')} className="min-h-[46px]!">
+            Use text mode
+          </Button>
+          <Button to="practise" disabled={!playable} onClick={() => pick('voice')} className="min-h-[46px]! px-[22px]!">
             Call the patient in →
           </Button>
         </div>
