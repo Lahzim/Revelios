@@ -95,7 +95,7 @@ def create_call(sdp, instructions, voice):
     session = {"type": "realtime", "model": MODEL, "instructions": instructions,
         "output_modalities": ["audio"],
         "audio": {"input": {"transcription": {"model": "gpt-4o-mini-transcribe", "language": "en"},
-                             "turn_detection": {"type": "semantic_vad", "eagerness": "medium", "create_response": True, "interrupt_response": True}},
+                             "turn_detection": {"type": "semantic_vad", "eagerness": "high", "create_response": True, "interrupt_response": True}},
                   "output": {"voice": voice}}}
     boundary = "medlearn-" + uuid.uuid4().hex
     parts = []
