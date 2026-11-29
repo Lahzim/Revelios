@@ -2,8 +2,6 @@ import type { SessionUnlock, TranscriptLine } from '../types'
 
 // D-Practise conversation, verbatim. role "student" = the user (shown as "You"), "patient" = Klaus.
 
-export const STUDENT = { name: 'Lena', year: 3 }
-
 export const TRANSCRIPT: TranscriptLine[] = [
   { role: 'student', text: 'Hello, I’m Lena, a medical student. What brings you in today?', t: '00:02' },
   { role: 'patient', text: 'Honestly, it’s probably nothing. My wife made me come.', t: '00:07' },
