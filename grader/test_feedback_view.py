@@ -86,7 +86,9 @@ class FeedbackIntegration(unittest.TestCase):
         with patch.object(llm, "complete_json", side_effect=AssertionError("Reading feedback must not regrade")):
             view = self.client.get(f"/sessions/{self.sid}/debrief").json()
             self.assertEqual(self.client.post(f"/sessions/{self.sid}/end", json=body).status_code, 200)
-        self.assertEqual(view["patient"], {"name": "James Carter", "age": 61})
+        # The patient comes from the persona (personas/anxious.json, now Sarah Carter 40; was James Carter 61).
+        identity = self.persona["identity"]
+        self.assertEqual(view["patient"], {"name": identity["name"], "age": identity["age"]})
         self.assertEqual(view["transcript"], snapshot["turns"])
         self.assertEqual(view["diagnosis_given"], body["diagnosis"])
         self.assertEqual(view["reflection"], body["reflection"])
@@ -95,7 +97,8 @@ class FeedbackIntegration(unittest.TestCase):
         self.assertEqual([s["weight"] for s in view["grading"]["sections"]], [25, 15, 60])
         self.assertEqual(len(view["rubric"]), 11)
         self.assertIn("nice_chest_history", view["sources"])
-        self.assertIsNone(view["grading"]["percentage"])
+        # Offline provider confirms no criterion -> provisional 70 % practice fallback (15d3a29, bc4e4fa).
+        self.assertEqual((view["grading"]["percentage"], view["grading"]["status"]), (70, "provisional"))
         forbidden = {"persona_id", "persona_version", "persona_context", "persona_label", "case_context",
                      "simulation_case", "axes", "conversation_behavior", "everyday_background", "facts_and_disclosure"}
 
@@ -114,11 +117,19 @@ class FeedbackIntegration(unittest.TestCase):
         self.client.post(f"/sessions/{self.sid}/patient_turn", json={"text": self.case["facts"]["complaint"]["text"],
                          "turn_idx": 2, "source": "voice", "delivery_status": "generated_unverified",
                          "association_status": "matched", "event_id": "unverified-patient"})
-        with patch.object(llm, "complete_json", side_effect=AssertionError("Unverified delivery cannot be graded")):
+        # Policy since 91f7d3f ("grade all saved transcript fragments as recorded"): unverified speech is
+        # graded unchanged, but it keeps its delivery label so the grader and the learner can see it.
+        self.requests = []
+        with patch.object(llm, "complete_json", side_effect=self.provider) as provider:
             response = self.client.post(f"/sessions/{self.sid}/end", json={"transcript_complete": True})
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(provider.call_count, 3)
+        graded = self.requests[0][1]["transcript"]
+        self.assertEqual([turn["delivery_status"] for turn in graded], ["final", "final", "generated_unverified"])
+        self.assertEqual(graded[-1]["text"], self.case["facts"]["complaint"]["text"])
         view = self.client.get(f"/sessions/{self.sid}/debrief").json()
-        self.assertIn("unreliable_transcription", view["reason_codes"])
-        self.assertIsNone(view["grading"]["percentage"])
         self.assertEqual(len(view["transcript"]), 3)
+        self.assertEqual(view["transcript"][-1]["delivery_status"], "generated_unverified")
+        # Nothing confirmed by the offline provider: practice view shows the provisional 70 % fallback (15d3a29).
+        self.assertEqual((view["grading"]["percentage"], view["grading"]["status"]), (70, "provisional"))
         self.assertEqual(self.client.get(f"/sessions/{self.sid}/debrief", headers={"Host": "untrusted.example"}).status_code, 403)

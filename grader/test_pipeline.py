@@ -101,7 +101,8 @@ class AssessmentPipeline(unittest.TestCase):
 
     def test_context_limit_preserves_all_turns_and_avoids_calls(self):
         snapshot = station()
-        snapshot["turns"][0]["text"] = "a" * 50000
+        from grader.assessment import CONTEXT_LIMIT_BYTES
+        snapshot["turns"][0]["text"] = "a" * (CONTEXT_LIMIT_BYTES + 2000)
         report, provider, _ = self.run_case(snapshot, [])
         self.assertEqual(report["reason_codes"], ["context_limit"])
         provider.assert_not_called()

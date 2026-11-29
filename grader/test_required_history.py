@@ -44,7 +44,9 @@ class RequiredHistory(unittest.TestCase):
                     self.assertEqual(reference, {"$ref": "#/$defs/RequiredRating"})
 
     def test_patient_only_unverified_turns_do_not_prevent_assessing_student_inquiry(self):
-        unverified = [turn for turn in self.snapshot["turns"] if turn.get("transcription_quality")]
+        # Since 91f7d3f every turn carries a quality label ("not_provided" for ordinary turns).
+        unverified = [turn for turn in self.snapshot["turns"]
+                      if turn.get("transcription_quality") == "interrupted_or_unverified"]
         self.assertTrue(unverified)
         self.assertTrue(all(turn["role"] == "patient" for turn in unverified))
         choices = self.schema()["$defs"]["RequiredRating"]["anyOf"]
@@ -77,7 +79,9 @@ class RequiredHistory(unittest.TestCase):
         original = replies[1]["criteria"]["clinical_timing"]
         self.assertNotEqual(observed["rationale"], original["rationale"])
         self.assertEqual(observed["score"], original["score"])
-        self.assertEqual(observed["evidence"], original["evidence"])
+        # Canonical findings put the student's question first, then the patient's answer (case ratings need
+        # student quotations in evidence); the quotes themselves are passed on unchanged.
+        self.assertEqual(observed["evidence"], original["student_evidence"] + original["evidence"])
         self.assertIn("clinical_timing", reviewer["station"]["criteria"])
         self.assertEqual(reviewer["transcript_complete"], True)
 

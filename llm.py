@@ -1,10 +1,15 @@
-"""The ONLY place that calls a text LLM. Owner: P3. Everyone calls `complete()` or `complete_json()`.
+"""The ONLY place that calls a TEXT LLM. Owner: P3. Everyone calls `complete()` or `complete_json()`.
 
-Provider is chosen in .env (LLM_PROVIDER=openai | openrouter). Every call is logged with tokens and
-duration (db.llm_calls) so we can watch the shared key budget.
-With MOCK=1 nothing goes over the network: a canned answer is returned.
+- Provider from .env: LLM_PROVIDER=openai | openrouter | grok (all OpenAI-compatible APIs).
+  grok was added by Cursor: text eval/grader/sim students only; voice stays on the OpenAI Realtime key.
+- Every call is logged (purpose, provider, model, tokens, duration, estimated cost if prices are set) in
+  db.llm_calls, so we can watch the shared key budget. Prompt and answer text are never logged here.
+- Timeouts and bounded retries come from the OpenAI client (LLM_TIMEOUT_S default 60, LLM_MAX_RETRIES default 0,
+  as on main, so 3 grader calls stay inside the 300 s assessment lease).
+- MOCK=1: no network, canned answer (same convention as the routers: MOCK unset means real).
 
-The standalone prototype also uses create_call() for Realtime voice session setup.
+The Realtime voice functions at the bottom (create_call, hangup_call) were added by Hazem on main and are
+kept unchanged here; moving them to voice/ is an open team decision.
 """
 
 import json
@@ -24,13 +29,36 @@ from typing import Any
 
 from db import store
 
+_TLOG = logging.getLogger("bedside.llm.text")
+
+PURPOSES = {"patient", "rater", "grader", "sim_student", "checker", "extractor", "labeler"}
+
+
+class LLMError(Exception):
+    """A text-LLM call failed after the client's own retries. The message is safe to show (no secrets)."""
+
+
+class MissingKeyError(LLMError, KeyError):
+    """No API key configured. Also a KeyError, as on main (os.environ[...] raised KeyError there), so the
+    grader keeps classifying it the same way."""
+
+    def __str__(self) -> str:  # KeyError would quote the message
+        return str(self.args[0]) if self.args else ""
+
+
+class IncompleteResponse(LLMError, ValueError):
+    """The model stopped early (finish_reason != "stop"). Also a ValueError, as on main."""
+
+
 _client = None
-_provider = None
+_client_key: tuple | None = None
+_provider = None  # main: provider of the cached client (reset by reload_text_configuration)
 _client_lock = threading.RLock()
 
 
-class IncompleteResponseError(ValueError):
-    """A provider stopped generation; incomplete text must never become grading JSON."""
+class IncompleteResponseError(IncompleteResponse):
+    """A provider stopped generation; incomplete text must never become grading JSON.
+    (main's class; also an LLMError and a ValueError via IncompleteResponse.)"""
 
     def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int | None, content: str = ""):
         super().__init__("Incomplete model response")
@@ -50,31 +78,56 @@ class IncompleteResponseError(ValueError):
         return self._audit
 
 
-def _get_client():
-    global _client, _provider
-    with _client_lock:
-        provider = os.getenv("LLM_PROVIDER", "openai").lower()
-        if _client is None or provider != _provider:
-            from openai import OpenAI
+def _mock() -> bool:
+    return os.getenv("MOCK", "0") == "1"
 
-            if provider == "openrouter":
-                _client = OpenAI(
-                    api_key=os.environ["OPENROUTER_API_KEY"],
-                    base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-                )
-            elif provider == "openai":
-                _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-            else:
-                raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
-            _provider = provider
-        return _client, provider
+
+def _provider_name() -> str:
+    p = os.getenv("LLM_PROVIDER", "openai").strip().lower()
+    if p not in ("openai", "openrouter", "grok"):
+        raise LLMError(f"Unknown LLM_PROVIDER '{p}' (use openai, openrouter or grok).")
+    return p
+
+
+def _get_client(http_client=None):
+    """Create (or reuse) the client. `http_client` is only for tests (fake transport, no network)."""
+    with _client_lock:
+        return _get_client_locked(http_client)
+
+
+def _get_client_locked(http_client=None):
+    global _client, _client_key, _provider
+    provider = _provider_name()
+    timeout = float(os.getenv("LLM_TIMEOUT_S", "60"))  # main: 60 s
+    retries = int(os.getenv("LLM_MAX_RETRIES", "0"))  # main: no retries (assessment lease 300 s)
+    key = (provider, timeout, retries, id(http_client))
+    if _client is None or key != _client_key:
+        from openai import OpenAI
+
+        kwargs: dict[str, Any] = {"timeout": timeout, "max_retries": retries}
+        if http_client is not None:
+            kwargs["http_client"] = http_client
+        if provider == "openrouter":
+            api_key = os.getenv("OPENROUTER_API_KEY")
+            kwargs["base_url"] = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+        elif provider == "grok":
+            api_key = os.getenv("GROK_API_KEY")
+            kwargs["base_url"] = os.getenv("GROK_BASE_URL", "https://api.x.ai/v1")
+        else:
+            api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise MissingKeyError(f"No API key for provider '{provider}' in .env.")
+        _client = OpenAI(api_key=api_key, **kwargs)
+        _client_key = key
+        _provider = provider
+    return _client, provider
 
 
 def reload_text_configuration() -> None:
     """Explicit local setup action. Reload only provider settings from the project .env."""
     from dotenv import dotenv_values
 
-    global _client, _provider
+    global _client, _client_key, _provider
     values = dotenv_values(Path(__file__).resolve().parent / ".env")
     names = (
         "LLM_PROVIDER",
@@ -83,23 +136,34 @@ def reload_text_configuration() -> None:
         "OPENROUTER_BASE_URL",
         "OPENAI_TEXT_MODEL",
         "OPENROUTER_TEXT_MODEL",
+        "GROK_API_KEY",
+        "GROK_BASE_URL",
+        "GROK_TEXT_MODEL",
     )
     with _client_lock:
         for name in names:
             if name in values:
                 os.environ[name] = values[name] or ""
         _client = None
+        _client_key = None
         _provider = None
 
 
 def _default_model(provider: str) -> str:
     if provider == "openrouter":
         return os.getenv("OPENROUTER_TEXT_MODEL", "openai/gpt-4o-mini")
+    if provider == "grok":
+        return os.getenv("GROK_TEXT_MODEL", "grok-4-fast")  # Cursor's default; not verified against xAI
     return os.getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini")
 
 
-def _mock() -> bool:
-    return os.getenv("MOCK", "0") == "1"
+def estimate_cost(input_tokens: int, output_tokens: int) -> float | None:
+    """USD estimate from LLM_PRICE_IN_PER_M / LLM_PRICE_OUT_PER_M (prices per 1M tokens). None if not set:
+    we never guess prices."""
+    pin, pout = os.getenv("LLM_PRICE_IN_PER_M"), os.getenv("LLM_PRICE_OUT_PER_M")
+    if not pin or not pout:
+        return None
+    return round(input_tokens / 1e6 * float(pin) + output_tokens / 1e6 * float(pout), 6)
 
 
 def _guarded_stream(response, *, purpose, session_id, provider, model, max_tokens, request_timeout, started):
@@ -237,11 +301,14 @@ def complete(
     response_schema: dict | None = None,
     request_timeout: float = 60.0,
     stream_guard: bool = False,
+    _http_client=None,
 ) -> str:
     """Return the assistant text.
 
-    `purpose` is required: patient | rater | grader | sim_student | checker | extractor.
+    `purpose` is required, one of PURPOSES. Raises LLMError on failure (after the client's retries).
     """
+    if purpose not in PURPOSES:
+        raise ValueError(f"purpose must be one of {sorted(PURPOSES)}")
     if _mock():
         text = json.dumps({"mock": True}) if json_mode else "[mock] Honestly, it's probably nothing."
         store.log_llm_call(session_id, purpose, "mock", "mock", 0, 0, 0.0)
@@ -255,7 +322,7 @@ def complete(
                                 temperature=temperature, max_tokens=max_tokens)
     if purpose == "patient" and patient_provider != "default":
         raise ModelError("Unknown PATIENT_LLM_PROVIDER. Use bedrock or default.")
-    client, provider = _get_client()
+    client, provider = _get_client(_http_client)
     model = model or _default_model(provider)
     kwargs: dict[str, Any] = {
         "model": model,
@@ -271,8 +338,12 @@ def complete(
     elif json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
+    import openai
+
     t0 = time.perf_counter()
+    retries = int(os.getenv("LLM_MAX_RETRIES", "0"))
     if stream_guard:
+        # main's grader path: provider errors stay raw, the grader classifies them by type and status.
         response = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(
             **kwargs, stream=True, stream_options={"include_usage": True},
         )
@@ -280,18 +351,30 @@ def complete(
             response, purpose=purpose, session_id=session_id, provider=provider, model=model,
             max_tokens=max_tokens, request_timeout=request_timeout, started=t0,
         )
-    resp = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(**kwargs)
+    try:
+        resp = client.with_options(timeout=request_timeout, max_retries=retries).chat.completions.create(**kwargs)
+    except openai.APITimeoutError as exc:
+        _TLOG.warning("LLM timeout purpose=%s provider=%s model=%s", purpose, provider, model)
+        raise LLMError("The language model timed out. Try again.") from exc
+    except openai.RateLimitError as exc:
+        _TLOG.warning("LLM rate limit purpose=%s provider=%s", purpose, provider)
+        raise LLMError("Rate limit or quota reached on the shared key.") from exc
+    except openai.APIStatusError as exc:
+        _TLOG.warning("LLM HTTP %s purpose=%s provider=%s model=%s", exc.status_code, purpose, provider, model)
+        raise LLMError(f"Language model request failed (HTTP {exc.status_code}).") from exc
+    except openai.APIConnectionError as exc:
+        _TLOG.warning("LLM connection error purpose=%s provider=%s", purpose, provider)
+        raise LLMError("Could not reach the language model. Check the network.") from exc
     ms = (time.perf_counter() - t0) * 1000
+
     usage = getattr(resp, "usage", None)
-    store.log_llm_call(
-        session_id,
-        purpose,
-        provider,
-        getattr(resp, "model", model),
-        getattr(usage, "prompt_tokens", 0) or 0,
-        getattr(usage, "completion_tokens", 0) or 0,
-        ms,
-    )
+    tin = getattr(usage, "prompt_tokens", 0) or 0
+    tout = getattr(usage, "completion_tokens", 0) or 0
+    # Log the model the provider actually served (main), plus our cost estimate.
+    store.log_llm_call(session_id, purpose, provider, getattr(resp, "model", None) or model, tin, tout, ms,
+                       estimate_cost(tin, tout))
+    if not resp.choices:
+        raise LLMError("The language model returned no answer.")
     if resp.choices[0].finish_reason != "stop":
         raise IncompleteResponseError(
             resp.choices[0].finish_reason, max_tokens, getattr(usage, "completion_tokens", 0) or 0,
@@ -311,12 +394,13 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
 
 def text_model() -> tuple[str, str]:
     with _client_lock:
-        provider = os.getenv("LLM_PROVIDER", "openai").lower()
+        provider = _provider_name()
         return provider, _default_model(provider)
 
 
+# --- Realtime voice (added on main by Hazem, kept verbatim) ---------------------------------------
 LOG = logging.getLogger("medlearn.llm")
-MODEL = os.getenv("OPENAI_REALTIME_MODEL") or "gpt-realtime-2.1-mini"
+MODEL = os.getenv("OPENAI_REALTIME_MODEL") or "gpt-realtime-2.1"
 
 
 class RealtimeBenchmark:

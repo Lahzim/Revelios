@@ -49,3 +49,14 @@ def test_unavailable_assessment_defaults_to_70_only_in_the_practice_view(with_ru
     assert grade["criterion_percentages"] == {}
     assert summarize(snapshot, report)["percentage"] is None
     assert summarize(snapshot, {**report, "mock": True}, practice_grade=True)["percentage"] is None
+
+
+@pytest.mark.parametrize("turns", [[], [{"role": "patient", "text": "Hello."}], [{"role": "student", "text": "  "}]])
+def test_no_default_grade_when_the_student_said_nothing(turns):
+    """A failed start or an interview ended at once must not show a 70 % ring."""
+    snapshot, _ = assessment_fixture()
+    snapshot["turns"] = turns
+    report = {"status": "unable_to_assess", "reason_codes": ["incomplete_transcript"]}
+    grade = summarize(snapshot, report, practice_grade=True)
+    assert grade["percentage"] is None and grade["status"] == "unavailable"
+    assert "did not ask anything" in grade["reason"]

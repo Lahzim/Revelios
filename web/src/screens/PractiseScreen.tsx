@@ -20,10 +20,10 @@ import type { TranscriptLine } from '../types'
 // the eval never see it. The story is in the pitch script; P2 facts explain it when asked.
 const BRUISED_PATIENT = new URLSearchParams(window.location.search).get('demo') === 'bruise' ? 'patient_04' : null
 
-// The voice client's own five-minute cutoff submits an empty diagnosis and never opens Finish, so End is
+// The voice client's own twenty-minute cutoff submits an empty diagnosis and never opens Finish, so End is
 // pressed before it. Seconds since the call connected.
-const WARN_AT = 260
-const END_AT = 290
+const WARN_AT = 1160
+const END_AT = 1190
 
 const CALM_ERROR = 'Voice isn’t available right now. Please try again.'
 const clockText = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
@@ -240,7 +240,7 @@ export default function PractiseScreen() {
             </button>}
             {canContinue && <Button variant="secondary" onClick={() => button('continue-assessment')?.click()}>Continue to assessment</Button>}
           </div>
-          <p className="m-0 text-xs text-ink-secondary">Voice sessions have a five-minute limit. Transcripts are saved locally; audio is not recorded.</p>
+          <p className="m-0 text-xs text-ink-secondary">Voice sessions have a twenty-minute limit. Transcripts are saved locally; audio is not recorded.</p>
         </section>
 
         <ConversationPanel className="lg:order-1" lines={opened?.lines ?? messages} patientName={opened?.patientName ?? patient.name} clock={clockText(seconds)} onBack={opened ? () => setOpened(null) : undefined}>

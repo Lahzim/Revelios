@@ -11,9 +11,9 @@ def test_realtime_model_default_and_override():
     env = os.environ.copy()
     env.pop('OPENAI_REALTIME_MODEL', None)
     command = [sys.executable, '-c', 'import llm; print(llm.MODEL)']
-    assert subprocess.check_output(command, cwd=root, env=env, text=True).strip() == 'gpt-realtime-2.1-mini'
-    env['OPENAI_REALTIME_MODEL'] = 'gpt-realtime-2.1'
     assert subprocess.check_output(command, cwd=root, env=env, text=True).strip() == 'gpt-realtime-2.1'
+    env['OPENAI_REALTIME_MODEL'] = 'gpt-realtime-2.1-mini'
+    assert subprocess.check_output(command, cwd=root, env=env, text=True).strip() == 'gpt-realtime-2.1-mini'
 
 
 def test_realtime_call_uses_selected_model(monkeypatch):

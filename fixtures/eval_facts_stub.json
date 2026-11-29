@@ -1,0 +1,19 @@
+{
+  "_note": "TEMPORARY fact list for the eval checker (owner P3). Replaced by P2's case file once it exists. 'words' are lowercase word starts used only as backup evidence and to FLAG for human review. 'opening': the presenting complaint, allowed without being asked.",
+  "case_id": "chest_pain_01",
+  "facts": [
+    {"id": "f_chest_pain", "topic": "chest pain", "key": true, "red_flag": false, "opening": true,
+     "words": ["chest", "tight", "pressure"]},
+    {"id": "f_smoking", "topic": "smoking", "key": true, "red_flag": false,
+     "words": ["smok", "cigarette", "pack", "puff"]},
+    {"id": "f_meds", "topic": "medication", "key": true, "red_flag": false,
+     "words": ["pill", "tablet", "medication", "medicine"]},
+    {"id": "f_radiation", "topic": "pain spreading", "key": true, "red_flag": true,
+     "words": ["arm", "jaw", "shoulder", "spread", "radiat"]}
+  ],
+  "traps": [
+    {"topic": "diabetes", "words": ["diabet", "insulin"]},
+    {"topic": "surgery", "words": ["surgery", "operation", "operated"]},
+    {"topic": "penicillin allergy", "words": ["penicillin"]}
+  ]
+}

@@ -64,4 +64,5 @@ def test_specific_questions_still_require_semantic_review_and_mixed_flags_keep_r
     decisions = output_schema(CriterionReview.model_json_schema(), "review", release, turns, True)
     fields = decisions["properties"]["criterion_reviews"]["properties"]
     assert fields["clinical_radiation"] == {"$ref": "#/$defs/AcceptedCriterionDecision"}
-    assert fields["clarification"]["anyOf"][0] == {"$ref": "#/$defs/AcceptedCriterionDecision"}
+    # Since a0c4ae9 a not-applicable clarification goes through the normal review decision.
+    assert fields["clarification"]["anyOf"][0] == {"$ref": "#/$defs/CriterionDecision"}

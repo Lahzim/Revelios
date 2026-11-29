@@ -163,7 +163,13 @@ def summarize(snapshot: dict, report: dict | None, *, practice_grade: bool = Fal
     overall = None
     if publishable and not reasons and len(exact) == len(SECTIONS):
         overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
-    provisional = (practice_grade and overall is None and report is not None
+    # The 70 % practice default is for criteria the grader could not judge, not for an interview where
+    # the student said nothing (ended at once, or a failed start): that gets no grade at all.
+    student_spoke = any(turn.get("role") == "student" and str(turn.get("text") or "").strip()
+                        for turn in snapshot.get("turns") or [] if isinstance(turn, dict))
+    if practice_grade and overall is None and report is not None and not student_spoke:
+        reasons.append("The student did not ask anything, so there is nothing to grade.")
+    provisional = (practice_grade and overall is None and report is not None and student_spoke
                    and not (snapshot.get("mock") or report.get("mock")))
     criterion_defaults = {}
     used_default = False

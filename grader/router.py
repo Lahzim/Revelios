@@ -131,7 +131,10 @@ def end_session(session_id: str, body: EndIn, request: Request, retry_provider_f
                     else "Assessment requires review."
                 ),
             )
-            if {"provider_unavailable", "provider_timeout", "provider_output_limit", "provider_incomplete_response"} & set(report["reason_codes"]):
+            # Transient or fixable provider problems are not saved, so the session can be graded again
+            # (a saved failure would show the provisional default forever).
+            if {"provider_unavailable", "provider_timeout", "provider_output_limit", "provider_incomplete_response",
+                    "provider_rate_limited", "provider_authentication_failed"} & set(report["reason_codes"]):
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
             if retrying:
                 scores = summarize(snapshot, report, practice_grade=True)["criterion_percentages"]
