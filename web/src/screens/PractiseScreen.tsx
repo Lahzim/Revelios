@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Avatar } from '../avatar'
+import { Avatar, getPersona, moodFromComfort } from '../avatar'
 import { navigate } from '../app/router'
 import { PATIENTS, readSelection } from '../api/patients'
 import Conversation from '../components/practise/Conversation'
@@ -39,6 +39,8 @@ export default function PractiseScreen() {
   const [savedSession, setSavedSession] = useState('')
   // The patient's voice stream from the voice client's <audio>; the avatar only listens (lip sync).
   const [voiceStream, setVoiceStream] = useState<MediaStream | null>(null)
+  // Patient comfort (1..10) from the voice client after each student turn; drives the avatar's face.
+  const [comfort, setComfort] = useState<number | null>(null)
 
   const doc = () => frame.current?.contentDocument
   const button = (id: string) => doc()?.getElementById(id) as HTMLButtonElement | null
@@ -83,6 +85,7 @@ export default function PractiseScreen() {
     d.addEventListener('medlearn:patient-comfort', (event) => {
       const detail = (event as CustomEvent<{ turn: number; comfort: number }>).detail
       console.log('[Patient comfort]', detail)
+      if (Number.isFinite(detail?.comfort)) setComfort(detail.comfort)
     })
     d.addEventListener('medlearn:assessment-ready', (event) => {
       const detail = (event as CustomEvent<{ sessionId: string; transcriptComplete: boolean | null; voiceCleanup: string; patientLeft?: boolean }>).detail
@@ -113,6 +116,8 @@ export default function PractiseScreen() {
   }
 
   if (!selection || !patient) return <main className="p-8"><p>Choose a patient to begin.</p><Button to="choose">Choose patient</Button></main>
+  const persona = getPersona(patient.id)
+  const face = moodFromComfort(comfort, persona.distress, persona.restingMood)
   const busy = loaded && !canStart
   const last = messages[messages.length - 1]
   return (
@@ -128,7 +133,8 @@ export default function PractiseScreen() {
           <div className="relative size-[200px] overflow-hidden rounded-full border border-white/90 bg-[linear-gradient(135deg,#ffffff,#e9e6ff)]">
             {/* 3D patient (web/src/avatar, owner p5-avatar). Age from the patient list; sex from the persona
                 (avatar/personas.ts: Sarah = woman, the others men) until P2's case carries it. */}
-            <Avatar className="absolute inset-0" patient={{ age: Number(patient.sub) || null }} persona={patient.id} stream={voiceStream} bruise={patient.id === BRUISED_PATIENT} />
+            <Avatar className="absolute inset-0" patient={{ age: Number(patient.sub) || null }} persona={patient.id} stream={voiceStream} bruise={patient.id === BRUISED_PATIENT}
+              mood={face?.mood ?? null} moodIntensity={face?.intensity ?? null} />
           </div>
           {last && <p aria-live="polite" className="glass m-0 max-w-[600px] rounded-panel px-6 py-4 text-xl">{`${last.role === 'patient' ? patient.name : 'You'}: ${last.text}`}</p>}
           <p role="status" className="m-0 text-sm text-ink-secondary">{status}</p>

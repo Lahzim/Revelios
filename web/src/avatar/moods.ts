@@ -51,3 +51,22 @@ export function moodIntensity(tag: string | null | undefined, explicit?: number 
   if (MILD.some((w) => t.includes(w))) return 0.35
   return DEFAULT_INTENSITY
 }
+
+/**
+ * Patient comfort (1..10, engine/comfort.py, one step per student turn) -> face. Follows the voice directions
+ * of engine/comfort.direction: 1 leaves, 2 distress (tearful or angry), 3-4 guarded and tense, 5-6 usual, 7+
+ * warmer. null = the persona's resting face.
+ */
+export function moodFromComfort(
+  comfort: number | null | undefined,
+  distress: 'tearful' | 'angry',
+  restingMood: AvatarMood,
+): { mood: AvatarMood; intensity: number } | null {
+  if (comfort == null || !Number.isFinite(comfort)) return null
+  if (comfort <= 2) return { mood: distress === 'tearful' ? 'sad' : 'frustrated', intensity: comfort <= 1 ? 0.95 : 0.8 }
+  if (comfort <= 4) {
+    return { mood: restingMood === 'worried' ? 'anxious' : 'uncomfortable', intensity: comfort === 3 ? 0.6 : 0.4 }
+  }
+  if (comfort <= 6) return null
+  return { mood: 'relieved', intensity: Math.min(0.75, 0.3 + (comfort - 7) * 0.15) }
+}
