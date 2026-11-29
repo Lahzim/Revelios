@@ -142,7 +142,7 @@ def stop_voice(body: StopIn, request: Request) -> dict:
 @router.post("/token")
 def token() -> dict:
     if os.getenv("MOCK", "0") == "1":
-        return {"token": "mock-token", "model": os.getenv("OPENAI_REALTIME_MODEL", "gpt-realtime-2.1-mini")}
+        return {"token": "mock-token", "model": llm.MODEL}
     raise HTTPException(501, "P1: implement short-lived Realtime token here")
 
 
