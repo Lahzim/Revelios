@@ -1,0 +1,112 @@
+{
+  "label": "Actual unsupported clinical credit for a general opening; not gold student grades",
+  "source_session_id": "96fb53b7461c4651b69d3687134ef242",
+  "source_input_sha256": "1f429e423c5848d95bd1b5264297e0f4ec50f672b031464255f9e14e3101512a",
+  "persona_identity": {
+    "name": "Robert Hayes",
+    "age": 64
+  },
+  "turns": [
+    {
+      "id": 44,
+      "idx": 1,
+      "role": "student",
+      "text": "Hello?",
+      "t": "2026-11-29 00:33:02",
+      "source": "voice",
+      "delivery_status": "final",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:33:02.966Z",
+      "recorded_at": "2026-11-29T00:33:02.973Z"
+    },
+    {
+      "id": 45,
+      "idx": 1,
+      "role": "patient",
+      "text": "Hello, I'm Robert Hayes.",
+      "t": "2026-11-29 00:33:03",
+      "source": "voice",
+      "delivery_status": "generated_unverified",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:33:03.622Z",
+      "recorded_at": "2026-11-29T00:33:03.634Z"
+    },
+    {
+      "id": 46,
+      "idx": 2,
+      "role": "student",
+      "text": "Hi, nice to meet you, Robert Hayes. Why don't you tell me what's wrong?",
+      "t": "2026-11-29 00:33:11",
+      "source": "voice",
+      "delivery_status": "final",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:33:11.837Z",
+      "recorded_at": "2026-11-29T00:33:11.845Z"
+    },
+    {
+      "id": 47,
+      "idx": 2,
+      "role": "patient",
+      "text": "Well, my chest feels tight. It started on Tuesday, and",
+      "t": "2026-11-29 00:33:12",
+      "source": "voice",
+      "delivery_status": "interrupted",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:33:12.327Z",
+      "recorded_at": "2026-11-29T00:33:12.337Z"
+    },
+    {
+      "id": 48,
+      "idx": 3,
+      "role": "patient",
+      "text": "I’m not sure it’s anything dramatic, but the tightness in my chest has been bothering me. It comes on when I climb stairs, and sometimes it spreads into my left arm. That’s why I’m here, mainly because my wife encouraged me to get checked.",
+      "t": "2026-11-29 00:33:15",
+      "source": "voice",
+      "delivery_status": "generated_unverified",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:33:15.144Z",
+      "recorded_at": "2026-11-29T00:33:15.158Z"
+    }
+  ],
+  "failed_proposals": {
+    "clinical_radiation": {
+      "status": "rated",
+      "score": 2,
+      "rationale": "The student effectively inquired about the radiation of the discomfort, clarifying where it spreads.",
+      "evidence": [
+        {
+          "turn_id": 48,
+          "quote": "I’m not sure it’s anything dramatic, but the tightness in my chest has been bothering me. It comes on when I climb"
+        }
+      ],
+      "student_evidence": [
+        {
+          "turn_id": 46,
+          "quote": "Hi, nice to meet you, Robert Hayes. Why don't you tell me what's wrong?"
+        }
+      ]
+    },
+    "clinical_timing": {
+      "status": "rated",
+      "score": 1,
+      "rationale": "The student asked about the onset of the symptoms but did not explore the duration or frequency adequately.",
+      "evidence": [
+        {
+          "turn_id": 47,
+          "quote": "Well, my chest feels tight. It started on Tuesday, and"
+        }
+      ],
+      "student_evidence": [
+        {
+          "turn_id": 46,
+          "quote": "Hi, nice to meet you, Robert Hayes. Why don't you tell me what's wrong?"
+        }
+      ]
+    }
+  },
+  "original_review_verdict": "needs_review",
+  "original_reason_codes": [
+    "review_flagged",
+    "incomplete_assessment"
+  ]
+}

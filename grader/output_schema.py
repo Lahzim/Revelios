@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from grader.evidence import excluded_turn_ids
+from grader.evidence import INQUIRY_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
 
 
 def closed(properties):
@@ -29,7 +29,8 @@ def quotation_choices(text: str, limit: int = 120) -> list[str]:
 
 
 def output_schema(
-    schema: dict, stage: str, release, turns: list[dict], complete: bool, integrity_flags: list[dict] | None = None
+    schema: dict, stage: str, release, turns: list[dict], complete: bool, integrity_flags: list[dict] | None = None,
+    *, graded_criteria: dict | None = None,
 ) -> dict:
     result = deepcopy(schema)
     definitions = result.setdefault("$defs", {})
@@ -138,9 +139,18 @@ def output_schema(
 
     if stage in {"grading", "review"}:
         if stage == "review":
+            reasons = ["unsupported_evidence", "rubric_misapplication", "unresolved_contradiction", "incomplete_assessment"]
+            if (as_recorded and graded_criteria and set(graded_criteria) == set(release.criteria)
+                    and not compromised and all(
+                        rating.get("status") == "rated" or (
+                            release.criteria[key].allow_na and rating.get("status") == "not_applicable"
+                        ) for key, rating in graded_criteria.items()
+                    )):
+                # Interview/capture completeness is distinct from whether all
+                # rubric judgments are present. Other validity failures can reject.
+                reasons.remove("incomplete_assessment")
             result["properties"]["reason_codes"]["items"] = {
-                "type": "string", "enum": ["unsupported_evidence", "rubric_misapplication",
-                                           "unresolved_contradiction", "incomplete_assessment"],
+                "type": "string", "enum": reasons,
             }
         # These automatic cards assess observable student inquiry/communication.
         # Missing patient answers do not make an omitted question unassessable.
@@ -153,8 +163,14 @@ def output_schema(
         )}
         definitions["OptionalRating"] = {"anyOf": [rating("rated"), rating("unable_to_assess"), rating("not_applicable")]}
         definitions["WithheldRating"] = rating("unable_to_assess")
+        only_opening = (as_recorded and observable_complete and set(students) <= bare_opening_turn_ids(release, turns))
+        if only_opening:
+            zero = rating("rated")
+            zero["properties"]["score"]["enum"] = [0]
+            definitions["NoInquiryRating"] = zero
         properties = {
             key: {"$ref": "#/$defs/WithheldRating" if key in compromised else
+                  "#/$defs/NoInquiryRating" if only_opening and key in INQUIRY_CRITERIA else
                   "#/$defs/OptionalRating" if card.allow_na else "#/$defs/RequiredRating"}
             for key, card in release.criteria.items()
         }

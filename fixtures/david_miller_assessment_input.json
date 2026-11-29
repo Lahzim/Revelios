@@ -270,7 +270,7 @@
     "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
   },
   "assessment_profile": "chest_discomfort",
-  "policy_sha256": "d45f0442f94540f888d8f175b5e4627874e6e175f0755a1fe3037947998b7ce7",
+  "policy_sha256": "a0169fb8dfac653561f2db0663f4848f5065eefc0d1ba436e72773c38d83246a",
   "release": {
     "case_id": null,
     "case_version": null,
@@ -278,7 +278,7 @@
     "persona_version": "1",
     "rubric_version": "automatic-flow-5-chest_discomfort",
     "source_version": "source-backed-2026-11-28.2",
-    "prompt_version": "automatic-flow-12",
+    "prompt_version": "automatic-flow-13",
     "approver": null,
     "calibration_record": null,
     "objective": "Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",

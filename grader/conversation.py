@@ -179,7 +179,7 @@ def build_context(snapshot: dict):
         transcript_policy=snapshot.get("transcript_policy", "verified"),
         rubric_version="automatic-flow-5-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-12",
+        prompt_version="automatic-flow-13",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",

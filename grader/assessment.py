@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 import llm
 from db import store
 from grader.evidence import (
+    INQUIRY_CRITERIA,
+    bare_opening_turn_ids,
     excluded_turn_ids,
     grading_transcript,
     separate_unavailable_information,
@@ -29,9 +31,9 @@ STAGE_OUTPUT_TOKENS = {"integrity": 4000, "grading": 4000, "review": 4000}
 
 # These constraints apply to every approved station and review pass.
 ASSESSMENT_POLICY = {
-    "observable_omissions": "Automatic conversation rubrics: complete, reliable student speech permits "
-    "rating required inquiries. Omitted questions score zero; unknown patient answers do not erase inquiry "
-    "credit. Match exact anchors: symptom timing, risk history and interview closure are distinct.",
+    "observable_omissions": "Automatic rubrics: omitted inquiries score zero within a complete grading scope. "
+    "Unknown patient answers do not erase inquiry credit. Bare greetings/agenda requests cannot prove specific "
+    "clinical inquiries. Match exact symptom-timing, risk-history and closure anchors.",
     "simulation_context": "Frozen case/persona are private context. Preserve unknowns and review limits. "
     "Case facts do not prove elicitation; never infer a diagnosis absent from the case. Post-interview forms "
     "are not dialogue or spoken closure. Feedback describes observed behavior, not private persona instructions.",
@@ -329,6 +331,12 @@ def validate(findings: Findings, release: Release, turns: list[dict]) -> None:
         ):
             raise ValueError("invalid question")
         check(rating.evidence, question, rating.status == "rated")
+        if (getattr(release, "transcript_policy", "verified") == "as_recorded"
+                and getattr(release, "rubric_version", "").startswith("automatic-flow-")
+                and key in INQUIRY_CRITERIA and rating.status == "rated" and rating.score > 0):
+            bare = bare_opening_turn_ids(release, turns)
+            if not any(by_id[ref.turn_id]["role"] == "student" and ref.turn_id not in bare for ref in rating.evidence):
+                raise ValueError("General opening alone cannot establish a specific clinical inquiry")
     for flag in findings.integrity_flags:
         if not flag.affected:
             raise ValueError("integrity impact required")
@@ -720,6 +728,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             schema, stage, release, turns, scope_complete,
             data.get("integrity", {}).get("integrity_flags", [])
             + data.get("findings", {}).get("integrity_flags", []),
+            graded_criteria=data.get("findings", {}).get("criteria"),
         )
         messages = [
             {
