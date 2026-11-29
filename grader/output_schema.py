@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from grader.evidence import INQUIRY_CRITERIA, OMISSION_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
+from grader.evidence import INQUIRY_CRITERIA, OMISSION_CRITERIA, REVIEW_OMISSION_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
 
 
 def closed(properties):
@@ -232,11 +232,10 @@ def output_schema(
                         "rationale": {"type": "string", "minLength": 1, "maxLength": 160},
                         "correction": value,
                     })
-                    decision_type = "AcceptedCriterionDecision" if current_scope and release.criteria[key].allow_na else "CriterionDecision"
                     decisions[key] = {"anyOf": [
-                        {"$ref": "#/$defs/" + decision_type}, {"$ref": "#/$defs/" + name},
+                        {"$ref": "#/$defs/CriterionDecision"}, {"$ref": "#/$defs/" + name},
                     ]}
-                    if explicit_omissions and observable_complete and key in OMISSION_CRITERIA and key not in compromised:
+                    if explicit_omissions and observable_complete and key in REVIEW_OMISSION_CRITERIA and key not in compromised:
                         decisions[key]["anyOf"].append({"$ref": "#/$defs/OmittedCriterionDecision"})
                 result["properties"]["criterion_reviews"] = closed(decisions)
             else:

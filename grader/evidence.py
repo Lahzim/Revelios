@@ -9,6 +9,30 @@ INQUIRY_CRITERIA = frozenset({
     "clinical_associated_symptoms", "clinical_relevant_history", "clinical_chest_discomfort", "clinical_breathlessness",
 })
 OMISSION_CRITERIA = INQUIRY_CRITERIA | {"synthesis"}
+REVIEW_OMISSION_CRITERIA = OMISSION_CRITERIA | {"opening"}
+
+_EXPRESSED_CONCERN = re.compile(
+    r"(?:^|[.!?]\s+|\n)\s*(?P<concern>I(?:['’]m|\s+am|\s+feel)\s+"
+    r"(?:(?:a bit|very|quite|really)\s+)?(?:worried|nervous|scared|afraid|anxious)\b)", re.IGNORECASE,
+)
+_ACKNOWLEDGMENT = re.compile(
+    r"^\s*(?:I['’]m|I am) sorry to hear (?:that|this)\b", re.IGNORECASE,
+)
+
+
+def explicit_acknowledgment(turns: list[dict]) -> list[dict]:
+    """Find a narrow, literal concern-and-response pair in the saved record."""
+    for patient, student in zip(turns, turns[1:]):
+        if patient["role"] != "patient" or student["role"] != "student":
+            continue
+        concern = _EXPRESSED_CONCERN.search(patient["text"])
+        acknowledgment = _ACKNOWLEDGMENT.match(student["text"])
+        if concern and acknowledgment:
+            return [
+                {"turn_id": student["id"], "quote": acknowledgment.group().strip()},
+                {"turn_id": patient["id"], "quote": concern.group("concern")},
+            ]
+    return []
 
 
 def is_bare_opening(text: str, patient_name: str = "", *, extended: bool = True, hallo: bool = True) -> bool:
