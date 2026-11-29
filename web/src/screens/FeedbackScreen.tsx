@@ -128,7 +128,7 @@ export default function FeedbackScreen() {
         </nav>
       </header>
       <div className="feedback-heading">
-        <div><h1>Interview feedback</h1><p>{view ? `${patient}${view.patient.age == null ? '' : ` · ${view.patient.age} years`}` : 'Feedback from your saved interview'}</p></div>
+        <div><h1>Practice Feedback</h1><p>{view ? `${patient}${view.patient.age == null ? '' : ` · ${view.patient.age} years`}` : 'Feedback from your saved interview'}</p></div>
         {view && !!view.transcript.length && <button type="button" className="feedback-transcript-link" onClick={() => showTurn(view.transcript[0].id)}>View transcript <span aria-hidden="true">↓</span></button>}
       </div>
       {!sessionId && <section className="feedback-message"><p>No completed interview is selected.</p><Button to="choose">Choose a patient</Button></section>}

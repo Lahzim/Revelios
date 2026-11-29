@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, getPersona, moodFromComfort } from '../avatar'
 import { DEV_NAV, navigate } from '../app/router'
-import { PATIENTS, readSelection } from '../api/patients'
+import { selectedPatient, readSelection } from '../api/patients'
 import ConversationPanel from '../components/practise/ConversationPanel'
 import { toText, type SavedSession } from '../components/practise/savedSession'
 import SavedSessionModal from '../components/practise/SavedSessionModal'
@@ -34,7 +34,7 @@ const SMALL = 'min-h-11 flex-1 cursor-pointer rounded-full border bg-white px-3 
 // transcript outbox, recovery and session cleanup remain the source of truth.
 export default function PractiseScreen() {
   const [selection] = useState(readSelection)
-  const patient = PATIENTS.find((p) => p.id === selection?.persona)
+  const patient = selectedPatient(selection)
   const frame = useRef<HTMLIFrameElement>(null)
   const observer = useRef<MutationObserver | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -145,7 +145,11 @@ export default function PractiseScreen() {
     }, { once: true })
     ;(d.getElementById('student-id') as HTMLInputElement).value = selection.studentId
     ;(d.getElementById('access-token') as HTMLInputElement).value = selection.accessToken
-    ;(d.getElementById('persona') as HTMLSelectElement).value = selection.persona
+    const picker = d.getElementById('persona') as HTMLSelectElement
+    if (patient && !Array.from(picker.options).some((option) => option.value === selection.persona)) {
+      picker.add(new Option(patient.name, selection.persona))
+    }
+    picker.value = selection.persona
     observer.current = new MutationObserver(sync)
     observer.current.observe(d.body, { childList: true, subtree: true, attributes: true, characterData: true })
     setLoaded(true)
@@ -218,7 +222,7 @@ export default function PractiseScreen() {
           <div role="img" aria-label={`${patient.name}, 3D patient avatar`} className="relative h-[46vh] max-h-[532px] min-h-60 w-full max-w-[560px] lg:h-[54vh]">
             {/* 3D patient (web/src/avatar, owner p5-avatar). Sex comes from the persona
                 (avatar/personas.ts: Sarah = woman, the others men) until P2's case carries it. */}
-            <Avatar className="absolute inset-0" patient={{ age: patient.age ?? null }} persona={patient.id} stream={voiceStream} bruise={patient.id === BRUISED_PATIENT}
+            <Avatar className="absolute inset-0" patient={{ age: patient.age ?? null, sex: patient.presentation }} persona={patient.id} stream={voiceStream} bruise={patient.id === BRUISED_PATIENT}
               mood={face?.mood ?? null} moodIntensity={face?.intensity ?? null} onSpeakingChange={setSpeaking} />
           </div>
           <p role="status" className={`m-0 text-[15px] ${error ? 'text-[#9a3412]' : 'text-ink-secondary'}`}>{statusText}</p>

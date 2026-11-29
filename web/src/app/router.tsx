@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 // Hash router: the route lives in location.hash (#kit, #feedback, ...). No screens are imported here,
 // so ui components can import navigate() without a cycle. Route -> screen map lives in App.tsx.
 
-export const ROUTES = ['home', 'choose', 'practise', 'finish', 'feedback', 'progress', 'supervisor', 'create', 'kit', 'assessment'] as const
+export const ROUTES = ['home', 'choose', 'practise', 'finish', 'feedback', 'progress', 'supervisor', 'teacher-patients', 'create', 'kit', 'assessment'] as const
 export type Route = (typeof ROUTES)[number]
 
 // Shows the small route nav on every screen. Turn off before the demo (it always shows on "kit").

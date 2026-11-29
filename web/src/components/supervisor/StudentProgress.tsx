@@ -40,6 +40,7 @@ export default function StudentProgress({ student }: {
         <p className="m-0 text-sm text-ink-secondary">{s.percentage != null
           ? 'Formative assessment · ' + Math.round(s.percentage) + '%' + (s.grading_status ? ' · ' + s.grading_status.replaceAll('_', ' ') : '')
           : s.assessment_status ? 'Assessment · ' + s.assessment_status.replaceAll('_', ' ') : 'Assessment unavailable'}</p>
+        {s.percentage != null && <progress aria-label="Assessment score" className="h-2 w-full accent-primary" max={100} value={s.percentage} />}
         {s.strengths.length > 0 && <div><h5 className="m-0 text-sm font-medium">Strengths</h5><ul className="my-2 pl-5">{s.strengths.map((item, i) => <li key={i}>{item.text}</li>)}</ul></div>}
         {s.actions.length > 0 && <div><h5 className="m-0 text-sm font-medium">Next steps</h5><ul className="my-2 pl-5">{s.actions.map((item, i) => <li key={i}>{item.text}</li>)}</ul></div>}
         {s.criteria.length > 0 && <details><summary className="cursor-pointer text-sm text-primary">Assessment details</summary>

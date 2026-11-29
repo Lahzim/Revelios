@@ -147,3 +147,29 @@ CREATE TABLE IF NOT EXISTS coaching_reflections (
   reflection_json TEXT NOT NULL,
   updated_at TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS teachers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  key_hash TEXT UNIQUE NOT NULL,
+  class_code TEXT UNIQUE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS enrollments (
+  student_id TEXT PRIMARY KEY,
+  teacher_id TEXT NOT NULL REFERENCES teachers(id),
+  display_name TEXT NOT NULL,
+  joined_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS enrollment_teacher ON enrollments(teacher_id);
+
+CREATE TABLE IF NOT EXISTS teacher_patients (
+  id TEXT PRIMARY KEY,
+  teacher_id TEXT NOT NULL REFERENCES teachers(id),
+  name TEXT NOT NULL,
+  age INTEGER NOT NULL,
+  presentation TEXT NOT NULL,
+  personality TEXT NOT NULL,
+  symptoms TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS patient_teacher ON teacher_patients(teacher_id);

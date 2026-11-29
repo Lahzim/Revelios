@@ -41,13 +41,40 @@ class SessionClosedError(Exception):
     pass
 
 
-def create_session(student_id: str, case_id: str, persona_id: str, mode: str, *, track_comfort: bool = False) -> dict:
-    if case_id not in CASE_IDS or persona_id not in PERSONAS or mode not in {"voice", "text", "eval"}:
-        raise ValueError("Unknown case, persona, or session mode")
-    filename, voice = PERSONAS[persona_id]
+def _custom_profile(record: dict) -> tuple[dict, dict, str]:
+    filename, _ = PERSONAS[record["personality"]]
     persona = json.loads((ROOT / "personas" / filename).read_text(encoding="utf-8"))
+    persona.pop("case_overrides", None)
+    identity = {"name": record["name"], "age": record["age"],
+                "gender": "woman" if record["presentation"] == "female" else "man"}
+    persona.update(id=record["id"], identity=identity)
+    if record["personality"] == "anxious":
+        persona["description"] = "An expressive person who can feel uneasy about symptoms and appreciates a clear, calm explanation."
+    facts = {}
+    for line in record["symptoms"].splitlines():
+        if text := line.strip():
+            key = "complaint" if not facts else f"detail_{len(facts)}"
+            facts[key] = {"id": key, "text": text, "stage": "opening" if key == "complaint" else "follow_up"}
+    case = {"id": record["id"], "version": 1, "identity": identity, "facts": facts, "teacher_authored": True}
+    return persona, case, "coral" if record["presentation"] == "female" else "cedar"
+
+
+def create_session(student_id: str, case_id: str, persona_id: str, mode: str, *, track_comfort: bool = False) -> dict:
+    if mode not in {"voice", "text", "eval"}:
+        raise ValueError("Unknown case, persona, or session mode")
+    if persona_id.startswith("custom_"):
+        record = store.assigned_patient(student_id, persona_id)
+        if not record or case_id not in CASE_IDS | {persona_id}:
+            raise ValueError("Unknown case, persona, or session mode")
+        persona, case, voice = _custom_profile(record)
+        case_id = case["id"]
+    else:
+        if case_id not in CASE_IDS or persona_id not in PERSONAS:
+            raise ValueError("Unknown case, persona, or session mode")
+        filename, voice = PERSONAS[persona_id]
+        persona = json.loads((ROOT / "personas" / filename).read_text(encoding="utf-8"))
+        case = engine.case_for_persona(engine.load_case(), persona)
     comfort_profile = persona.pop("comfort")
-    case = engine.case_for_persona(engine.load_case(), persona)
     sid = uuid.uuid4().hex
     session = {"id": sid, "student_id": student_id, "case_id": case_id, "persona_id": persona_id,
                "mode": mode, "turn_idx": 0, "trust": 50.0, "unlocked": [],

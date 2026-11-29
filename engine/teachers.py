@@ -1,6 +1,7 @@
 """Teacher-only access to published patients and opt-in class activity."""
 from typing import Annotated, Literal
 import re
+import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, StringConstraints
@@ -12,8 +13,15 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 
 def current_teacher(request: Request) -> dict:
-    # This prototype has no role authentication. Restrict the workspace to the
-    # local browser and same-origin requests until teacher identity exists.
+    # Shared deployments use provisioned credentials. The keyless UI is local only.
+    key = request.headers.get("X-Teacher-Key")
+    if key:
+        teacher = store.teacher_by_key(hashlib.sha256(key.encode()).hexdigest())
+        if teacher:
+            return teacher
+        raise HTTPException(401, "Invalid teacher credentials.")
+    if request.headers.get("X-Medlearn-Token"):
+        raise HTTPException(401, "Teacher credentials required.")
     host = request.headers.get("host", "")
     match = re.fullmatch(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?", host, re.IGNORECASE)
     origin = request.headers.get("origin")

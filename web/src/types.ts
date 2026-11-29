@@ -162,6 +162,7 @@ export interface PatientFile {
   name: string
   sub: string // "58 · Truck driver"
   age?: number // years; picks the 3D model, so never parse it from `sub`
+  presentation?: string
   photo?: string // portrait in web/public
   locked: boolean
   fields: PatientField[]
