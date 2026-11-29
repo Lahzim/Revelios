@@ -1,7 +1,3 @@
-<p align="center">
-  <img src=""C:\Users\labid\OneDrive\Images\Screenshots\Screenshot 2026-11-29 095633.png" width="100%">
-</p>
-
 # Revelios
 
 **A voice virtual patient that helps medical students practise taking a patient history.**
