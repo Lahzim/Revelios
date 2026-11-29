@@ -180,7 +180,7 @@ def _practice_attempt(row: dict) -> dict:
     comfort = None
     if row["comfort_start"] is not None:
         end = row["comfort_end"] if row["comfort_end"] is not None else row["comfort_start"]
-        comfort = {"start": row["comfort_start"], "end": end, "patient_left": end == 1}
+        comfort = {"start": row["comfort_start"], "end": end, "patient_left": bool(row["patient_left"])}
     return {
         "session_id": row["id"], "patient_name": row["patient_name"], "mode": row["mode"],
         "finished_at": row["finished_at"],

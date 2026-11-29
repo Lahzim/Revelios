@@ -5,10 +5,6 @@ import logging
 
 import llm
 
-DISTRESS = 2
-DEPARTURE = 1
-FAREWELL = "I need to stop here. I'm going to leave now."
-
 MOVEMENTS = {"acknowledged_concern": 1, "explained_or_reassured": 1,
              "repaired_exchange": 1, "considerate_delivery": 1, "routine_exchange": 0,
              "dismissed_concern": -1, "pressured_patient": -1, "hostile_language": -1,
@@ -34,7 +30,7 @@ def rate(value: int, persona: dict, recent: list[dict], text: str, session_id: s
                 "It may support considerate_delivery for clearly patient or gentle delivery at a meaningful moment, "
                 "or dismissive_delivery for audible scorn or an unmistakably belittling delivery despite polite wording. "
                 "Do not let a warm delivery cue excuse explicit insults or pressure. Do not infer disrespect from "
-                "age, accent, disability, grammar, or a flat or quiet speaking style alone. This only drives the simulation."
+                "age, accent, disability, grammar, or a flat or quiet speaking style alone. This only informs feedback."
             )}, {"role": "user", "content": json.dumps({
                 "current_comfort": value,
                 "persona": {"description": persona.get("description"),
@@ -55,26 +51,4 @@ def rate(value: int, persona: dict, recent: list[dict], text: str, session_id: s
 
 
 def next_value(value: int, reaction: str) -> int:
-    return max(DEPARTURE, min(10, value + MOVEMENTS.get(reaction, 0)))
-
-
-def direction(value: int, distress: str, *, change: int = 0) -> str:
-    if value == DEPARTURE:
-        return ("The patient has decided to leave. Say only this farewell, then stop speaking: "
-                f"{FAREWELL} Keep the delivery " + ("tearful and quiet." if distress == "tearful" else "firm and upset."))
-    if value == DISTRESS:
-        if distress == "tearful":
-            return ("Sound tearful. Let your voice catch and pause for a breath before answering. "
-                    "A brief sob or shaky breath is appropriate in audio. Answer what you can in a few words.")
-        return "Sound clearly angry and firm. Speak briefly and set a boundary without insults or threats."
-    if value <= 4:
-        tone = "Sound guarded and slightly tense. Stay cooperative and answer clearly within the case."
-    elif value <= 6:
-        tone = "Speak steadily in your usual conversational tone."
-    else:
-        tone = "Sound relaxed, warm and at ease in your own personality."
-    if change > 0:
-        tone += " Let some tension ease compared with your previous reply."
-    elif change < 0:
-        tone += " Let some warmth fade and become more guarded than in your previous reply."
-    return tone
+    return max(1, min(10, value + MOVEMENTS.get(reaction, 0)))

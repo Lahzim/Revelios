@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   patient_age INTEGER,
   persona_label TEXT,
   comfort_start INTEGER,
+  patient_left INTEGER NOT NULL DEFAULT 0,
   assessment_stale INTEGER NOT NULL DEFAULT 0
 );
 
