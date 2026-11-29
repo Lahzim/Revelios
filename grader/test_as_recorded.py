@@ -70,8 +70,12 @@ class AsRecorded(unittest.TestCase):
         self.assertEqual(schema["$defs"]["EvidenceTurn2"]["properties"]["quote"]["enum"], ["I am unsure."])
         self.assertEqual(schema["$defs"]["RequiredRating"]["anyOf"][0]["properties"]["score"]["enum"], [0, 1, 2])
         self.assertEqual(schema["$defs"]["Flag"]["properties"]["reason"]["enum"], ["contradiction"])
+        # Inquiry criteria get 0: since 3644115 a bare opening cannot earn specific inquiry credit, which
+        # is not what this test is about (literal citations).
+        from grader.evidence import INQUIRY_CRITERIA
         findings = Findings.model_validate({
-            "criteria": {key: {"status": "rated", "score": 1, "rationale": "Unit citation contract.",
+            "criteria": {key: {"status": "rated", "score": 0 if key in INQUIRY_CRITERIA else 1,
+                               "rationale": "Unit citation contract.",
                                "question_turn_id": None, "evidence": [{"turn_id": 4, "quote": "Where shall we start?"}]}
                          for key in release.criteria},
             "integrity_flags": [], "strengths": [], "actions": [], "diagnosis_claims": [],
