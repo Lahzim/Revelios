@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   patient_name TEXT,
   patient_age INTEGER,
   persona_label TEXT,
+  comfort_start INTEGER,
   assessment_stale INTEGER NOT NULL DEFAULT 0
 );
 
@@ -55,6 +56,15 @@ CREATE TABLE IF NOT EXISTS trust_events (
   delta REAL,
   reason TEXT,
   t TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS comfort_events (
+  session_id TEXT NOT NULL REFERENCES sessions(id),
+  student_turn_id INTEGER NOT NULL REFERENCES turns(id),
+  before INTEGER NOT NULL CHECK (before BETWEEN 1 AND 10),
+  after INTEGER NOT NULL CHECK (after BETWEEN 1 AND 10),
+  reaction TEXT NOT NULL,
+  PRIMARY KEY (session_id, student_turn_id)
 );
 
 -- Suspected problems for human review (invented fact, contradiction, leak).

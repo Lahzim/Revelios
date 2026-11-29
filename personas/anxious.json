@@ -7,6 +7,7 @@
   },
   "version": 5,
   "label": "Anxious and talkative",
+  "comfort": {"start": 3, "distress": "tearful"},
   "description": "An expressive person who is uneasy about the appointment and what the chest tightness could mean, and appreciates a clear, calm explanation.",
   "axes": {
     "personality": "open and somewhat apprehensive, but able to answer calmly and take part in ordinary conversation",

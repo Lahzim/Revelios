@@ -6,6 +6,7 @@
   },
   "version": 4,
   "label": "Skeptical and questioning",
+  "comfort": {"start": 5, "distress": "tearful"},
   "description": "A self-reliant patient who is not convinced the appointment is necessary and wants to understand the point of questions and proposed steps.",
   "axes": {
     "personality": "direct, independent and mildly skeptical; not hostile, sarcastic or automatically distrustful",

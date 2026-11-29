@@ -5,6 +5,7 @@ import { readSelection } from '../api/patients'
 import AssessmentGrades from '../components/AssessmentGrades'
 import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import FeedbackOverview from '../components/feedback/FeedbackOverview'
+import PatientComfort from '../components/feedback/PatientComfort'
 import Button from '../components/ui/Button'
 import './feedback.css'
 
@@ -120,6 +121,7 @@ export default function FeedbackScreen() {
           {canRetrySession(sessionId) && <Button variant="secondary" to="finish">Retry this assessment</Button>}
         </div>}
         {view.transcript_complete !== true && <p className="feedback-recording-note">{view.transcript_policy === 'as_recorded' ? 'Some speech may be missing. The grades reflect the words saved in the transcript.' : 'Interview completeness could not be confirmed.'}</p>}
+        {view.comfort && <PatientComfort comfort={view.comfort} onShowTurn={showTurn} turnLabels={turnLabels} />}
         <AssessmentGrades key={sessionId} presentation="feedback" grading={view.grading} report={report} cards={view.rubric} sources={view.sources} onShowTurn={showTurn} turnLabels={turnLabels} />
         <details className="feedback-panel feedback-transcript" open={transcriptOpen} onToggle={event => setTranscriptOpen(event.currentTarget.open)}>
           <summary>Interview transcript <span>{view.transcript.length} {view.transcript.length === 1 ? 'turn' : 'turns'}</span></summary>

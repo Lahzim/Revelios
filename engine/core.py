@@ -11,6 +11,7 @@ from typing import Any
 import engine
 import llm
 from db import store
+from engine import comfort
 
 ROOT = Path(__file__).resolve().parent.parent
 _SESSIONS: dict[str, dict[str, Any]] = {}
@@ -40,20 +41,24 @@ class SessionClosedError(Exception):
     pass
 
 
-def create_session(student_id: str, case_id: str, persona_id: str, mode: str) -> dict:
+def create_session(student_id: str, case_id: str, persona_id: str, mode: str, *, track_comfort: bool = False) -> dict:
     if case_id not in CASE_IDS or persona_id not in PERSONAS or mode not in {"voice", "text", "eval"}:
         raise ValueError("Unknown case, persona, or session mode")
     filename, voice = PERSONAS[persona_id]
     persona = json.loads((ROOT / "personas" / filename).read_text(encoding="utf-8"))
+    comfort_profile = persona.pop("comfort")
     case = engine.case_for_persona(engine.load_case(), persona)
     sid = uuid.uuid4().hex
     session = {"id": sid, "student_id": student_id, "case_id": case_id, "persona_id": persona_id,
                "mode": mode, "turn_idx": 0, "trust": 50.0, "unlocked": [],
                "case": case, "persona": persona, "voice": voice,
                "lock": threading.RLock(), "closed": False, "call_id": None}
+    if track_comfort:
+        session.update(comfort=comfort_profile["start"], distress_style=comfort_profile["distress"])
     identity = case.get("identity", {})
     store.start_session(sid, student_id, case_id, persona_id, mode,
-                        identity.get("name"), identity.get("age"), persona.get("label"))
+                        identity.get("name"), identity.get("age"), persona.get("label"),
+                        comfort_start=session.get("comfort"))
     _SESSIONS[sid] = session
     return session
 
@@ -81,7 +86,23 @@ def cleanup_call(session: dict) -> str:
 
 def patient_instructions(session_id: str) -> str:
     session = get_session(session_id)
-    return engine.instructions(session["persona"], session["case"])
+    instructions = engine.instructions(session["persona"], session["case"])
+    state = comfort_state(session)
+    if state:
+        instructions += ("\nUse the latest system delivery direction for tone. Keep all case facts and disclosure "
+                         "rules. Do not say stage directions or mention your comfort level. If the latest direction "
+                         "says you are leaving, say the farewell instead of answering. Current delivery direction: "
+                         + state["delivery_direction"])
+    return instructions
+
+
+def comfort_state(session: dict) -> dict:
+    if "comfort" not in session:
+        return {}
+    value = session["comfort"]
+    return {"patient_left": value == comfort.DEPARTURE,
+            "delivery_direction": comfort.direction(value, session["distress_style"],
+                                                     improving=session.get("comfort_improved", False))}
 
 
 def recall(session_id: str, topic: str) -> dict:
@@ -100,7 +121,7 @@ def recall(session_id: str, topic: str) -> dict:
     return {"fact_id": fact_id, "stage": stage, "text": result.get("fact", "I don't know.")}
 
 
-def record_student(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> None:
+def record_student(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> dict:
     session = get_session(session_id)
     with session["lock"]:
         if session["closed"]:
@@ -108,8 +129,19 @@ def record_student(session_id: str, text: str, turn_idx: int | None = None, **me
         idx = None if metadata.get("association_status") == "unmatched" else (turn_idx if turn_idx is not None else session["turn_idx"] + 1)
         if idx is not None:
             session["turn_idx"] = max(session["turn_idx"], idx)
-        store.log_turn(session_id, idx, "student", text, **metadata)
+        turn_id = store.log_turn(session_id, idx, "student", text, **metadata)
+        value = session.get("comfort")
+        if (value is not None and value > comfort.DEPARTURE and not session.get("voice_stopped")
+                and idx is not None and metadata.get("delivery_status") == "final" and text.strip()
+                and store.comfort_for_turn(session_id, turn_id) is None):
+            recent = [turn for turn in store.get_turns(session_id) if turn["id"] < turn_id][-4:]
+            reaction = comfort.rate(value, session["persona"]["description"], recent, text, session_id)
+            updated = comfort.next_value(value, reaction)
+            store.log_comfort(session_id, turn_id, value, updated, reaction)
+            session.update(comfort=updated, comfort_improved=updated > value)
+        state = comfort_state(session)
     emit(session_id, {"type": "transcript", "role": "student", "text": text})
+    return state
 
 
 def record_patient(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> None:
@@ -134,19 +166,29 @@ def text_turn(session_id: str, student_text: str, event_id: str | None = None) -
             raise ValueError("event_id already belongs to a different message")
         previous_reply = store.get_turn_by_event_id(session_id, reply_id) if reply_id else None
         if previous_reply:
-            return {"patient_text": previous_reply["text"], "unlocked": None, "stage": "none", "trust": session["trust"]}
+            return {"patient_text": previous_reply["text"], "unlocked": None, "stage": "none", "trust": session["trust"],
+                    **comfort_state(session)}
+        if session.get("comfort") == comfort.DEPARTURE and not existing:
+            raise SessionClosedError("The patient has left this interview.")
         if existing and any(turn["id"] > existing["id"] for turn in store.get_turns(session_id)):
             raise ValueError("Cannot retry an earlier question after later turns; submit it as a new question")
-        messages = [{"role": "system", "content": patient_instructions(session_id)}]
-        messages.extend({"role": "user" if turn["role"] == "student" else "assistant", "content": turn["text"]}
-                        for turn in store.get_turns(session_id))
         if not existing:
-            messages.append({"role": "user", "content": student_text})
             record_student(session_id, student_text, source="typed", delivery_status="final", association_status="matched", event_id=event_id)
             existing = store.get_turn_by_event_id(session_id, event_id) if event_id else None
-        answer = llm.complete(messages, purpose="patient", session_id=session_id)
+        elif "comfort" in session and store.comfort_for_turn(session_id, existing["id"]) is None:
+            # The transcript may have committed before the comfort write failed.
+            record_student(session_id, student_text, existing["idx"], source="typed", delivery_status="final",
+                           association_status="matched", event_id=event_id)
+        state = comfort_state(session)
+        if state.get("patient_left"):
+            answer = comfort.FAREWELL
+        else:
+            messages = [{"role": "system", "content": patient_instructions(session_id)}]
+            messages.extend({"role": "user" if turn["role"] == "student" else "assistant", "content": turn["text"]}
+                            for turn in store.get_turns(session_id))
+            answer = llm.complete(messages, purpose="patient", session_id=session_id)
         record_patient(session_id, answer, turn_idx=existing["idx"] if existing else None, source="typed", delivery_status="final", association_status="matched", event_id=reply_id)
-        return {"patient_text": answer, "unlocked": None, "stage": "none", "trust": session["trust"]}
+        return {"patient_text": answer, "unlocked": None, "stage": "none", "trust": session["trust"], **state}
 
 
 def subscribe(session_id: str) -> asyncio.Queue:

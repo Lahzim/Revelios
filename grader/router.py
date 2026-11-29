@@ -115,6 +115,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                 coverage_status="partial_uncertain" if unlocks else "unavailable",
                 transcript_complete=False if incomplete else snapshot.get("transcript_complete"),
                 voice_cleanup=session.get("voice_cleanup", cleanup) if session is not None else cleanup,
+                comfort=store.get_comfort_history(session_id, record.get("comfort_start")),
                 stub=snapshot["mock"],
                 feedback=(
                     "Demo session. No measured scores."
@@ -210,6 +211,7 @@ def session_debrief(session_id: str, request: Request) -> dict:
     return _student_report({
         **debrief(snapshot, report, practice_grade=True),
         "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
+        "comfort": store.get_comfort_history(session_id, record.get("comfort_start")),
         "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
     })
 

@@ -32,6 +32,14 @@ export interface FeedbackCriterion {
   actions: Feedback[]
 }
 
+export interface ComfortHistory {
+  start: number
+  end: number
+  patient_left: boolean
+  changes: { turn_id: number; before: number; after: number; reaction: string }[]
+  unrated_turns: number
+}
+
 export interface FeedbackView {
   session_id: string
   patient: { name: string | null; age: number | null }
@@ -46,6 +54,7 @@ export interface FeedbackView {
   rubric: Record<string, Card>
   sources: Record<string, Resource>
   grading: Grading
+  comfort?: ComfortHistory | null
   diagnosis_given: string
   reflection: Record<string, string>
   case_consistency?: string
