@@ -1,0 +1,58 @@
+{
+  "label": "Actual false contradiction proposal; not gold student grades",
+  "source_session_id": "7e5dbb2274304e4b8e861cccdfe48823",
+  "source_input_sha256": "bfe9239fe2535334df417e98743f8007681dc0ec055ae033b9948d3940173738",
+  "turns": [
+    {
+      "id": 30,
+      "idx": 2,
+      "role": "student",
+      "text": "Why don't you briefly tell me what's better than your food?",
+      "t": "2026-11-29 00:23:01",
+      "source": "voice",
+      "delivery_status": "final",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:23:01.342Z",
+      "recorded_at": "2026-11-29T00:23:01.354Z"
+    },
+    {
+      "id": 31,
+      "idx": 2,
+      "role": "patient",
+      "text": "Well, the main reason I’m here is the chest tightness. It started on Tuesday, and I’m just worried it might mean something serious. I’m trying to be calm and explain it, but I’m still a bit uneasy about it.",
+      "t": "2026-11-29 00:23:03",
+      "source": "voice",
+      "delivery_status": "generated_unverified",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T00:23:03.055Z",
+      "recorded_at": "2026-11-29T00:23:03.069Z"
+    }
+  ],
+  "original_flag": {
+    "reason": "contradiction",
+    "affected": [
+      "opening",
+      "clinical_characterization",
+      "clinical_timing",
+      "clinical_radiation",
+      "clinical_triggers_relief",
+      "clinical_associated_symptoms",
+      "clinical_relevant_history"
+    ],
+    "evidence": [
+      {
+        "turn_id": 30,
+        "quote": "Why don't you briefly tell me what's better than your food?"
+      },
+      {
+        "turn_id": 31,
+        "quote": "Well, the main reason I’m here is the chest tightness. It started on Tuesday, and I’m just worried it might mean"
+      }
+    ]
+  },
+  "original_reason_codes": [
+    "review_flagged",
+    "unsupported_evidence",
+    "unresolved_contradiction"
+  ]
+}

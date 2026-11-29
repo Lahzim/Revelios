@@ -22,6 +22,32 @@ def grading_transcript(turns: list[dict], *, as_recorded: bool = False) -> list[
     ]
 
 
+def separate_unsupported_contradictions(flags: list[dict], turns: list[dict]):
+    """A conversation-consistency flag needs two distinct patient witnesses.
+
+    This is a necessary source check, not proof of a logical conflict. Exact
+    quotes and semantic relevance still need validation and independent review.
+    Student misunderstandings belong in performance ratings, not patient truth.
+    """
+    by_id = {turn["id"]: turn for turn in turns}
+    accepted, observations = [], []
+    for original in flags:
+        refs = original.get("evidence", [])
+        if original["reason"] == "contradiction" and (
+            len({ref["turn_id"] for ref in refs}) < 2
+            or any(by_id.get(ref["turn_id"], {}).get("role") != "patient" for ref in refs)
+        ):
+            observations.append({
+                "kind": "rejected_contradiction_proposal",
+                "reason": "The proposed transcript contradiction did not cite two distinct patient statements. "
+                          "A confusing student question and a patient answer cannot establish conflicting patient facts.",
+                "original_flag": deepcopy(original),
+            })
+        else:
+            accepted.append(deepcopy(original))
+    return accepted, observations
+
+
 def separate_unavailable_information(flags: list[dict], unavailable: list[dict], turns: list[dict]):
     """Resolve a conflicting model classification without discarding ASR metadata.
 

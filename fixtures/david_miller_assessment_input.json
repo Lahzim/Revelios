@@ -270,7 +270,7 @@
     "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
   },
   "assessment_profile": "chest_discomfort",
-  "policy_sha256": "32d7f035d39d58a39baaf1634a5856e0d59292ff1824344ee679e77f1c575504",
+  "policy_sha256": "d45f0442f94540f888d8f175b5e4627874e6e175f0755a1fe3037947998b7ce7",
   "release": {
     "case_id": null,
     "case_version": null,

@@ -43,6 +43,8 @@ def output_schema(
     patients = [turn["id"] for turn in eligible if turn["role"] == "patient"]
     conversation = release.assessment_scope == "conversation"
     compromised = {key for flag in integrity_flags or [] for key in flag["affected"]}
+    if as_recorded and conversation and len(patients) < 2 and "integrity_flags" in result["properties"]:
+        result["properties"]["integrity_flags"]["maxItems"] = 0
     # Keep the response proportional to the assessment. A strict object alone does not
     # stop the decoder from emitting the same evidence item thousands of times.
     for name in ("Flag", "TranscriptFlag"):
@@ -52,6 +54,9 @@ def output_schema(
                 # Recording defects are provenance notes in this policy, not
                 # student-performance failures. Actual contradictions still block.
                 definitions[name]["properties"]["reason"]["enum"] = ["contradiction"]
+                definitions[name]["properties"]["evidence"].update(
+                    items={"$ref": "#/$defs/PatientCitation"}, minItems=2, maxItems=2,
+                )
     if "Feedback" in definitions:
         definitions["Feedback"]["properties"]["evidence"]["maxItems"] = 1
     if "DiagnosisClaim" in definitions:
