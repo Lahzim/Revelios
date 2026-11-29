@@ -67,4 +67,4 @@ def test_progress_distinguishes_processing_interrupted_and_demo_attempts(client)
     assert by_id["demo"]["status"] == "demo" and by_id["demo"]["percentage"] is None
     store.release_assessment("interrupted", lease)
     by_id = {entry["session_id"]: entry for entry in client.get(path).json()["attempts"]}
-    assert by_id["interrupted"]["status"] == "provisional" and by_id["interrupted"]["percentage"] == 0
+    assert by_id["interrupted"]["status"] == "provisional" and by_id["interrupted"]["percentage"] == 70

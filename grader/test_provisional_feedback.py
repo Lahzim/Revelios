@@ -29,12 +29,13 @@ def test_provisional_grade_keeps_confirmed_credit_and_does_not_create_ratings():
     assert summarize(snapshot, report)["percentage"] is None
     grade = summarize(snapshot, report, practice_grade=True)
     assert grade["status"] == "provisional"
-    assert grade["percentage"] == 6
-    assert [section["percentage"] for section in grade["sections"]] == [25, 0, 0]
+    assert grade["percentage"] == 15
+    assert [section["percentage"] for section in grade["sections"]] == [60, 0, 0]
     assert [section["status"] for section in grade["sections"]] == ["provisional", "available", "available"]
     assert grade["criterion_percentages"]["opening"] is None
     assert grade["criterion_percentages"]["clarification"] == 0
     assert grade["criterion_percentages"]["clear_language"] == 100
+    assert grade["criterion_defaults"] == {"opening": 70, "patient_perspective": 70}
 
 
 def test_provider_interruption_has_retryable_grade_through_the_feedback_api():
@@ -59,8 +60,9 @@ def test_provider_interruption_has_retryable_grade_through_the_feedback_api():
                 response = client.get(f"{endpoint}/debrief")
                 assert response.status_code == 200
                 feedback = response.json()
-                assert feedback["grading"]["percentage"] == 0
+                assert feedback["grading"]["percentage"] == 70
                 assert feedback["grading"]["status"] == "provisional"
+                assert [section["percentage"] for section in feedback["grading"]["sections"]] == [70, 70, 70]
                 assert feedback["grading"]["criterion_percentages"] == {}
                 assert feedback["diagnosis_given"] == "Working hypothesis"
                 assert feedback["reason_codes"] == ["assessment_interrupted"]
