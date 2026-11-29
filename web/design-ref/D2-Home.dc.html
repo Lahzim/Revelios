@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0d253d;font-feature-settings:"ss01"}
+a{color:#533afd}a:hover{color:#2e2b8c}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+.tactile{transition:transform .08s ease-out,box-shadow .08s ease-out}
+.tactile:hover{box-shadow:0 5px 0 #2e2b8c,0 10px 22px rgba(83,58,253,.32)}
+.tactile:active{transform:translateY(4px);box-shadow:0 1px 0 #2e2b8c,0 3px 8px rgba(83,58,253,.25)}
+@keyframes bar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.bar{transform-origin:center;animation:bar 1.1s ease-in-out infinite}.rise{animation:rise .3s cubic-bezier(.2,.8,.2,1) both}.pop{animation:pop .2s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.bar,.rise,.pop{animation:none}.tactile{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1180px; overflow: hidden; background: #ffffff">
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 900px; background: radial-gradient(40% 55% at 30% 8%, #f6b8f0 0%, rgba(246,184,240,0) 70%), radial-gradient(45% 60% at 72% 0%, #9b95ff 0%, rgba(155,149,255,0) 70%), radial-gradient(35% 50% at 95% 30%, #b9a6ff 0%, rgba(185,166,255,0) 70%), radial-gradient(50% 50% at 10% 60%, #d9d6ff 0%, rgba(217,214,255,0) 70%), linear-gradient(180deg, #efe9ff 0%, #ffffff 100%)"></div>
+
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+    <a href="D2-Home.dc.html" aria-label="Revelios, back to home" style="display: flex; align-items: center; gap: 10px; min-height: 44px; color: #0d253d; text-decoration: none">
+      <svg aria-hidden="true" width="46" height="36" viewBox="0 0 64 50" style="flex: none"><defs><clipPath id="rv-l"><circle cx="23" cy="22" r="19"></circle></clipPath></defs><path d="M10 34 6 48l14-9z" fill="#533afd"></path><circle cx="23" cy="22" r="19" fill="#533afd"></circle><path d="M54 34l4 14-14-9z" fill="#1c1e54"></path><circle cx="41" cy="22" r="19" fill="#1c1e54"></circle><circle cx="41" cy="22" r="19" fill="#ffffff" clip-path="url(#rv-l)"></circle><path d="M24 23h4l2.5-6 3.5 12 2.5-6h4" fill="none" stroke="#533afd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-size: 27px; font-weight: 500; letter-spacing: -0.6px; color: #1c1e54"><span style="color: #533afd">Re</span>velios</span>
+    </a>
+    <nav aria-label="Main" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+      <button type="button" onClick="{{openRoad}}" style="min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: #0d253d; font: inherit; font-size: 17px; cursor: pointer">Get started</button>
+      <button type="button" onClick="{{openSignIn}}" style="min-height: 44px; padding: 0 20px; border: 1px solid #533afd; border-radius: 9999px; background: rgba(255,255,255,.8); color: #533afd; font: inherit; font-size: 17px; cursor: pointer">Sign in</button>
+      <button type="button" onClick="{{openCreate}}" style="min-height: 48px; padding: 0 22px; border: 0; border-radius: 9999px; background: #1c1e54; color: #ffffff; font: inherit; font-size: 17px; cursor: pointer">Create account</button>
+    </nav>
+  </header>
+
+  <section aria-label="How it works" style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 12px 24px 0">
+    <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <li style="display: flex; gap: 16px; align-items: center; padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 10px 30px rgba(28,30,84,.08); backdrop-filter: blur(14px)">
+          <span aria-hidden="true" style="width: 54px; height: 54px; flex: none; border-radius: 50%; background: #533afd; display: flex; align-items: center; justify-content: center">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{s.icon}}"></path></svg>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 20px; letter-spacing: -0.3px"><span style="color: #533afd; font-variant-numeric: tabular-nums">{{s.n}}</span> {{s.title}}</span>
+            <span style="font-size: 15px; line-height: 1.4; color: #273951">{{s.sub}}</span>
+          </span>
+        </li>
+      </sc-for>
+    </ol>
+  </section>
+
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 48px 24px 96px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+    <section style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 26px">
+      <span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 9999px; background: rgba(255,255,255,.85); font-size: 18px; color: #4434d4; box-shadow: 0 6px 20px rgba(28,30,84,.08)">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#533afd" stroke-width="2" stroke-linecap="round"><path d="M9 3h6v11a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+        History-taking practice · Voice agent
+      </span>
+      <h1 style="margin: 0; font-size: 72px; line-height: 1.02; font-weight: 300; letter-spacing: -1.9px">Practise the conversation before the real one.</h1>
+      <p style="margin: 0; max-width: 540px; font-size: 21px; line-height: 1.5; color: #273951">An AI patient who only tells the truth when you ask well. Feedback with the exact quotes. Your supervisor follows along.</p>
+      <div style="padding-bottom: 6px"><button type="button" class="tactile" onClick="{{openQuick}}" style="min-height: 58px; padding: 0 30px; border: 0; border-radius: 9999px; background: #533afd; color: #ffffff; font: inherit; font-size: 19px; cursor: pointer; box-shadow: 0 4px 0 #2e2b8c, 0 8px 18px rgba(83,58,253,.25)">Start practising →</button></div>
+    </section>
+
+    <section aria-label="Product tour" style="flex: 1 1 520px; min-width: 0">
+      <div role="tablist" aria-label="Tour steps" style="display: inline-flex; gap: 4px; padding: 5px; margin-bottom: 14px; border-radius: 9999px; background: rgba(255,255,255,.8); box-shadow: 0 6px 20px rgba(28,30,84,.08)">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+      </div>
+      <div role="tabpanel" style="box-sizing: border-box; min-height: 400px; padding: 28px; border-radius: 18px; background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 18px 50px rgba(28,30,84,.12); backdrop-filter: blur(16px)">
+        <sc-if value="{{isP}}" hint-placeholder-val="{{ true }}">
+          <div class="rise" style="display: flex; flex-direction: column; gap: 20px">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; color: #273951"><span>David Miller · 60 · Patient 01</span><span style="font-variant-numeric: tabular-nums">00:19</span></div>
+            <div style="display: flex; align-items: center; gap: 20px">
+              <img src="/patients/face-david.png" alt="David Miller, the patient avatar" style="width: 104px; height: 104px; border-radius: 50%; object-fit: cover; background: #e9e6ff; box-shadow: 0 0 0 4px #ffffff, 0 0 0 6px #b9b9f9">
+              <div aria-hidden="true" style="display: flex; align-items: center; gap: 4px; height: 40px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="10"><span class="bar" style="{{b.style}}"></span></sc-for></div>
+            </div>
+            <p style="margin: 0; font-size: 25px; line-height: 1.35; font-weight: 300; letter-spacing: -0.25px">“A tightness in my chest. Mostly on the stairs at the depot.”</p>
+            <div style="display: flex; align-items: center; gap: 14px; padding-top: 16px; border-top: 1px solid #e3e8ee">
+              <div style="display: flex"><sc-for list="{{faces}}" as="f" hint-placeholder-count="4"><img src="{{f.src}}" alt="{{f.name}}" style="width: 44px; height: 44px; margin-right: -10px; border-radius: 50%; object-fit: cover; background: #e9e6ff; box-shadow: 0 0 0 3px #ffffff"></sc-for></div>
+              <span style="padding-left: 10px; font-size: 15px; color: #273951">Four patients, four personalities</span>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{isA}}" hint-placeholder-val="{{ false }}">
+          <div class="rise" style="display: flex; flex-direction: column; gap: 14px">
+            <div onPointerMove="{{foilMove}}" onPointerLeave="{{foilReset}}" style="position: relative; height: 128px; border-radius: 16px; overflow: hidden; background: #1c1e54; box-shadow: 0 14px 34px rgba(28,30,84,.22)">
+              <span aria-hidden="true" style="{{foilStyle}}"></span><span aria-hidden="true" style="{{glareStyle}}"></span>
+              <div style="position: relative; height: 100%; box-sizing: border-box; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; color: #ffffff">
+                <span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; opacity: .85">Assessment agent · example</span><span style="font-size: 20px; font-weight: 300">Good opening. One topic missed.</span></span>
+                <span style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 60px; font-weight: 300; letter-spacing: -1.5px; font-variant-numeric: tabular-nums">74</span><span style="font-size: 15px; opacity: .85">/100</span></span>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: #f6f9fc"><span style="font-size: 15px">Covered · presenting complaint</span><span style="font-size: 14px; color: #273951">“A tightness in my chest…” · turn 4</span></div>
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; background: #fdf3e3"><span style="font-size: 15px">Needs review · smoking</span><span style="font-size: 14px; color: #273951">“Now and then.” — ask for the amount next time</span></div>
+            <div style="display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; border: 1.5px solid #533afd; background: #ffffff"><span style="font-size: 15px; color: #4434d4">Missed · past medical history</span><span style="font-size: 14px; color: #273951">You never asked. Try: “Have you had any health problems before?”</span></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{isR}}" hint-placeholder-val="{{ false }}">
+          <div class="rise" style="display: flex; flex-direction: column; gap: 16px">
+            <div style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 52px; font-weight: 300; letter-spacing: -1.3px; font-variant-numeric: tabular-nums">+18</span><span style="font-size: 17px; color: #273951">points over your last 3 sessions · example</span></div>
+            <svg role="img" aria-label="Score rising over sessions" viewBox="0 0 480 50" style="width: 100%; height: 50px"><path d="M0 46C80 44 120 38 160 34S260 24 320 18 420 8 480 4" fill="none" stroke="#533afd" stroke-width="2.5" stroke-linecap="round"></path></svg>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+              <div style="padding: 14px; border-radius: 12px; background: #f6f9fc"><span style="display: block; font-size: 15px">Learn from what you missed</span><span style="font-size: 14px; color: #273951">Each missed topic comes with a better question.</span></div>
+              <div style="padding: 14px; border-radius: 12px; background: #f6f9fc"><span style="display: block; font-size: 15px">Get advice</span><span style="font-size: 14px; color: #273951">Three reflection questions after every patient.</span></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid #e3e8ee; background: #ffffff">
+              <span style="font-size: 13px; color: #273951">Ask your supervisor</span>
+              <span style="align-self: flex-start; padding: 8px 12px; border-radius: 12px 12px 12px 4px; background: #e9e6ff; font-size: 14px">How do I ask about smoking without sounding judgmental?</span>
+              <span style="align-self: flex-end; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: #1c1e54; color: #ffffff; font-size: 14px">Ask it like any routine question, then ask how much.</span>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+  </main>
+
+  <sc-if value="{{hasModal}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+      <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: rgba(28,30,84,.3); backdrop-filter: blur(10px); cursor: default"></button>
+
+      <sc-if value="{{isQuick}}" hint-placeholder-val="{{ false }}">
+        <div class="pop" role="dialog" aria-modal="true" aria-labelledby="q-t" style="position: relative; width: 100%; max-width: 420px; box-sizing: border-box; padding: 32px; border-radius: 20px; background: rgba(255,255,255,.9); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 30px 80px rgba(28,30,84,.3); backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 16px">
+          <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 22px; color: #273951">×</button>
+          <div style="display: flex; flex-direction: column; gap: 6px"><h2 id="q-t" style="margin: 0; font-size: 28px; font-weight: 300; letter-spacing: -0.5px">Sign in to start practising</h2><p style="margin: 0; font-size: 15px; color: #273951">One step, then you pick your patient.</p></div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Email<input type="email" placeholder="name@tum.de or personal email" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Password<input type="password" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+          <a href="D2-Choose.dc.html" class="tactile" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 17px; box-shadow: 0 4px 0 #2e2b8c">Sign in and start →</a>
+          <p style="margin: 0; font-size: 14px; color: #273951; text-align: center">No account yet? <button type="button" onClick="{{openCreate}}" style="min-height: 32px; border: 0; background: transparent; color: #533afd; font: inherit; cursor: pointer; padding: 0">Create one</button></p>
+          <p style="margin: 0; padding-top: 10px; border-top: 1px solid #e3e8ee; font-size: 13px; color: #273951; text-align: center">Already signed in? This is skipped and you go straight to the patients.</p>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isSignIn}}" hint-placeholder-val="{{ false }}">
+        <div class="pop" role="dialog" aria-modal="true" aria-labelledby="s-t" style="position: relative; width: 100%; max-width: 480px; box-sizing: border-box; padding: 34px; border-radius: 20px; background: rgba(255,255,255,.9); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 30px 80px rgba(28,30,84,.3); backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 16px">
+          <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 22px; color: #273951">×</button>
+          <h2 id="s-t" style="margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -0.6px">Welcome back</h2>
+          <fieldset style="margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><legend style="font-size: 14px; margin-bottom: 8px">I am a</legend>
+            <sc-for list="{{roles}}" as="r" hint-placeholder-count="2"><button type="button" aria-pressed="{{r.sel}}" onClick="{{r.pick}}" style="{{r.style}}">{{r.label}}</button></sc-for>
+          </fieldset>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">University or personal email<input type="email" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Password<input type="password" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><a href="#">Forgot password?</a><button type="button" onClick="{{openCreate}}" style="border: 0; background: transparent; color: #533afd; font: inherit; cursor: pointer; padding: 0">Create account</button></div>
+          <a href="D2-Choose.dc.html" class="tactile" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 17px; box-shadow: 0 4px 0 #2e2b8c">{{signInLabel}}</a>
+          <p style="margin: 0; font-size: 13px; color: #273951">University sign-in is a concept — not connected yet.</p>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isCreate}}" hint-placeholder-val="{{ false }}">
+        <div class="pop" role="dialog" aria-modal="true" aria-labelledby="c-t" style="position: relative; width: 100%; max-width: 640px; box-sizing: border-box; padding: 32px; border-radius: 20px; background: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 30px 80px rgba(28,30,84,.3); backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 16px">
+          <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 22px; color: #273951">×</button>
+          <div style="display: flex; flex-direction: column; gap: 6px"><h2 id="c-t" style="margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -0.6px">Create your account</h2><p style="margin: 0; font-size: 15px; color: #273951">Your supervisor uses this to follow your sessions. Nothing here is graded.</p></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">First name<input type="text" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Last name<input type="text" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">University<select style="min-height: 44px; box-sizing: border-box; padding: 0 10px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"><option>TUM</option><option>LMU Munich</option><option>Other</option></select></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">University or personal email<input type="email" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Password<input type="password" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Confirm password<input type="password" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+          </div>
+          <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; margin-bottom: 8px">Year of study</legend><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{years}}" as="y" hint-placeholder-count="6"><button type="button" aria-pressed="{{y.sel}}" onClick="{{y.pick}}" style="{{y.style}}">{{y.n}}</button></sc-for></div></fieldset>
+          <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px"><input type="checkbox" checked style="width: 20px; height: 20px; accent-color: #533afd">Share my sessions with my supervisor</label>
+          <a href="D2-Choose.dc.html" class="tactile" style="display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 17px; box-shadow: 0 4px 0 #2e2b8c">Create account and pick a patient →</a>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isRoad}}" hint-placeholder-val="{{ false }}">
+        <div class="pop" role="dialog" aria-modal="true" aria-labelledby="r-t" style="position: relative; width: 100%; max-width: 980px; box-sizing: border-box; padding: 34px; border-radius: 20px; background: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 30px 80px rgba(28,30,84,.3); backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 22px">
+          <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; font-size: 22px; color: #273951">×</button>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-right: 40px">
+            <div style="display: flex; flex-direction: column; gap: 6px"><h2 id="r-t" style="margin: 0; font-size: 34px; font-weight: 300; letter-spacing: -0.7px">How Revelios works</h2><p style="margin: 0; font-size: 16px; color: #273951">A short roadmap, so you know what happens at each step.</p></div>
+            <div role="tablist" aria-label="Who are you" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 9999px; background: #e9e6ff"><sc-for list="{{tracks}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+          </div>
+          <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+            <sc-for list="{{road}}" as="s" hint-placeholder-count="4">
+              <li style="display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 14px; background: #f6f9fc; border: 1px solid #e3e8ee">
+                <span style="width: 36px; height: 36px; border-radius: 50%; background: #533afd; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 15px">{{s.n}}</span>
+                <span style="font-size: 18px; letter-spacing: -0.2px">{{s.title}}</span>
+                <span style="font-size: 14px; line-height: 1.45; color: #273951">{{s.sub}}</span>
+                <span style="align-self: flex-start; padding: 3px 9px; border-radius: 9999px; background: #ffffff; border: 1px solid #e3e8ee; font-size: 12px; color: #273951">{{s.tag}}</span>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap">
+            <button type="button" onClick="{{openCreate}}" style="min-height: 48px; padding: 0 22px; border: 1px solid #533afd; border-radius: 9999px; background: #ffffff; color: #533afd; font: inherit; font-size: 16px; cursor: pointer">Create account</button>
+            <button type="button" class="tactile" onClick="{{openQuick}}" style="min-height: 48px; padding: 0 22px; border: 0; border-radius: 9999px; background: #533afd; color: #ffffff; font: inherit; font-size: 16px; cursor: pointer; box-shadow: 0 4px 0 #2e2b8c">Start practising →</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'practise', modal: null, role: 'student', year: 3, track: 'student', fx: 0.5, fy: 0.5 }; }
+  pill(on, extra) { return 'min-height: 44px; padding: 0 18px; border-radius: 9999px; cursor: pointer; font: inherit; font-size: 15px; ' + (extra || '') + (on ? 'border: 1px solid #533afd; background: #533afd; color: #ffffff' : 'border: 1px solid transparent; background: transparent; color: #273951'); }
+  renderVals() {
+    const s = this.state;
+    const open = (m) => () => this.setState({ modal: m });
+    const tabs = [['practise', 'Practise'], ['assess', 'Assess'], ['reflect', 'Reflect']].map(([id, label]) => ({ label, sel: s.tab === id ? 'true' : 'false', pick: () => this.setState({ tab: id }), style: this.pill(s.tab === id, 'padding: 0 22px; font-size: 16px; border: 0; ') }));
+    const bars = [26, 16, 30, 12, 24, 18, 28, 10, 22, 14].map((h, i) => ({ style: 'display: block; width: 4px; height: ' + h + 'px; border-radius: 4px; background: #533afd; animation-delay: ' + (i * 0.09).toFixed(2) + 's' }));
+    const faces = [
+      { name: 'David Miller, 60', src: '/patients/face-david.png' },
+      { name: 'Sarah Carter, 40', src: '/patients/face-sarah.png' },
+      { name: 'Michael Bennett, 26', src: '/patients/face-michael.png' },
+      { name: 'Robert Hayes, 17', src: '/patients/face-robert.png' }
+    ];
+    const steps = [
+      { n: '01', title: 'Practise with AI patients', sub: 'Speak — the patient answers.', icon: 'M9 3h6v11a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3' },
+      { n: '02', title: 'Assess', sub: 'A score with evidence, and what you missed.', icon: 'M2 5c3-1 7-1 10 1 3-2 7-2 10-1v14c-3-1-7-1-10 1-3-2-7-2-10-1zM12 6v14' },
+      { n: '03', title: 'Reflect', sub: 'Progress, advice, and Q&A with your supervisor.', icon: 'M9 21v-3a6 6 0 1 1 6 0v3zM9 18h6M10 9a2 2 0 0 1 4 0c0 1.5-2 2-2 3' }
+    ];
+    const roles = [['student', 'Medical student'], ['supervisor', 'Supervising physician']].map(([id, label]) => ({ label, sel: s.role === id ? 'true' : 'false', pick: () => this.setState({ role: id }),
+      style: 'min-height: 48px; border-radius: 12px; cursor: pointer; font: inherit; font-size: 15px; ' + (s.role === id ? 'border: 1.5px solid #533afd; background: #ffffff; color: #0d253d; box-shadow: 0 0 0 4px rgba(83,58,253,.12)' : 'border: 1px solid #e3e8ee; background: rgba(255,255,255,.55); color: #273951') }));
+    const years = [1, 2, 3, 4, 5, 6].map((n) => ({ n, sel: s.year === n ? 'true' : 'false', pick: () => this.setState({ year: n }), style: this.pill(s.year === n, 'min-width: 48px; border: 1px solid #e3e8ee; ') }));
+    const tracks = [['student', 'Medical student'], ['supervisor', 'Senior doctor']].map(([id, label]) => ({ label, sel: s.track === id ? 'true' : 'false', pick: () => this.setState({ track: id }), style: this.pill(s.track === id) }));
+    const road = s.track === 'student' ? [
+      { n: 1, title: 'Create your account', sub: 'Name, university, email. Thirty seconds.', tag: 'Once' },
+      { n: 2, title: 'Pick a patient', sub: 'Open a folder. The nurse’s notes tell you who they are.', tag: '4 patients' },
+      { n: 3, title: 'Interview by voice', sub: 'Talk naturally. No typing, no question limit.', tag: 'Voice only' },
+      { n: 4, title: 'Score and reflect', sub: 'See what you covered and missed, then ask your supervisor.', tag: 'After each session' }
+    ] : [
+      { n: 1, title: 'Create your account', sub: 'Sign up as a supervising physician.', tag: 'Once' },
+      { n: 2, title: 'Follow your students', sub: 'See each session’s score and the exact quotes.', tag: 'Mock in demo' },
+      { n: 3, title: 'Answer questions', sub: 'Students ask after a session; you reply.', tag: 'Mock in demo' },
+      { n: 4, title: 'Create patients', sub: 'Build new cases with a personality and hidden facts.', tag: 'Mock in demo' }
+    ];
+    const foilMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); this.setState({ fx: Math.min(.92, Math.max(.08, (e.clientX - r.left) / r.width)), fy: Math.min(.92, Math.max(.08, (e.clientY - r.top) / r.height)) }); };
+    const angle = Math.round(105 + (s.fx - .5) * 60), px = Math.round(s.fx * 100), py = Math.round(s.fy * 100);
+    return {
+      tabs, bars, faces, steps, roles, years, tracks, road, isP: s.tab === 'practise', isA: s.tab === 'assess', isR: s.tab === 'reflect',
+      hasModal: !!s.modal, isQuick: s.modal === 'quick', isSignIn: s.modal === 'signin', isCreate: s.modal === 'create', isRoad: s.modal === 'road',
+      openQuick: open('quick'), openSignIn: open('signin'), openCreate: open('create'), openRoad: open('road'), close: open(null),
+      signInLabel: s.role === 'student' ? 'Sign in as student →' : 'Sign in as supervisor →',
+      foilMove, foilReset: () => this.setState({ fx: 0.5, fy: 0.5 }),
+      foilStyle: 'position: absolute; inset: -20%; opacity: .55; mix-blend-mode: screen; background: linear-gradient(' + angle + 'deg, #533afd 0%, #b9b9f9 18%, #9ee6d7 34%, #f5e9d4 50%, #f7a8c8 66%, #665efd 82%, #533afd 100%); background-size: 200% 200%; background-position: ' + px + '% ' + py + '%',
+      glareStyle: 'position: absolute; inset: 0; background: radial-gradient(circle at ' + px + '% ' + py + '%, rgba(255,255,255,.45), rgba(255,255,255,0) 45%)'
+    };
+  }
+}
+</script>
+</body>
+</html>

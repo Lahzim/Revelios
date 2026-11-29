@@ -1,14 +1,14 @@
 /* TactileButton, HoldToConfirm, Modal. Unlayered on purpose: overrides Button's Tailwind utilities.
    index.css turns every transition and animation off under prefers-reduced-motion. */
 .tactile {
-  box-shadow: 0 4px 0 var(--color-primary-press), 0 8px 18px rgba(83, 58, 253, 0.25);
+  box-shadow: 0 4px 0 var(--lip, var(--color-primary-press)), 0 8px 18px rgba(83, 58, 253, 0.25);
   transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
-.tactile:hover:not(:disabled) { box-shadow: 0 5px 0 var(--color-primary-press), 0 10px 22px rgba(83, 58, 253, 0.32); }
+.tactile:hover:not(:disabled) { box-shadow: 0 5px 0 var(--lip, var(--color-primary-press)), 0 10px 22px rgba(83, 58, 253, 0.32); }
 .tactile:active:not(:disabled) {
   scale: 1; /* Button's own press effect */
   transform: translateY(4px);
-  box-shadow: 0 0 0 var(--color-primary-press), 0 3px 8px rgba(83, 58, 253, 0.25);
+  box-shadow: 0 0 0 var(--lip, var(--color-primary-press)), 0 3px 8px rgba(83, 58, 253, 0.25);
 }
 
 .hold {
