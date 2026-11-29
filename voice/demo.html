@@ -142,10 +142,19 @@ function settleVocalDelivery(s, id, cue) {
   s.deliveryChecks.delete(id);
   check.resolve(cue === 'warm' || cue === 'dismissive' ? cue : null);
 }
+function logComfort(s, turn, comfort) {
+  const detail={turn,comfort};
+  log('Patient comfort '+comfort+'/10 on turn '+turn+'.');
+  if (s.assessmentFlow && typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    document.dispatchEvent(new CustomEvent('medlearn:patient-comfort', {detail}));
+  } else {
+    console.log('[Patient comfort]', detail);
+  }
+}
 function replyAfterSaving(s, idx, saved, final = true) {
   if (!s.manualResponse) return;
   void saved.then(result => {
-    if (final && Number.isInteger(result?.comfort)) console.log('[Patient comfort]', {turn:idx, comfort:result.comfort});
+    if (final && Number.isInteger(result?.comfort)) logComfort(s,idx,result.comfort);
     if (s.stopping || s.departing || s.dc?.readyState !== 'open' || !result?.delivery_direction) return;
     if (!result.patient_left && idx < s.nextTurn) return;
     s.nextReply = {idx, direction:result.delivery_direction, departing:result.patient_left};
