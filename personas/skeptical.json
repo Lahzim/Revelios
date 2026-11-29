@@ -39,13 +39,26 @@
       "home": "Robert lives with his parents in a town. The town and country are not specified.",
       "family": "Robert keeps in touch with his family. Their medical histories are not specified.",
       "work": "Robert is a student. His schedule, exposures, and physical demands are not specified.",
-      "leisure": "Robert enjoys detective novels and occasionally watches football on television.",
+      "leisure": "Robert plays football with friends in the park at weekends and enjoys detective novels.",
       "basketball": "Robert does not play basketball. His past participation and physical ability are not specified.",
       "what_matters": "Robert values staying in touch with his family and would like to understand what is happening before making plans."
     },
     "facts": {
-      "smoking": "I smoke twenty cigarettes a day, and have for two years.",
-      "reason_for_visit": "My parents encouraged me to come and get checked."
+      "complaint": "I've got a bruise on my left cheek and it's sore. That's why I'm here.",
+      "onset": "It happened on Saturday afternoon, three days ago.",
+      "trigger": "I was playing football with friends in the park. I went for a header, clashed heads with another player and fell, hitting my left cheek on the ground.",
+      "radiation": "The pain stays on my left cheek and doesn't spread anywhere. It only hurts when I press on it or chew hard on that side.",
+      "smoking": "I don't smoke.",
+      "reason_for_visit": "My mum made me come because the bruise still looks bad. She put ice on it on Saturday; nobody else has looked at it."
+    },
+    "extra_facts": {
+      "no_blackout": "I did not black out and I remember everything. I got up straight away.",
+      "no_dizziness_before": "I was not dizzy or faint before I fell; it was the collision.",
+      "since_injury": "Since then I have had no headache, no vomiting and no blurred or double vision.",
+      "other_injuries": "Only my cheek hit the ground; I didn't hurt anything else.",
+      "medication": "I do not take any regular medication or blood thinners.",
+      "previous": "This is the first time I've hurt myself like this.",
+      "no_other_symptoms": "Apart from the sore bruise I feel fine. I have no chest symptoms and no other complaints; the bruise is the only reason I came."
     }
   }
 }

@@ -25,6 +25,9 @@ def case_for_persona(case, persona):
         if key not in result["facts"] or not isinstance(text, str) or not text.strip():
             raise ValueError("Invalid persona case fact override")
         result["facts"][key]["text"] = text
+    # VIDEO BRANCH ONLY (bruise demo video): extra facts for one patient. Never merge into main.
+    for key, text in overrides.get("extra_facts", {}).items():
+        result["facts"][key] = {"id": key, "stage": "follow_up", "text": text}
     return result
 
 
