@@ -99,9 +99,10 @@ function queueRecord(s, role, text, idx, meta = {}) {
     .catch(e => { s.incomplete = true; log('Transcript save failed; retained for retry: ' + e.message, true); });
   return s.posts;
 }
-function replyAfterSaving(s, idx, saved) {
+function replyAfterSaving(s, idx, saved, final = true) {
   if (!s.manualResponse) return;
   void saved.then(result => {
+    if (final && Number.isInteger(result?.comfort)) console.log('[Patient comfort]', {turn:idx, comfort:result.comfort});
     if (s.stopping || s.departing || s.dc?.readyState !== 'open' || !result?.delivery_direction) return;
     if (!result.patient_left && idx < s.nextTurn) return;
     s.nextReply = {idx, direction:result.delivery_direction, departing:result.patient_left};
@@ -269,7 +270,7 @@ function saveStudent(s, itemId, text, occurredAt = new Date().toISOString(), del
   if (previous) previous.textContent=role+': '+text;
   else s.studentNodes.set(itemId,display(role,text,idx));
   const saved=queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey,delivery_status:deliveryStatus});
-  replyAfterSaving(s,idx,saved);
+  replyAfterSaving(s,idx,saved,deliveryStatus === 'final');
   if (deliveryStatus === 'final') clearTranscriptionNotice(s);
 }
 function completeStudentTranscription(s, event, failed = false) {

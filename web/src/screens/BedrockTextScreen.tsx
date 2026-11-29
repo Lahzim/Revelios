@@ -44,6 +44,9 @@ export default function BedrockTextScreen() {
     setPending(item); setError(''); lock.current = true; setBusy(true); const t = performance.now()
     try {
       const result = await post(`/sessions/${encodeURIComponent(sessionId)}/text_turn`, { text: item.text, event_id: item.eventId })
+      if (Number.isInteger(result.turn_idx) && Number.isInteger(result.comfort)) {
+        console.log('[Patient comfort]', { turn: result.turn_idx, comfort: result.comfort })
+      }
       setLines((v) => [...v, { role: 'patient', text: result.patient_text, t: '' }]); setPending(null)
       setPatientLeft(result.patient_left === true)
       log(`Patient response received in ${Math.round(performance.now() - t)} ms.`)

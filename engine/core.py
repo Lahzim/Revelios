@@ -100,7 +100,7 @@ def comfort_state(session: dict) -> dict:
     if "comfort" not in session:
         return {}
     value = session["comfort"]
-    return {"patient_left": value == comfort.DEPARTURE,
+    return {"comfort": value, "patient_left": value == comfort.DEPARTURE,
             "delivery_direction": comfort.direction(value, session["distress_style"],
                                                      improving=session.get("comfort_improved", False))}
 
@@ -167,7 +167,7 @@ def text_turn(session_id: str, student_text: str, event_id: str | None = None) -
         previous_reply = store.get_turn_by_event_id(session_id, reply_id) if reply_id else None
         if previous_reply:
             return {"patient_text": previous_reply["text"], "unlocked": None, "stage": "none", "trust": session["trust"],
-                    **comfort_state(session)}
+                    "turn_idx": previous_reply["idx"], **comfort_state(session)}
         if session.get("comfort") == comfort.DEPARTURE and not existing:
             raise SessionClosedError("The patient has left this interview.")
         if existing and any(turn["id"] > existing["id"] for turn in store.get_turns(session_id)):
@@ -187,8 +187,10 @@ def text_turn(session_id: str, student_text: str, event_id: str | None = None) -
             messages.extend({"role": "user" if turn["role"] == "student" else "assistant", "content": turn["text"]}
                             for turn in store.get_turns(session_id))
             answer = llm.complete(messages, purpose="patient", session_id=session_id)
-        record_patient(session_id, answer, turn_idx=existing["idx"] if existing else None, source="typed", delivery_status="final", association_status="matched", event_id=reply_id)
-        return {"patient_text": answer, "unlocked": None, "stage": "none", "trust": session["trust"], **state}
+        turn_idx = existing["idx"] if existing else session["turn_idx"]
+        record_patient(session_id, answer, turn_idx=turn_idx, source="typed", delivery_status="final", association_status="matched", event_id=reply_id)
+        return {"patient_text": answer, "unlocked": None, "stage": "none", "trust": session["trust"],
+                "turn_idx": turn_idx, **state}
 
 
 def subscribe(session_id: str) -> asyncio.Queue:
