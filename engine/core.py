@@ -89,7 +89,8 @@ def patient_instructions(session_id: str) -> str:
     instructions = engine.instructions(session["persona"], session["case"])
     state = comfort_state(session)
     if state:
-        instructions += ("\nUse the latest system delivery direction for tone. Keep all case facts and disclosure "
+        instructions += ("\nUse the latest system delivery direction for tone. Stay in your persona and react naturally "
+                         "to the student's wording and audible delivery in context. Keep all case facts and disclosure "
                          "rules. Do not say stage directions or mention your comfort level. If the latest direction "
                          "says you are leaving, say the farewell instead of answering. Current delivery direction: "
                          + state["delivery_direction"])
@@ -102,7 +103,7 @@ def comfort_state(session: dict) -> dict:
     value = session["comfort"]
     return {"comfort": value, "patient_left": value == comfort.DEPARTURE,
             "delivery_direction": comfort.direction(value, session["distress_style"],
-                                                     improving=session.get("comfort_improved", False))}
+                                                     change=session.get("comfort_change", 0))}
 
 
 def recall(session_id: str, topic: str) -> dict:
@@ -121,7 +122,8 @@ def recall(session_id: str, topic: str) -> dict:
     return {"fact_id": fact_id, "stage": stage, "text": result.get("fact", "I don't know.")}
 
 
-def record_student(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> dict:
+def record_student(session_id: str, text: str, turn_idx: int | None = None, *,
+                   vocal_delivery: str | None = None, **metadata: Any) -> dict:
     session = get_session(session_id)
     with session["lock"]:
         if session["closed"]:
@@ -135,10 +137,11 @@ def record_student(session_id: str, text: str, turn_idx: int | None = None, **me
                 and idx is not None and metadata.get("delivery_status") == "final" and text.strip()
                 and store.comfort_for_turn(session_id, turn_id) is None):
             recent = [turn for turn in store.get_turns(session_id) if turn["id"] < turn_id][-4:]
-            reaction = comfort.rate(value, session["persona"]["description"], recent, text, session_id)
+            reaction = comfort.rate(value, session["persona"], recent, text, session_id,
+                                    vocal_delivery=vocal_delivery if session["mode"] == "voice" else None)
             updated = comfort.next_value(value, reaction)
             store.log_comfort(session_id, turn_id, value, updated, reaction)
-            session.update(comfort=updated, comfort_improved=updated > value)
+            session.update(comfort=updated, comfort_change=updated - value)
         state = comfort_state(session)
     emit(session_id, {"type": "transcript", "role": "student", "text": text})
     return state

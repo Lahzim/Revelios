@@ -66,6 +66,10 @@ class TranscriptFragmentIn(TextIn):
     role: Literal["student", "patient"]
 
 
+class StudentTurnIn(TextIn):
+    vocal_delivery: Literal["warm", "dismissive"] | None = None
+
+
 def _require(session_id: str) -> None:
     try:
         core.get_session(session_id)
@@ -131,12 +135,14 @@ def recall(session_id: str, body: RecallIn, request: Request) -> dict:
 
 
 @router.post("/sessions/{session_id}/turn")
-def student_turn(session_id: str, body: TextIn, request: Request) -> dict:
+def student_turn(session_id: str, body: StudentTurnIn, request: Request) -> dict:
     """Save the student's transcript and return the current patient delivery direction."""
     authorize_session(request, session_id)
     _require(session_id)
     try:
-        state = core.record_student(session_id, body.text, body.turn_idx, **body.metadata())
+        state = core.record_student(session_id, body.text, body.turn_idx,
+                                    vocal_delivery=body.vocal_delivery if body.source == "voice" else None,
+                                    **body.metadata())
     except (ValueError, core.SessionClosedError) as exc:
         raise HTTPException(409, str(exc)) from exc
     return {"ok": True, **state}

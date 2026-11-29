@@ -4,9 +4,11 @@ const reactions: Record<string, string> = {
   acknowledged_concern: 'Acknowledged a concern',
   explained_or_reassured: 'Offered an explanation or reassurance',
   repaired_exchange: 'Repaired a difficult exchange',
+  considerate_delivery: 'The patient responded to a considerate tone',
   dismissed_concern: 'The patient reacted to a dismissed concern',
   pressured_patient: 'The patient felt pressured',
   hostile_language: 'The patient reacted to hostile language',
+  dismissive_delivery: 'The patient reacted to a dismissive tone',
 }
 
 export default function PatientComfort({ comfort, turnLabels, onShowTurn }: {

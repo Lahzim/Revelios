@@ -85,7 +85,8 @@ def realtime(body: RealtimeIn, request: Request) -> dict:
         cleanup = core.cleanup_call(session)
         store.update_voice_cleanup(body.session_id, cleanup)
         raise HTTPException(409, "Session ended while voice connection was being created")
-    return {"sdp": answer, "model": llm.MODEL, "manual_response": "comfort" in session}
+    return {"sdp": answer, "model": llm.MODEL, "manual_response": "comfort" in session,
+            "vocal_delivery": "comfort" in session}
 
 
 @router.post("/caption-secret")
