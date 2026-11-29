@@ -196,25 +196,47 @@ def coach_config() -> dict:
 
 @router.get("/sessions/{session_id}/debrief")
 def session_debrief(session_id: str, request: Request) -> dict:
-    snapshot, report = _completed(session_id, request)
-    record = store.get_session_record(session_id)
+    record = authorize_session(request, session_id)
+    snapshot = store.get_assessment_input(session_id)
+    report = store.get_report(session_id)
+    if record["ended_at"] is None or snapshot is None:
+        raise HTTPException(409, "Finish this interview before opening its evidence review.")
+    if report is None:
+        if session_id in store.active_assessment_ids():
+            raise HTTPException(409, "Assessment is still running for this interview.")
+        # A provider interruption leaves the frozen attempt retryable. This
+        # temporary view gives it a provisional grade without publishing a report.
+        report = _interrupted_feedback(snapshot)
     return _student_report({
-        **debrief(snapshot, report),
+        **debrief(snapshot, report, practice_grade=True),
         "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
         "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
     })
 
 
+def _interrupted_feedback(snapshot: dict) -> dict:
+    end_request = snapshot.get("end_request") or {}
+    return {
+        "status": "unable_to_assess", "mock": bool(snapshot.get("mock")),
+        "reason_codes": ["assessment_interrupted"], "criteria": {}, "integrity_flags": [],
+        "strengths": [], "actions": [], "transcript_complete": snapshot.get("transcript_complete"),
+        "diagnosis_given": end_request.get("diagnosis", ""), "reflection": end_request.get("reflection", {}),
+    }
+
+
 @router.get("/sessions/{session_id}/assessment-status")
 def session_assessment_status(session_id: str, request: Request) -> dict:
-    authorize_session(request, session_id)
+    record = authorize_session(request, session_id)
     snapshot = store.get_assessment_input(session_id)
     report = store.get_report(session_id)
     if snapshot is not None and report is not None:
-        return debrief(snapshot, report)["processing"]
+        return debrief(snapshot, report, practice_grade=True)["processing"]
+    active = session_id in store.active_assessment_ids()
+    if snapshot is not None and record["ended_at"] is not None and not active:
+        return debrief(snapshot, _interrupted_feedback(snapshot), practice_grade=True)["processing"]
     completed = [stage["stage"] for stage in store.get_assessment_trace(session_id)
                  if isinstance(stage["output"], dict) and not stage["output"].get("error_type")]
-    return processing_status(snapshot, report, completed, active=session_id in store.active_assessment_ids())
+    return processing_status(snapshot, report, completed, active=active)
 
 
 @router.post("/sessions/{session_id}/reflection")

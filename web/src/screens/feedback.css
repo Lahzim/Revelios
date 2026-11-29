@@ -98,6 +98,7 @@
   .section-grade strong { margin-top: 1px; font-size: 37px; line-height: 1.1; font-weight: 575; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
   .section-grade strong[data-state="unrated"] { font-size: 22px; color: var(--feedback-muted); letter-spacing: -.025em; }
   .section-grade > span:not([class]) { color: var(--feedback-muted); font-size: 12px; }
+  .feedback-provisional { color: #704720; font-size: 12px; font-weight: 550; }
   .feedback-section-meter { display: block; width: 100%; height: 4px; border-radius: 4px; background: #e6e1f7; overflow: hidden; }
   .feedback-section-meter > span { display: block; height: 100%; border-radius: inherit; background: #6f5acc; }
   .section-link { margin-top: auto; padding-top: 3px; color: var(--color-primary-deep); font-size: 13px; font-weight: 550; }

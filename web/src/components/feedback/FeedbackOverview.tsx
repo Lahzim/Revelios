@@ -6,6 +6,7 @@ const points = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
 export default function FeedbackOverview({ view }: { view: FeedbackView }) {
   const { grading } = view
   const score = grading.percentage
+  const provisional = grading.status === 'provisional'
   const missing = grading.sections.filter(section => section.percentage === null)
   const hasSectionGrades = missing.length < grading.sections.length
   const unavailableMessage = view.mock || !hasSectionGrades
@@ -18,14 +19,14 @@ export default function FeedbackOverview({ view }: { view: FeedbackView }) {
     <div className="feedback-overview">
       <section className="feedback-score-panel" aria-labelledby="feedback-overall-title">
         <div className="feedback-score-copy">
-          <span className="feedback-score-label">Practice assessment</span>
+          <span className="feedback-score-label">{provisional ? 'Provisional practice grade' : 'Practice assessment'}</span>
           <h2 id="feedback-overall-title">Overall grade</h2>
-          <p>{score === null ? unavailableMessage : 'Your section scores are combined using their weights. Review the evidence below to see what went well and what to practise next.'}</p>
+          <p>{provisional ? grading.reason : score === null ? unavailableMessage : 'Your section scores are combined using their weights. Review the evidence below to see what went well and what to practise next.'}</p>
         </div>
         <div className={`feedback-score-ring${score === null ? ' feedback-score-ring--unavailable' : ''}`}
           style={score === null ? undefined : { '--score-fill': `${score}%` } as CSSProperties}>
           <div className="feedback-score-center">
-            {score === null ? <strong className="feedback-score-unavailable">Unavailable</strong> : <><strong>{score}<span>%</span></strong><span className="feedback-score-caption">Weighted score</span></>}
+            {score === null ? <strong className="feedback-score-unavailable">Unavailable</strong> : <><strong>{score}<span>%</span></strong><span className="feedback-score-caption">{provisional ? 'Provisional score' : 'Weighted score'}</span></>}
           </div>
         </div>
       </section>

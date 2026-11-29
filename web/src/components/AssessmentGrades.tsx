@@ -17,6 +17,7 @@ const readable = (value: string) => value.replaceAll('_', ' ');
 
 export default function AssessmentGrades({ grading, report, cards, sources, onShowTurn, turnLabels, presentation = 'lab' }: Props) {
   const feedback = presentation === 'feedback';
+  const provisional = grading.status === 'provisional';
   const [selected, setSelected] = useState('communication');
   const section = grading.sections.find(item => item.id === selected) || grading.sections[0];
   const renderCriterion = (id: string, index: number) => {
@@ -25,19 +26,21 @@ export default function AssessmentGrades({ grading, report, cards, sources, onSh
     const score = grading.criterion_percentages[id];
     const available = score != null;
     const na = grading.criterion_statuses[id] === 'not_applicable';
-    const practice = score != null && score < 100 ? criterionPractice(id, card?.anchors[2]) : null;
+    const provisionalZero = provisional && !available && !na;
+    const practice = provisionalZero || (score != null && score < 100) ? criterionPractice(id, card?.anchors[2]) : null;
     let assessmentNote = rating?.rationale;
     if (!available) {
-      if (na) assessmentNote = rating?.rationale || 'This criterion did not apply to the interview.';
+      if (provisionalZero) assessmentNote = 'The assessment could not confirm a score for this criterion. It contributes zero to the provisional grade.';
+      else if (na) assessmentNote = rating?.rationale || 'This criterion did not apply to the interview.';
       else if (report?.reason_codes.includes('review_flagged')) assessmentNote = 'Automated review withheld this score.';
       else if (rating?.status === 'unable_to_assess') assessmentNote = 'Reliable evidence is unavailable for this criterion.';
       else assessmentNote = 'This criterion has no supported grade.';
     }
     return <details className="criterion-dive" key={id} open={index === 0}>
-      <summary><span>{card?.scope || readable(id)}</span><strong data-state={available && !na ? 'scored' : 'unrated'}>{na ? (available ? '0% · Not applicable' : 'Not applicable') : available ? `${score}%` : 'Grade unavailable'}</strong></summary>
+      <summary><span>{card?.scope || readable(id)}</span><strong data-state={available && !na ? 'scored' : 'unrated'}>{na ? (available ? '0% · Not applicable' : 'Not applicable') : available ? `${score}%` : provisionalZero ? '0% · Provisional' : 'Grade unavailable'}</strong></summary>
       <div className="criterion-body">
         <p>{card?.observable}</p>
-        <h4>{na || (feedback && !available) ? 'Assessment note' : 'Why this score'}</h4>
+        <h4>{na || provisionalZero || (feedback && !available) ? 'Assessment note' : 'Why this score'}</h4>
         <p>{assessmentNote}{na && available ? ' This criterion counts as zero in the section grade.' : ''}</p>
         {available && rating?.score != null && <p className="matched-anchor"><strong>Rubric anchor:</strong> {card?.anchors[rating.score]}</p>}
         {available && !!rating?.evidence.length && <><h4>Evidence from the interview</h4>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => onShowTurn(ref.turn_id)}>“{ref.quote}”<small>Open transcript · Turn {turnLabels?.[ref.turn_id] ?? ref.turn_id}</small></button>)}</>}
@@ -69,16 +72,17 @@ export default function AssessmentGrades({ grading, report, cards, sources, onSh
         <span className="section-weight">{item.weight}% of final grade</span><span className="section-title">{item.title}</span>
         <strong data-state={item.percentage === null ? 'unrated' : 'scored'}>{item.status === 'not_applicable' ? 'Not applicable' : percent(item.percentage)}</strong>
         {feedback && item.percentage !== null && <span className="feedback-section-meter" aria-hidden="true"><span style={{ width: `${item.percentage}%` }} /></span>}
+        {item.status === 'provisional' && <span className="feedback-provisional">Provisional section grade</span>}
         <span>{item.rated_count} of {item.applicable_count} applicable criteria graded{grading.not_applicable_counts_as_zero && item.not_applicable_count > 0 ? ` · ${item.not_applicable_count} not applicable at 0%` : ''}</span>{!feedback && item.status === 'partial' && <span>{item.reason}</span>}<span className="section-link">{feedback && section?.id === item.id ? 'Viewing section' : 'Explore section →'}</span>
       </button>)}
     </div>
     {section && <section className="section-deep-dive" id="section-deep-dive" aria-label={`${section.title} deep dive`}>
       <div className="dive-heading"><h3>{section.title}</h3><span>{section.weight}% of final grade</span></div>
-      {(!feedback || section.percentage === null) && <p className="inline-note">{section.reason}</p>}
+      {(!feedback || section.percentage === null || section.status === 'provisional') && <p className="inline-note">{section.reason}</p>}
       {section.criterion_ids.map(renderCriterion)}
     </section>}
     {!!grading.unweighted_criteria.length && <section className="additional-criteria"><h3>Additional feedback</h3><p className="subtle">These criteria are outside the three weighted sections.</p>{grading.unweighted_criteria.map(renderCriterion)}</section>}
-    {!!grading.unmapped_criteria.length && <p className="inline-note">Some rubric criteria have no section mapping. The final grade is withheld.</p>}
+    {!!grading.unmapped_criteria.length && <p className="inline-note">{provisional ? 'The provisional grade uses the weighted sections. Some rubric criteria have no section mapping.' : 'Some rubric criteria have no section mapping. The final grade is withheld.'}</p>}
     {!!report?.actions.length && <div className="next-steps"><h3>Your next steps</h3><ul>{report.actions.map((action, i) => <li key={i}>{action.text}</li>)}</ul></div>}
     {!feedback && <section className={`final-grade ${grading.percentage === null ? 'grade-unavailable' : ''}`} aria-label="Final overall grade">
       <div><h3>Final overall grade</h3><p>Practice score for this interview</p><p className="grade-formula">{grading.formula}</p></div>

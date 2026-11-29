@@ -17,6 +17,13 @@ function savedSessionId(): string {
   } catch { return '' }
 }
 
+function canRetrySession(id: string): boolean {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem('medlearn-assessment-session') || 'null')
+    return pending?.sessionId === id && !!pending.body
+  } catch { return false }
+}
+
 const reflectionLabels: Record<string, string> = {
   evidence: 'Evidence for your working diagnosis', went_well: 'What went well', well: 'What went well',
   differently: 'What you would ask differently', confidence: 'Your confidence',
@@ -108,7 +115,11 @@ export default function FeedbackScreen() {
       {error && <section role="alert" className="feedback-message"><p className="text-red-700">{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>Reload saved feedback</Button></section>}
       {view && report && <>
         <FeedbackOverview view={view} />
-        {view.transcript_complete !== true && <p className="feedback-recording-note">{view.transcript_policy === 'as_recorded' ? 'Some speech may be missing. The grades reflect the words saved in the transcript.' : 'Interview completeness could not be confirmed. The overall grade is withheld.'}</p>}
+        {view.reason_codes.includes('assessment_interrupted') && <div className="feedback-message">
+          <p>The assessment stopped before it produced a reviewed result. Your saved transcript is available below.</p>
+          {canRetrySession(sessionId) && <Button variant="secondary" to="finish">Retry this assessment</Button>}
+        </div>}
+        {view.transcript_complete !== true && <p className="feedback-recording-note">{view.transcript_policy === 'as_recorded' ? 'Some speech may be missing. The grades reflect the words saved in the transcript.' : 'Interview completeness could not be confirmed.'}</p>}
         <AssessmentGrades key={sessionId} presentation="feedback" grading={view.grading} report={report} cards={view.rubric} sources={view.sources} onShowTurn={showTurn} turnLabels={turnLabels} />
         <details className="feedback-panel feedback-transcript" open={transcriptOpen} onToggle={event => setTranscriptOpen(event.currentTarget.open)}>
           <summary>Interview transcript <span>{view.transcript.length} {view.transcript.length === 1 ? 'turn' : 'turns'}</span></summary>

@@ -46,7 +46,7 @@ def rounded(value: Fraction) -> int:
     return (2 * value.numerator + value.denominator) // (2 * value.denominator)
 
 
-def summarize(snapshot: dict, report: dict | None) -> dict:
+def summarize(snapshot: dict, report: dict | None, *, practice_grade: bool = False) -> dict:
     # Imported here so assessment can attach this result without a module cycle.
     from grader.assessment import Findings, Release, fingerprint, validate
 
@@ -162,15 +162,34 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
     overall = None
     if publishable and not reasons and len(exact) == len(SECTIONS):
         overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
+    provisional = (practice_grade and overall is None and report is not None
+                   and not (snapshot.get("mock") or report.get("mock")))
+    if provisional:
+        for section in sections:
+            section_id = section["id"]
+            if section_id not in exact:
+                keys = section["criterion_ids"]
+                counted = len(keys) if count_na_as_zero else section["applicable_count"]
+                earned = sum(percentages.get(key) or 0 for key in keys)
+                exact[section_id] = Fraction(earned, counted) if counted else Fraction()
+                section.update(
+                    status="provisional",
+                    percentage=rounded(exact[section_id]),
+                    contribution=rounded(exact[section_id] * section["weight"]) / 100,
+                    reason=("Criteria without a supported score contribute zero to this provisional section grade."
+                            if keys else "The rubric provides no criteria for this section. It contributes zero to the provisional grade."),
+                )
+        overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
     weights = WEIGHTS[policy["version"]]
     return {
         "policy_version": policy["version"], "policy_sha256": fingerprint(policy),
-        "status": "available" if overall is not None else "unavailable",
+        "status": "provisional" if provisional else "available" if overall is not None else "unavailable",
         "percentage": overall, "sections": sections, "criterion_percentages": percentages,
         "criterion_statuses": {key: rating["status"] for key, rating in ratings.items()},
         "not_applicable_counts_as_zero": count_na_as_zero,
         "unweighted_criteria": policy["unweighted_criteria"], "unmapped_criteria": policy["unmapped_criteria"],
-        "reason": "Weighted from section scores before rounding." if overall is not None else " ".join(reasons),
+        "reason": ("Only supported scores earned credit. Criteria without a supported score contribute zero."
+                   if provisional else "Weighted from section scores before rounding." if overall is not None else " ".join(reasons)),
         "formula": f'Closure × {weights["closure"]}% + communication × {weights["communication"]}% '
                    f'+ history-taking × {weights["history"]}%',
         "formative": True,
