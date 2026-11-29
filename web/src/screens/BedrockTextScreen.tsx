@@ -51,7 +51,7 @@ export default function BedrockTextScreen() {
   const finish = () => {
     if (!sessionId || pending || lock.current) return
     resetAnswers()
-    sessionStorage.setItem('medlearn-assessment-session', JSON.stringify({ sessionId, patientName: patient?.name, transcriptComplete: null, voiceCleanup: 'not_applicable' }))
+    sessionStorage.setItem('medlearn-assessment-session', JSON.stringify({ sessionId, patientName: patient?.name, transcriptComplete: true, voiceCleanup: 'not_applicable' }))
     navigate('finish')
   }
   if (!selection || !patient) return <main className="p-8"><p>Choose a patient to begin.</p><Button to="choose">Choose patient</Button></main>

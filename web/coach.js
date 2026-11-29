@@ -18,7 +18,7 @@ function notice(message = '') {
 
 async function api(path, body) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 210000);
+  const timeout = setTimeout(() => controller.abort(), body && path.endsWith('/end') ? 915000 : 210000);
   try {
     const response = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST', signal: controller.signal,
@@ -111,7 +111,8 @@ function criterion() {
   highlight(card.evidence.map((ref) => ref.turn_id));
   detail.append(node('h3', 'What this criterion looks for'), node('p', card.observable));
   const observation = node('div', undefined, 'observation');
-  observation.append(node('strong', card.score === null ? 'Assessment unavailable' : `${card.score} / 2 · ${card.anchor}`),
+  const percentage = state.view?.grading?.criterion_percentages[card.id];
+  observation.append(node('strong', percentage == null ? 'Grade unavailable' : `${percentage}% · ${card.anchor}`),
     node('p', card.rationale));
   detail.append(observation);
   for (const ref of card.evidence) citation(ref, detail);
@@ -134,6 +135,40 @@ function criterion() {
     detail.append(element);
   }
   updateRetry();
+  updateSectionSelection();
+}
+
+function updateSectionSelection() {
+  const sections = state.view?.grading?.sections || [];
+  const selected = sections.find(section => section.criterion_ids.includes(state.criterion));
+  for (const button of byId('section-grades').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.section === selected?.id));
+  }
+  byId('section-grade-reason').textContent = selected?.reason || '';
+}
+
+function sectionGrades(grading) {
+  byId('section-grades').replaceChildren();
+  byId('final-grade').replaceChildren();
+  if (!grading) return;
+  for (const section of grading.sections) {
+    const button = node('button', undefined, 'section-grade');
+    button.type = 'button'; button.dataset.section = section.id;
+    button.append(node('small', `${section.weight}% of final grade`), node('span', section.title),
+      node('strong', section.percentage === null ? section.status === 'not_applicable' ? 'Not applicable' : 'Unavailable' : `${section.percentage}%`));
+    button.addEventListener('click', () => {
+      if (section.criterion_ids.length) {
+        state.criterion = section.criterion_ids[0];
+        byId('criterion').value = state.criterion;
+        criterion();
+      }
+      byId('section-grade-reason').textContent = section.reason;
+    });
+    byId('section-grades').append(button);
+  }
+  byId('final-grade').append(node('h3', 'Final overall grade'),
+    node('strong', grading.percentage === null ? 'Grade unavailable' : `${grading.percentage}%`),
+    node('p', grading.formula), node('p', grading.reason));
 }
 
 async function loadReview(sessionId) {
@@ -163,6 +198,7 @@ async function loadReview(sessionId) {
     ? 'This session used mock mode. It has no measured assessment scores.'
     : view.reason_codes.map((reason) => reason.replaceAll('_', ' ')).join(' · ');
   transcript(view.transcript);
+  sectionGrades(view.grading);
   criterion();
   stage('review');
 }
@@ -249,7 +285,7 @@ function showComparison(result) {
     for (const [key, label] of [['before', 'Earlier attempt'], ['after', 'Later attempt']]) {
       const card = result[key];
       const item = node('div', undefined, 'compare-card');
-      item.append(node('strong', `${label} · ${card.score} / 2`), node('p', card.anchor), node('p', card.rationale));
+      item.append(node('strong', `${label} · ${card.score * 50}%`), node('p', card.anchor), node('p', card.rationale));
       for (const ref of card.evidence) item.append(node('blockquote', `“${ref.quote}”`));
       detail.append(item);
     }

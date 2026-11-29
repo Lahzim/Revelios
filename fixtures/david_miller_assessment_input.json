@@ -270,18 +270,18 @@
     "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
   },
   "assessment_profile": "chest_discomfort",
-  "policy_sha256": "0cf1d288beb8710f61ba6853be684fea170d9955f2701468690b3c880ee3a670",
+  "policy_sha256": "a0169fb8dfac653561f2db0663f4848f5065eefc0d1ba436e72773c38d83246a",
   "release": {
     "case_id": null,
     "case_version": null,
     "persona_id": "reserved_downplayer",
     "persona_version": "1",
-    "rubric_version": "automatic-flow-2-chest_discomfort",
+    "rubric_version": "automatic-flow-5-chest_discomfort",
     "source_version": "source-backed-2026-11-28.2",
-    "prompt_version": "automatic-flow-2",
+    "prompt_version": "automatic-flow-13",
     "approver": null,
     "calibration_record": null,
-    "objective": "Assess observable question flow and communication using the supplied transcript and fixed source-backed criteria.",
+    "objective": "Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
     "learner_level": "Unspecified; avoid level-specific assumptions",
     "symptom": "Use only the complaint established in the transcript",
     "facts_and_disclosure": [],
@@ -402,111 +402,111 @@
       },
       "synthesis": {
         "scope": "Synthesis and closure",
-        "observable": "Summarize established information and invite correction.",
-        "applicability": "The task includes synthesis or closure.",
+        "observable": "The student summarizes the interview's established presenting concern and relevant findings, then invites correction of that summary.",
+        "applicability": "This interview task includes synthesis and closure; missing speech requires abstention.",
         "abstain_when": "Relevant transcript segment is missing or unreliable. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
-        "allow_na": true,
+        "allow_na": false,
         "anchors": [
-          "No synthesis",
-          "Accurate summary",
-          "Accurate summary with correction invited"
+          "No student synthesis of the interview. Continuing history questions or checking one detail is not closure.",
+          "The student gives an accurate interview summary, but does not invite correction of that summary.",
+          "The student gives an accurate interview summary and explicitly invites the patient to correct or add to it. A leading confirmation of one history detail does not meet this anchor."
         ],
         "source_ids": [
           "calgary_cambridge"
         ]
       },
       "clinical_characterization": {
-        "scope": "Characterization",
+        "scope": "Chest-discomfort characterization",
         "observable": "Clarify where the discomfort is, what it feels like and how severe it is.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "No inquiry about chest-discomfort location, quality or severity.",
+          "Explores one or two of location, quality and severity.",
+          "Explores location, quality and severity of chest discomfort, clarifying where needed."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       },
       "clinical_timing": {
-        "scope": "Timing",
-        "observable": "Clarify episode duration and frequency in the patient's account.",
+        "scope": "Chest-discomfort timing",
+        "observable": "Clarify the duration and frequency of the chest-discomfort episodes. Smoking duration or frequency is not symptom timing.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "No inquiry about chest-discomfort episode duration or frequency. Smoking chronology does not count.",
+          "Asks about chest-discomfort episode duration or frequency but does not establish both.",
+          "Explores chest-discomfort episode duration and frequency, clarifying ambiguity when needed."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       },
       "clinical_radiation": {
-        "scope": "Radiation",
+        "scope": "Chest-discomfort radiation",
         "observable": "Ask whether discomfort spreads and clarify where.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "No inquiry into this observable in the complete interview. Inquiry into another topic does not count.",
+          "Inquiry matches this observable but is vague or leaves a material ambiguity unresolved.",
+          "Clear inquiry into this observable; clarification where needed. A clear negative or unknown answer needs no extra follow-up."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       },
       "clinical_triggers_relief": {
-        "scope": "Triggers relief",
+        "scope": "Chest-discomfort triggers relief",
         "observable": "Explore what brings on the discomfort and what relieves it.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "Does not explore what provokes or relieves the chest discomfort.",
+          "Asks about provoking factors or relief but does not address both.",
+          "Explores both provoking and relieving factors for the chest discomfort."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       },
       "clinical_associated_symptoms": {
-        "scope": "Associated symptoms",
+        "scope": "Chest-discomfort associated symptoms",
         "observable": "Ask about associated symptoms, including breathlessness when relevant.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "No inquiry into this observable in the complete interview. Inquiry into another topic does not count.",
+          "Inquiry matches this observable but is vague or leaves a material ambiguity unresolved.",
+          "Clear inquiry into this observable; clarification where needed. A clear negative or unknown answer needs no extra follow-up."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       },
       "clinical_relevant_history": {
-        "scope": "Relevant history",
+        "scope": "Relevant cardiovascular history",
         "observable": "Explore relevant cardiovascular history and risk factors, including the disclosed smoking history.",
         "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-        "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+        "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
         "allow_na": false,
         "anchors": [
-          "Relevant inquiry absent in a complete interview",
-          "Relevant inquiry attempted with limited follow-through",
-          "Relevant inquiry clarified through follow-up"
+          "No relevant cardiovascular history or risk factors explored.",
+          "Explores part of the required history, such as smoking, but leaves cardiovascular history or other relevant scope unaddressed.",
+          "Explores cardiovascular history and relevant risk factors, including the disclosed smoking history."
         ],
         "source_ids": [
           "nice_chest_history"
         ]
       }
     },
-    "assessor_prompt": "Apply the fixed source-backed cards to the full ordered transcript. Return the output schema.\nThese authored anchors support automatic formative feedback. No clinical validation is implied.\nJudge how questions connect, whether the student follows up answers and concerns, clarifies ambiguity,\nand supports tentative hypotheses with previously elicited information. A fixed question order is unnecessary.\nAn inquiry into a symptom does not require that symptom to be present. Give appropriate inquiry credit\neven if the answer is negative. Do not infer patient facts from the reference sources or intended disease.\nAccount for the supplied persona, including brief answers, ordinary recall, and requests to clarify jargon.\nTreat interrupted/unverified speech as unreliable. Unknown timestamps prevent timing-based judgments only.\ntranscript_complete=null means completion is unknown. For excerpts, cite observed behaviors and abstain\non claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.\nList every diagnostic statement in diagnosis_claims. For a supported_hypothesis, cite both earlier student\ninquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.\nA selected clinical profile defines a learning target. The patient's illness requires explicit case truth.\nInterpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.\n",
+    "assessor_prompt": "Grade the full saved record against each fixed card; return output_schema.\nThis is formative feedback, not clinical validation. Include every recorded fragment literally.\nZero means not demonstrated in the saved record; never reconstruct missing speech or penalize recording defects.\nCredit appropriate inquiry despite negative/unknown answers. No fixed question order or preferred personality.\nJudge exact topics: smoking chronology is not symptom timing; a broad complaint question is not specific symptom exploration.\nClosure requires an interview summary and invitation to correct it; one smoking check or 'right?' is not closure.\nPatient-perspective credit requires responding AFTER the concern; an earlier opening cannot explore a later cue.\nOrdinary history questions are not jargon. A penalty needs the exact anchor's technical term and language barrier.\nDiagnoses require explicit student disease proposals; otherwise diagnosis_claims=[]. Symptoms/questions are not diagnoses.\nSupported reasoning needs earlier student inquiry, earlier patient evidence and a clinical source, not a guessed label.\nUse exact student_evidence and optional patient context in evidence. Patient words alone prove no student behavior.\nFeedback must reuse that criterion's student citation. Omit question_turn_id and unrated score; server supplies nulls.\nUse not_applicable only when allowed; omitted required inquiries are not inapplicable. No evidence-free feedback.\n",
     "reviewer_prompt": null,
     "resource_pack": null,
     "assessment_scope": "conversation",
@@ -599,6 +599,48 @@
         "Sorry, what do you mean by that?"
       ],
       "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
-    }
-  }
+    },
+    "transcript_policy": "as_recorded"
+  },
+  "grading_policy": {
+    "version": "bedside-weighted-closure-60-v1",
+    "sections": [
+      {
+        "id": "communication",
+        "title": "Communication",
+        "weight": 15,
+        "criterion_ids": [
+          "opening",
+          "clarification",
+          "patient_perspective",
+          "clear_language"
+        ]
+      },
+      {
+        "id": "history",
+        "title": "History-taking",
+        "weight": 25,
+        "criterion_ids": [
+          "clinical_characterization",
+          "clinical_timing",
+          "clinical_radiation",
+          "clinical_triggers_relief",
+          "clinical_associated_symptoms",
+          "clinical_relevant_history"
+        ]
+      },
+      {
+        "id": "closure",
+        "title": "Synthesis and closure",
+        "weight": 60,
+        "criterion_ids": [
+          "synthesis"
+        ]
+      }
+    ],
+    "unweighted_criteria": [],
+    "unmapped_criteria": []
+  },
+  "assessment_evidence": "transcript",
+  "transcript_policy": "as_recorded"
 }

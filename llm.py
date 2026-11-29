@@ -13,35 +13,83 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import closing
+from pathlib import Path
 from typing import Any
 
 from db import store
 
 _client = None
 _provider = None
+_client_lock = threading.RLock()
+
+
+class IncompleteResponseError(ValueError):
+    """A provider stopped generation; incomplete text must never become grading JSON."""
+
+    def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int | None, content: str = ""):
+        super().__init__("Incomplete model response")
+        self.finish_reason = finish_reason if finish_reason in {"length", "content_filter", "tool_calls", "function_call", "whitespace_loop"} else "other"
+        self.max_tokens = max_tokens
+        self.output_tokens = output_tokens
+        self._audit = ({"output_characters": len(content), "partial_response_preview": {
+            "prefix": content[:1000], "suffix": content[-500:] if len(content) > 1000 else "",
+        }} if self.finish_reason in {"length", "whitespace_loop"} and content else {})
+
+    def diagnostics(self) -> dict:
+        # Only code-owned labels and numeric usage. Never retain partial output or provider error text.
+        return {"finish_reason": self.finish_reason, "max_tokens": self.max_tokens, "output_tokens": self.output_tokens}
+
+    def audit_details(self) -> dict:
+        """Bounded, untrusted response excerpt for the restricted stage audit, never grading evidence."""
+        return self._audit
 
 
 def _get_client():
     global _client, _provider
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
-    if _client is None or provider != _provider:
-        from openai import OpenAI
+    with _client_lock:
+        provider = os.getenv("LLM_PROVIDER", "openai").lower()
+        if _client is None or provider != _provider:
+            from openai import OpenAI
 
-        if provider == "openrouter":
-            _client = OpenAI(
-                api_key=os.environ["OPENROUTER_API_KEY"],
-                base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-            )
-        elif provider == "openai":
-            _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        else:
-            raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
-        _provider = provider
-    return _client, provider
+            if provider == "openrouter":
+                _client = OpenAI(
+                    api_key=os.environ["OPENROUTER_API_KEY"],
+                    base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
+                )
+            elif provider == "openai":
+                _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+            else:
+                raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use openai or openrouter)")
+            _provider = provider
+        return _client, provider
+
+
+def reload_text_configuration() -> None:
+    """Explicit local setup action. Reload only provider settings from the project .env."""
+    from dotenv import dotenv_values
+
+    global _client, _provider
+    values = dotenv_values(Path(__file__).resolve().parent / ".env")
+    names = (
+        "LLM_PROVIDER",
+        "OPENAI_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_BASE_URL",
+        "OPENAI_TEXT_MODEL",
+        "OPENROUTER_TEXT_MODEL",
+    )
+    with _client_lock:
+        for name in names:
+            if name in values:
+                os.environ[name] = values[name] or ""
+        _client = None
+        _provider = None
 
 
 def _default_model(provider: str) -> str:
@@ -54,6 +102,54 @@ def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
+def _guarded_stream(response, *, purpose, session_id, provider, model, max_tokens, request_timeout, started):
+    """Consume one response and close it early if JSON generation stalls into whitespace."""
+    parts = []
+    usage = None
+    finish = None
+    whitespace = 0
+    quoted = escaped = False
+    try:
+        with closing(response):
+            for chunk in response:
+                if time.perf_counter() - started >= request_timeout:
+                    raise TimeoutError("Assessment stream exceeded its request deadline")
+                model = getattr(chunk, "model", None) or model
+                usage = getattr(chunk, "usage", None) or usage
+                for choice in chunk.choices:
+                    text = getattr(choice.delta, "content", None) or ""
+                    parts.append(text)
+                    for char in text:
+                        if quoted:
+                            if escaped:
+                                escaped = False
+                            elif char == "\\":
+                                escaped = True
+                            elif char == '"':
+                                quoted = False
+                            whitespace = 0
+                        elif char == '"':
+                            quoted = True
+                            whitespace = 0
+                        elif char in " \t\r\n":
+                            whitespace += 1
+                        else:
+                            whitespace = 0
+                        if whitespace >= 128:
+                            raise IncompleteResponseError("whitespace_loop", max_tokens, None, "".join(parts))
+                    finish = choice.finish_reason or finish
+        content = "".join(parts)
+        if finish != "stop":
+            raise IncompleteResponseError(finish, max_tokens, getattr(usage, "completion_tokens", None), content)
+        return content
+    finally:
+        # An interrupted stream may never supply its final usage chunk. NULL is
+        # unknown usage, not a fabricated zero-token/billing claim.
+        store.log_llm_call(
+            session_id, purpose, provider, model,
+            getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
+            (time.perf_counter() - started) * 1000,
+        )
 def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
                      model: str | None, temperature: float, max_tokens: int) -> str:
     """Call Bedrock through the installed AWS CLI using a private temporary request file."""
@@ -77,18 +173,23 @@ def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
                "additionalModelRequestFields": {"thinking": {"type": "disabled"}}}
     env = {**os.environ, "AWS_MAX_ATTEMPTS": "1", "AWS_PAGER": ""}
     started = time.perf_counter()
+    request_path = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json") as request_file:
+        # Windows does not allow the CLI to reopen an open NamedTemporaryFile.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", delete=False) as request_file:
+            request_path = request_file.name
             json.dump(payload, request_file)
-            request_file.flush()
-            process = subprocess.run(
-                ["aws", "bedrock-runtime", "converse", "--region", region, "--output", "json",
-                 "--no-cli-pager", "--cli-input-json", "file://" + request_file.name],
-                text=True, capture_output=True, timeout=65, env=env, check=False)
+        process = subprocess.run(
+            ["aws", "bedrock-runtime", "converse", "--region", region, "--output", "json",
+             "--no-cli-pager", "--cli-input-json", "file://" + request_path],
+            text=True, capture_output=True, timeout=65, env=env, check=False)
     except FileNotFoundError as exc:
         raise ModelError("AWS CLI is not installed or not on the server PATH.") from exc
     except subprocess.TimeoutExpired as exc:
         raise ModelError("Bedrock request timed out. Check connectivity and retry.") from exc
+    finally:
+        if request_path is not None:
+            Path(request_path).unlink(missing_ok=True)
     if process.returncode:
         # Do not expose CLI stderr: it may contain request or credential details.
         error = process.stderr or ""
@@ -133,6 +234,9 @@ def complete(
     temperature: float = 0.7,
     max_tokens: int = 400,
     json_mode: bool = False,
+    response_schema: dict | None = None,
+    request_timeout: float = 60.0,
+    stream_guard: bool = False,
 ) -> str:
     """Return the assistant text.
 
@@ -159,11 +263,24 @@ def complete(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    if json_mode:
+    if response_schema is not None:
+        kwargs["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "bedside_assessment", "strict": True, "schema": response_schema},
+        }
+    elif json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
     t0 = time.perf_counter()
-    resp = client.with_options(timeout=60.0, max_retries=0).chat.completions.create(**kwargs)
+    if stream_guard:
+        response = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(
+            **kwargs, stream=True, stream_options={"include_usage": True},
+        )
+        return _guarded_stream(
+            response, purpose=purpose, session_id=session_id, provider=provider, model=model,
+            max_tokens=max_tokens, request_timeout=request_timeout, started=t0,
+        )
+    resp = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(**kwargs)
     ms = (time.perf_counter() - t0) * 1000
     usage = getattr(resp, "usage", None)
     store.log_llm_call(
@@ -176,7 +293,10 @@ def complete(
         ms,
     )
     if resp.choices[0].finish_reason != "stop":
-        raise ValueError("Incomplete model response")
+        raise IncompleteResponseError(
+            resp.choices[0].finish_reason, max_tokens, getattr(usage, "completion_tokens", 0) or 0,
+            resp.choices[0].message.content or "",
+        )
     return resp.choices[0].message.content or ""
 
 
@@ -190,8 +310,9 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
 
 
 def text_model() -> tuple[str, str]:
-    provider = os.getenv("LLM_PROVIDER", "openai").lower()
-    return provider, _default_model(provider)
+    with _client_lock:
+        provider = os.getenv("LLM_PROVIDER", "openai").lower()
+        return provider, _default_model(provider)
 
 
 LOG = logging.getLogger("medlearn.llm")
@@ -249,7 +370,7 @@ class RealtimeBenchmark:
         for manager in list(self._sessions.values()):
             try:
                 await manager.__aexit__(None, None, None)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - Continue closing the remaining benchmark sessions.
                 LOG.warning("Benchmark Realtime close failed: %s", type(exc).__name__)
         self._sessions.clear()
         await self.client.close()

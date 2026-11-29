@@ -26,6 +26,9 @@ def _db() -> sqlite3.Connection:
 def init_db() -> None:
     with _lock:
         _db().executescript(_SCHEMA.read_text(encoding="utf-8"))
+        columns = {row["name"] for row in _db().execute("PRAGMA table_info(assessment_stages)")}
+        if "request_json" not in columns:
+            _db().execute("ALTER TABLE assessment_stages ADD COLUMN request_json TEXT")
         # Existing databases are upgraded in place; legacy values remain unknown.
         additions = {
             "sessions": {"patient_name": "TEXT", "patient_age": "INTEGER", "persona_label": "TEXT",
@@ -43,7 +46,7 @@ def init_db() -> None:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")  # noqa: UP017 - Windows also runs Python 3.10.
 
 
 def _exec(sql: str, args: tuple = ()) -> None:
@@ -131,7 +134,7 @@ def log_latency(session_id: str, turn_idx: int, ms: float, path: str) -> None:
 
 
 def log_llm_call(
-    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int, output_tokens: int, ms: float
+    session_id: str | None, purpose: str, provider: str, model: str, input_tokens: int | None, output_tokens: int | None, ms: float
 ) -> None:
     _exec(
         "INSERT INTO llm_calls (session_id, purpose, provider, model, input_tokens, output_tokens, ms) "
@@ -238,10 +241,12 @@ def get_trust_events(session_id: str) -> list[dict]:
     return _query("SELECT * FROM trust_events WHERE session_id = ? ORDER BY id", (session_id,))
 
 
-def assessment_turns_unreliable(turns: list[dict]) -> bool:
+def assessment_turns_unreliable(turns: list[dict], *, transcript_only: bool = False) -> bool:
     return any(
         turn.get("association_status") != "matched"
-        or turn.get("delivery_status") != "final"
+        or turn.get("delivery_status") not in (
+            {"final", "generated_unverified"} if transcript_only and turn.get("role") == "patient" else {"final"}
+        )
         or turn.get("source") not in {"typed", "voice"}
         for turn in turns
     )
@@ -253,7 +258,12 @@ def _report_view(row: dict) -> dict:
     try:
         snapshot = json.loads(snapshot_raw) if snapshot_raw else None
         turns = snapshot.get("turns") if isinstance(snapshot, dict) else None
-        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(turns)))
+        as_recorded = isinstance(snapshot, dict) and (snapshot.get("release") or {}).get("transcript_policy") == "as_recorded"
+        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or (
+            not as_recorded and assessment_turns_unreliable(
+                turns, transcript_only=snapshot.get("assessment_evidence") == "transcript",
+            )
+        )))
     except (TypeError, ValueError, AttributeError):
         unreliable = True
     if row.get("assessment_stale") or unreliable:
@@ -286,7 +296,17 @@ def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query(
         "SELECT provider, model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
-        "SUM(output_tokens) AS output_tokens FROM llm_calls GROUP BY provider, model, purpose"
+        "SUM(output_tokens) AS output_tokens, "
+        "SUM(CASE WHEN input_tokens IS NULL OR output_tokens IS NULL THEN 1 ELSE 0 END) AS calls_without_usage "
+        "FROM llm_calls GROUP BY provider, model, purpose"
+    )
+
+
+def assessment_call_usage(session_id: str) -> list[dict]:
+    """Read recorded token usage and timings without another provider call."""
+    return _query(
+        "SELECT purpose,provider,model,input_tokens,output_tokens,ms FROM llm_calls "
+        "WHERE session_id = ? ORDER BY id", (session_id,),
     )
 
 
@@ -315,12 +335,57 @@ def publish_assessment(session_id: str, report: dict) -> dict:
         return _report_view(dict(row))
 
 
-def log_assessment_stage(session_id: str, stage: str, output: dict) -> None:
+def log_assessment_stage(session_id: str, stage: str, output: dict, *, messages: list[dict] | None = None) -> None:
     """Restricted audit record, governed by the same retention policy as transcripts."""
     _exec(
-        "INSERT INTO assessment_stages(session_id,stage,output_json) VALUES (?,?,?)",
-        (session_id, stage, json.dumps(output)),
+        "INSERT INTO assessment_stages(session_id,stage,output_json,request_json) VALUES (?,?,?,?)",
+        (session_id, stage, json.dumps(output), json.dumps(messages) if messages is not None else None),
     )
+
+
+def get_assessment_trace(session_id: str) -> list[dict]:
+    rows = _query(
+        "SELECT stage,request_json,output_json FROM assessment_stages WHERE session_id=? ORDER BY id", (session_id,)
+    )
+    return [
+        {
+            "stage": row["stage"],
+            "messages": json.loads(row["request_json"]) if row["request_json"] else None,
+            "output": json.loads(row["output_json"]),
+        }
+        for row in rows
+    ]
+
+
+def create_lab_run(run_id: str, snapshot: dict) -> None:
+    _exec("INSERT INTO assessment_lab_runs(id,input_json) VALUES (?,?)", (run_id, json.dumps(snapshot)))
+
+
+def get_lab_run(run_id: str) -> dict | None:
+    rows = _query("SELECT input_json,report_json FROM assessment_lab_runs WHERE id=?", (run_id,))
+    if not rows:
+        return None
+    return {
+        "snapshot": json.loads(rows[0]["input_json"]),
+        "report": json.loads(rows[0]["report_json"]) if rows[0]["report_json"] else None,
+    }
+
+
+def recent_lab_runs(limit: int = 20) -> list[dict]:
+    """Bounded local diagnostics; preserve stored input and report artifacts."""
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise ValueError("Diagnostic run limit must be between 1 and 50")
+    return [
+        {"id": row["id"], "snapshot": json.loads(row["input_json"]),
+         "report": json.loads(row["report_json"]) if row["report_json"] else None}
+        for row in _query(
+            "SELECT id,input_json,report_json FROM assessment_lab_runs ORDER BY rowid DESC LIMIT ?", (limit,)
+        )
+    ]
+
+
+def save_lab_report(run_id: str, report: dict) -> None:
+    _exec("UPDATE assessment_lab_runs SET report_json=? WHERE id=?", (json.dumps(report), run_id))
 
 
 def claim_assessment(session_id: str) -> str | None:
@@ -329,12 +394,18 @@ def claim_assessment(session_id: str) -> str | None:
     now = time.time()
     with _lock, _db() as conn:
         conn.execute("DELETE FROM assessment_leases WHERE session_id = ? AND expires_at < ?", (session_id, now))
-        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 300))
+        cursor = conn.execute("INSERT OR IGNORE INTO assessment_leases VALUES (?,?,?)", (session_id, token, now + 1050))
         return token if cursor.rowcount else None
 
 
 def release_assessment(session_id: str, token: str) -> None:
     _exec("DELETE FROM assessment_leases WHERE session_id = ? AND token = ?", (session_id, token))
+
+
+def active_assessment_ids() -> list[str]:
+    return [row["session_id"] for row in _query(
+        "SELECT session_id FROM assessment_leases WHERE expires_at > ?", (time.time(),)
+    )]
 
 
 def get_assessment_input(session_id: str) -> dict | None:

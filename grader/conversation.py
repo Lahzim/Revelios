@@ -65,6 +65,16 @@ def build_context(snapshot: dict):
         raise ValueError("Unknown assessment profile")
     selected = ("opening", "clarification", "patient_perspective", "clear_language", "synthesis")
     criteria = {key: dict(DRAFT_CARDS[key]) for key in selected}
+    criteria["synthesis"].update(
+        allow_na=False,
+        observable="The student summarizes the interview's established presenting concern and relevant findings, then invites correction of that summary.",
+        applicability="This interview task includes synthesis and closure; missing speech requires abstention.",
+        anchors=[
+            "No student synthesis of the interview. Continuing history questions or checking one detail is not closure.",
+            "The student gives an accurate interview summary, but does not invite correction of that summary.",
+            "The student gives an accurate interview summary and explicitly invites the patient to correct or add to it. A leading confirmation of one history detail does not meet this anchor.",
+        ],
+    )
     for card in criteria.values():
         card["abstain_when"] += (
             " For an excerpt, withhold absence-based penalties when relevant context may be missing."
@@ -76,7 +86,7 @@ def build_context(snapshot: dict):
                 "Clarify where the discomfort is, what it feels like and how severe it is.",
                 "nice_chest_history",
             ),
-            "timing": ("Clarify episode duration and frequency in the patient's account.", "nice_chest_history"),
+            "timing": ("Clarify the duration and frequency of the chest-discomfort episodes. Smoking duration or frequency is not symptom timing.", "nice_chest_history"),
             "radiation": ("Ask whether discomfort spreads and clarify where.", "nice_chest_history"),
             "triggers_relief": ("Explore what brings on the discomfort and what relieves it.", "nice_chest_history"),
             "associated_symptoms": (
@@ -104,15 +114,17 @@ def build_context(snapshot: dict):
         }
     for key, (observable, source) in topics.items():
         criteria["clinical_" + key] = {
-            "scope": key.replace("_", " ").capitalize(),
+            "scope": ("Relevant cardiovascular history" if key == "relevant_history" else
+                      "Diagnostic reasoning" if key == "reasoning" else
+                      "Chest-discomfort " + key.replace("_", " ")),
             "observable": observable,
             "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
-            "abstain_when": "Relevant speech is unreliable, the patient cannot supply the requested detail, or an excerpt cannot establish absence.",
+            "abstain_when": "Relevant student speech is unreliable, or an excerpt cannot establish absence. Missing patient answers do not prevent grading observable inquiry.",
             "allow_na": False,
             "anchors": [
-                "Relevant inquiry absent in a complete interview",
-                "Relevant inquiry attempted with limited follow-through",
-                "Relevant inquiry clarified through follow-up",
+                "No inquiry into this observable in the complete interview. Inquiry into another topic does not count.",
+                "Inquiry matches this observable but is vague or leaves a material ambiguity unresolved.",
+                "Clear inquiry into this observable; clarification where needed. A clear negative or unknown answer needs no extra follow-up.",
             ],
             "source_ids": [source],
         }
@@ -122,6 +134,31 @@ def build_context(snapshot: dict):
             "A tentative explanation with limited supporting evidence",
             "A tentative hypothesis linked to earlier elicited evidence with uncertainty acknowledged",
         ]
+    if profile == "chest_discomfort":
+        focused_anchors = {
+            "clinical_characterization": [
+                "No inquiry about chest-discomfort location, quality or severity.",
+                "Explores one or two of location, quality and severity.",
+                "Explores location, quality and severity of chest discomfort, clarifying where needed.",
+            ],
+            "clinical_timing": [
+                "No inquiry about chest-discomfort episode duration or frequency. Smoking chronology does not count.",
+                "Asks about chest-discomfort episode duration or frequency but does not establish both.",
+                "Explores chest-discomfort episode duration and frequency, clarifying ambiguity when needed.",
+            ],
+            "clinical_triggers_relief": [
+                "Does not explore what provokes or relieves the chest discomfort.",
+                "Asks about provoking factors or relief but does not address both.",
+                "Explores both provoking and relieving factors for the chest discomfort.",
+            ],
+            "clinical_relevant_history": [
+                "No relevant cardiovascular history or risk factors explored.",
+                "Explores part of the required history, such as smoking, but leaves cardiovascular history or other relevant scope unaddressed.",
+                "Explores cardiovascular history and relevant risk factors, including the disclosed smoking history.",
+            ],
+        }
+        for key, anchors in focused_anchors.items():
+            criteria[key]["anchors"] = anchors
     ids = {source for card in criteria.values() for source in card["source_ids"]}
     catalog = {**SOURCES, **CLINICAL_SOURCES}
     references = {key: Resource.model_validate(catalog[key]) for key in sorted(ids)}
@@ -136,13 +173,14 @@ def build_context(snapshot: dict):
         }
         for key, resource in references.items()
     }
-    return Release(
+    release = Release(
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
         assessment_scope="conversation",
-        rubric_version="automatic-flow-2-" + profile,
+        transcript_policy=snapshot.get("transcript_policy", "verified"),
+        rubric_version="automatic-flow-5-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-2",
-        objective="Assess observable question flow and communication using the supplied transcript and fixed source-backed criteria.",
+        prompt_version="automatic-flow-13",
+        objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
         facts_and_disclosure=[],
@@ -151,22 +189,58 @@ def build_context(snapshot: dict):
         sources=sources,
         criteria=criteria,
         reference_context=references,
-        assessor_prompt="""Apply the fixed source-backed cards to the full ordered transcript. Return the output schema.
-These authored anchors support automatic formative feedback. No clinical validation is implied.
-Judge how questions connect, whether the student follows up answers and concerns, clarifies ambiguity,
-and supports tentative hypotheses with previously elicited information. A fixed question order is unnecessary.
-An inquiry into a symptom does not require that symptom to be present. Give appropriate inquiry credit
-even if the answer is negative. Do not infer patient facts from the reference sources or intended disease.
-Account for the supplied persona, including brief answers, ordinary recall, and requests to clarify jargon.
-Treat interrupted/unverified speech as unreliable. Unknown timestamps prevent timing-based judgments only.
-transcript_complete=null means completion is unknown. For excerpts, cite observed behaviors and abstain
-on claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.
-List every diagnostic statement in diagnosis_claims. For a supported_hypothesis, cite both earlier student
-inquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.
-A selected clinical profile defines a learning target. The patient's illness requires explicit case truth.
-Interpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.
+        assessor_prompt="""Apply the fixed cards to the full ordered transcript; return output_schema.
+These authored formative anchors are not clinically validated. Judge connected questions, follow-up,
+clarification and reasoning from previously elicited evidence; no fixed question order is required.
+Interpret brief answers, recall and jargon requests within the supplied persona, without stereotypes.
+Only saved text is observed. Under verified policy, interrupted/unverified text is unreliable.
+Under as_recorded policy, every saved fragment is eligible verbatim; score only what the saved words demonstrate.
+Recording gaps and interruptions are limitations, not student errors; never complete a fragment or infer missing speech.
+Missing timestamps prohibit timing judgments.
+For complete interviews with reliable student speech, rate every required inquiry. An omitted inquiry scores 0,
+not unable_to_assess or not_applicable. Cite relevant student speech defining the checked scope and explain
+the omission; the citation does not pretend the missing question occurred. Negative or unknown patient
+answers permit appropriate inquiry credit. Missing case details alone cannot become student penalties.
+Under verified policy, if transcript_complete is not true, do not issue zero scores. Credit observed behavior; withhold judgments
+requiring absent context, especially closure. Genuine unreliable evidence still requires abstention.
+Under as_recorded policy the grading scope is the complete saved record regardless of capture completeness.
+A zero then means not demonstrated in that record, not proof about unsaved speech or the whole encounter.
+Apply each card's exact observable. Smoking chronology is not chest-discomfort episode timing.
+A reason-for-visit question or volunteered complaint alone does not explore location, quality or severity.
+Closure needs the student's interview summary and invitation to correct that summary. A continuing history
+question, smoking-detail confirmation or 'right?' on one detail is not interview closure.
+Credit patient perspective only for a student response AFTER the concern. An earlier opening cannot explore it.
+Opening covers establishing the presenting concern, not just greeting. Ordinary understandable questions
+are not jargon. A jargon penalty needs an identifiable technical term and the barrier in that exact anchor.
+List only explicit student disease proposals in diagnosis_claims, using their exact statement citation;
+otherwise return []. Patient symptoms, routine questions and smoking summaries are not diagnoses.
+A supported_hypothesis needs earlier student inquiry, earlier patient information and a clinical source.
+An isolated diagnosis earns no reasoning credit. Profiles are learning targets; patient disease requires
+explicit case truth. Sources cannot supply patient facts; clinical certainty may require diagnostic tests.
+These whole-interview ratings omit question_turn_id (server sets null). Select literal student quotations
+in student_evidence and optional patient context in evidence, using the correct turn's choices. Patient
+statements alone cannot prove listening, empathy or exploration. Feedback must reuse that criterion's
+student citation. Empty patient-context evidence is allowed; do not put student quotes there.
+Use not_applicable only when permitted. For unrated statuses omit score and question_turn_id (server
+sets null) and return empty evidence/student_evidence. Give no feedback without proper student evidence.
 """,
     )
+    if release.transcript_policy == "as_recorded":
+        release.assessor_prompt = """Grade the full saved record against each fixed card; return output_schema.
+This is formative feedback, not clinical validation. Include every recorded fragment literally.
+Zero means not demonstrated in the saved record; never reconstruct missing speech or penalize recording defects.
+Credit appropriate inquiry despite negative/unknown answers. No fixed question order or preferred personality.
+Judge exact topics: smoking chronology is not symptom timing; a broad complaint question is not specific symptom exploration.
+Closure requires an interview summary and invitation to correct it; one smoking check or 'right?' is not closure.
+Patient-perspective credit requires responding AFTER the concern; an earlier opening cannot explore a later cue.
+Ordinary history questions are not jargon. A penalty needs the exact anchor's technical term and language barrier.
+Diagnoses require explicit student disease proposals; otherwise diagnosis_claims=[]. Symptoms/questions are not diagnoses.
+Supported reasoning needs earlier student inquiry, earlier patient evidence and a clinical source, not a guessed label.
+Use exact student_evidence and optional patient context in evidence. Patient words alone prove no student behavior.
+Feedback must reuse that criterion's student citation. Omit question_turn_id and unrated score; server supplies nulls.
+Use not_applicable only when allowed; omitted required inquiries are not inapplicable. No evidence-free feedback.
+"""
+    return release
 
 
 def prepare(snapshot: dict, profile: str) -> dict:
@@ -177,8 +251,10 @@ def prepare(snapshot: dict, profile: str) -> dict:
 
     provider, model = llm.text_model()
     prepared = {
-        **snapshot,
+        **{key: value for key, value in snapshot.items()
+           if key not in {"resume_source_run_id", "resume_cache_sha256", "resume_plan"}},
         "assessment_profile": profile,
+        "assessment_evidence": "transcript",
         "provider": provider,
         "model": model,
         "protocol": PROMPT_PROTOCOL,
@@ -190,6 +266,9 @@ def prepare(snapshot: dict, profile: str) -> dict:
             "Use the pinned case release for this input, or explicitly prepare a separate conversation-only input"
         )
     prepared["release"] = build_context(prepared).model_dump()
+    from grader.scoring import grading_policy
+
+    prepared["grading_policy"] = grading_policy(prepared["release"]["criteria"])
     return prepared
 
 
