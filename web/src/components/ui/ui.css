@@ -1,0 +1,97 @@
+/* TactileButton, HoldToConfirm, Modal. Unlayered on purpose: overrides Button's Tailwind utilities.
+   index.css turns every transition and animation off under prefers-reduced-motion. */
+.tactile {
+  box-shadow: 0 4px 0 var(--lip, var(--color-primary-press)), 0 8px 18px rgba(83, 58, 253, 0.25);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+.tactile:hover:not(:disabled) { box-shadow: 0 5px 0 var(--lip, var(--color-primary-press)), 0 10px 22px rgba(83, 58, 253, 0.32); }
+.tactile:active:not(:disabled) {
+  scale: 1; /* Button's own press effect */
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--lip, var(--color-primary-press)), 0 3px 8px rgba(83, 58, 253, 0.25);
+}
+
+.hold {
+  position: relative;
+  overflow: hidden;
+  min-width: 280px;
+  min-height: 58px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: 9999px;
+  padding: 0;
+  background: #fff;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hold[aria-disabled='true'] { cursor: not-allowed; }
+.hold[aria-disabled='true']:not([data-filled]) { opacity: 0.5; }
+.hold-label { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 26px; }
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: #fff;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.hold[data-holding] .hold-fill { clip-path: inset(0); transition: clip-path 1000ms linear; }
+.hold[data-filled] .hold-fill { clip-path: inset(0); }
+/* Without the animation the bar would jump to full and look finished while still holding. */
+@media (prefers-reduced-motion: reduce) {
+  .hold[data-holding]:not([data-filled]) .hold-fill { clip-path: inset(0 100% 0 0); }
+}
+
+.modal {
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sheet);
+  color: var(--color-ink);
+  animation: sheet 200ms var(--ease-smooth) both;
+}
+.modal::backdrop {
+  background: rgba(28, 30, 84, 0.3);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+html:has(.modal[open]) { overflow: hidden; }
+
+.folder {
+  box-shadow: 0 20px 44px rgba(28, 30, 84, 0.16);
+  transition: translate 200ms var(--ease-smooth), box-shadow 200ms;
+}
+.folder:hover, .folder:focus-visible { translate: 0 -22px; box-shadow: 0 30px 60px rgba(28, 30, 84, 0.22); }
+
+.foil {
+  --fx: 0.5;
+  --fy: 0.5;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-brand-dark);
+  box-shadow: 0 14px 34px rgba(28, 30, 84, 0.22);
+}
+.foil::before, .foil::after { content: ''; position: absolute; pointer-events: none; }
+.foil::before {
+  inset: -20%;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  background: linear-gradient(calc(105deg + (var(--fx) - 0.5) * 60deg), #533afd 0%, #b9b9f9 18%, #9ee6d7 34%, #f5e9d4 50%, #f7a8c8 66%, #665efd 82%, #533afd 100%);
+  background-size: 200% 200%;
+  background-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+}
+.foil::after { inset: 0; background: radial-gradient(circle at calc(var(--fx) * 100%) calc(var(--fy) * 100%), rgba(255, 255, 255, 0.45), transparent 45%); }
+.foil > * { z-index: 1; }

@@ -41,18 +41,18 @@ export default function CoachCard({ report }: { report: MockReport }) {
         type="button"
         aria-expanded={example}
         onClick={() => setExample(!example)}
-        className="min-h-10 cursor-pointer self-start rounded-full border border-primary bg-white px-3.5 text-sm font-normal text-primary"
+        className="min-h-10 cursor-pointer self-start rounded-full border border-primary bg-white px-3.5 text-[14px] font-normal text-primary"
       >
         {example ? 'Hide example' : 'Show an example'}
       </button>
       <Collapse open={example}>
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-card bg-canvas-cream p-3.5">
-            <span className="mb-1 block text-xs text-ink-secondary">Weaker</span>
+            <span className="mb-1 block text-[12px] text-ink-secondary">Weaker</span>
             {coach.weak}
           </div>
           <div className="rounded-card bg-pale-soft p-3.5">
-            <span className="mb-1 block text-xs text-primary-press">Stronger</span>
+            <span className="mb-1 block text-[12px] text-primary-press">Stronger</span>
             {coach.strong}
           </div>
         </div>

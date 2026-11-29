@@ -28,7 +28,7 @@ export const KLAUS: PatientFile = {
 }
 
 // Header line in Practise / Feedback.
-export const KLAUS_LINE = 'Klaus, 58 · truck driver'
+export const KLAUS_LINE = 'David Miller, 60 · bookkeeper'
 
 // The ChoosePatient pile, in design order.
 export const PILE: PatientFile[] = [

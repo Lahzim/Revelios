@@ -2,7 +2,7 @@ import type { HelpStep, TechniqueTip } from '../types'
 
 // D-Practise Help sheet, verbatim.
 
-export const HELP_TITLE = 'How to practise'
+export const HELP_TITLE = 'How to practice'
 
 export const HELP_STEPS: HelpStep[] = [
   { n: '01', text: 'Hold the button and talk.' },
