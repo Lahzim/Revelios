@@ -36,8 +36,8 @@ export default function ChooseScreen() {
   }
 
   const footer = !chosen
-    ? 'Hover the pile, click a folder to open it.'
-    : `${chosen.name}, ${chosen.sub} — ready when you are.`
+    ? "Click a folder to open your patient's file."
+    : `${chosen.name} is ready when you are.`
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden">
@@ -50,7 +50,7 @@ export default function ChooseScreen() {
       <div className="relative mx-auto box-border flex w-full max-w-[1200px] flex-col gap-2 px-6 pt-6">
         <h1 className="m-0 text-[48px] font-light tracking-[-0.96px]">Who will you see today?</h1>
         <p className="m-0 text-[17px] text-ink-secondary">
-          Open a folder to read the file. Symptoms aren’t written down yet — you find them out in the conversation.
+          The reception note says why they came. Everything else you find out by talking to them.
         </p>
       </div>
       <div className="relative min-h-[560px] flex-1">

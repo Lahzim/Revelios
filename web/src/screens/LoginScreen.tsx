@@ -7,8 +7,8 @@ import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 
 type Role = 'student' | 'supervisor'
 const ROLES: [Role, string, string][] = [
-  ['student', 'Medical student', 'Practise with AI patients, get feedback, track progress'],
-  ['supervisor', 'Supervising physician', 'Create patients, follow your students'],
+  ['student', 'Medical student', 'Practice with AI patients, get graded feedback, track your progress'],
+  ['supervisor', 'Supervising doctor', 'Create patients with their symptoms and evaluate your students'],
 ]
 
 const INPUT = 'min-h-11 box-border rounded-input border border-hairline-input bg-white px-3 text-[15px] text-ink'
@@ -27,8 +27,8 @@ export default function LoginScreen() {
       <main className="relative flex flex-1 items-center justify-center p-6">
         <GlassPanel className="box-border flex w-full max-w-[460px] animate-rise flex-col gap-[22px] p-10">
           <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 text-[32px] font-light tracking-[-0.64px]">Welcome Doctor</h1>
-            <p className="m-0 text-[15px] text-ink-mute">How do you use Revelios?</p>
+            <h1 className="m-0 text-[32px] font-light tracking-[-0.64px]">{role === 'student' ? 'Welcome, future Doctor' : 'Welcome, Doctor'}</h1>
+            <p className="m-0 text-[15px] text-ink-mute">You're signing in as:</p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {ROLES.map(([id, title, sub]) => {
@@ -58,7 +58,7 @@ export default function LoginScreen() {
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5 text-sm font-normal">
               Email
-              <input type="email" placeholder="name@example.com" className={INPUT} />
+              <input type="email" placeholder="name@university.edu" className={INPUT} />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-normal">
               Password
@@ -68,7 +68,7 @@ export default function LoginScreen() {
               {role === 'student' ? 'Sign in as student' : 'Sign in as supervisor'}
             </Button>
           </div>
-          <p className="m-0 text-[13px] text-ink-mute">University sign-in is a concept — not connected yet.</p>
+          <p className="m-0 text-[13px] text-ink-mute">Demo version: sign-in isn't connected yet, so you can continue without an account.</p>
         </GlassPanel>
       </main>
     </div>

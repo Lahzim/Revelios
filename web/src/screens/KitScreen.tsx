@@ -100,7 +100,7 @@ export default function KitScreen() {
             <MeshBackground {...MESH.practise} />
             <div className="relative flex flex-wrap gap-4">
               <GlassPanel className="flex-1 p-6">Default glass (alpha .8)</GlassPanel>
-              <GlassPanel className="flex-1 p-6 [--glass-alpha:.74]">Practise glass (alpha .74)</GlassPanel>
+              <GlassPanel className="flex-1 p-6 [--glass-alpha:.74]">Practice glass (alpha .74)</GlassPanel>
               <GlassPanel as="section" className="flex-1 rounded-sheet p-6 [--glass-alpha:.86]">Help sheet (alpha .86, radius 20)</GlassPanel>
             </div>
           </div>
@@ -118,7 +118,7 @@ export default function KitScreen() {
           ))}
           <div className="flex flex-wrap items-center gap-3">
             <span className="w-16"><Label>to</Label></span>
-            <Button size="lg" to="choose">Start practising <span aria-hidden="true">→</span></Button>
+            <Button size="lg" to="choose">Start practicing <span aria-hidden="true">→</span></Button>
             <Button size="talk" className="bg-primary-press">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               Listening — release to send
@@ -132,7 +132,7 @@ export default function KitScreen() {
 
         <Section title="TactileButton">
           <div className="flex flex-wrap items-center gap-4 pb-2">
-            <TactileButton>Start practising <span aria-hidden="true">→</span></TactileButton>
+            <TactileButton>Start practicing <span aria-hidden="true">→</span></TactileButton>
             <TactileButton disabled>Disabled</TactileButton>
           </div>
         </Section>

@@ -23,10 +23,7 @@ export default function ProfileScreen() {
       </header>
       <main className="relative mx-auto box-border flex max-w-[620px] flex-col gap-6 px-6 py-12">
         <div className="flex animate-rise flex-col gap-2">
-          <h1 className="m-0 text-5xl leading-[1.1] font-light tracking-[-0.96px]">Your practice profile</h1>
-          <p className="m-0 text-[17px] text-ink-secondary">
-            Thirty seconds. Your supervisor uses it to follow your sessions. Nothing here is graded.
-          </p>
+          <h1 className="m-0 text-5xl leading-[1.1] font-light tracking-[-0.96px]">Help us build your profile</h1>
         </div>
         <GlassPanel as="form" onSubmit={(e) => e.preventDefault()} className="flex animate-rise flex-col gap-5 p-8 [animation-delay:.1s]">
           <div className="grid grid-cols-2 gap-3.5">
@@ -56,9 +53,9 @@ export default function ProfileScreen() {
             </div>
           </fieldset>
           <label className="flex flex-col gap-1.5 text-sm font-normal">
-            Supervising physician
+            Supervising doctor
             <select className={`${FIELD} px-2.5`}>
-              <option>[Supervisor name] · Internal medicine</option>
+              <option>Dr. Anna Weber · Internal medicine</option>
               <option>No supervisor yet</option>
             </select>
           </label>

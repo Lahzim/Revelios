@@ -11,19 +11,19 @@ import { SECTIONS_TOTAL } from '../mock/supervisor'
 
 type Tab = 'practise' | 'assess' | 'reflect'
 const TABS: [Tab, string][] = [
-  ['practise', 'Practise'],
+  ['practise', 'Practice'],
   ['assess', 'Assess'],
   ['reflect', 'Reflect'],
 ]
 
 // Words fade in .12s apart, with an extra .1s pause after "chest." (design delays .2 … .68, .9 … 1.62).
-const QUOTE = 'A tightness in my chest. Mostly on the stairs at the depot.”'.split(' ')
+const QUOTE = 'A tightness in my chest. Mostly when I climb stairs.”'.split(' ')
 const wordDelay = (i: number) => `${(0.2 + i * 0.12 + (i >= 5 ? 0.1 : 0)).toFixed(2)}s`
 
 const STEPS = [
-  ['01', 'Practise with AI patients', 'Speak — the patient answers.'],
-  ['02', 'Assess', 'Evidence-based feedback.'],
-  ['03', 'Reflect', 'Three questions, then progress.'],
+  ['01', 'Practice', 'Hold a full consultation with an AI patient who behaves like a real person.'],
+  ['02', 'Assess', 'See what you covered and what you missed, quoted from your conversation.'],
+  ['03', 'Reflect', 'Track your progress and learn from what you missed.'],
 ]
 
 function PractisePanel() {
@@ -65,18 +65,18 @@ function PractisePanel() {
 function AssessPanel() {
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-[13px] text-ink-mute">Feedback · with evidence</span>
+      <span className="text-[13px] text-ink-mute">Graded feedback · with quotes</span>
       <div className="flex animate-rise flex-col gap-1 rounded-card bg-canvas-soft p-3.5">
         <span className="text-[15px] font-normal">Covered · presenting complaint</span>
         <span className="text-sm text-ink-secondary">“A tightness in my chest…” · turn 4</span>
       </div>
       <div className="flex animate-rise flex-col gap-1 rounded-card bg-canvas-cream p-3.5 [animation-delay:.1s]">
-        <span className="text-[15px] font-normal">Needs review · smoking</span>
-        <span className="text-sm text-ink-secondary">“Now and then.” — ask for the amount next time</span>
+        <span className="text-[15px] font-normal">How to improve · smoking</span>
+        <span className="text-sm text-ink-secondary">Next time, ask how much he smokes</span>
       </div>
-      <div className="animate-rise rounded-card border border-dashed border-hairline-input p-3.5 text-sm text-ink-secondary [animation-delay:.2s]">
-        Missed topics appear after the session — from the case file.
-      </div>
+      <p className="m-0 animate-rise text-sm text-ink-secondary [animation-delay:.2s]">
+        After the session: a grade for each section, what went well, and your next steps.
+      </p>
     </div>
   )
 }
@@ -84,10 +84,10 @@ function AssessPanel() {
 function ReflectPanel() {
   return (
     <div className="flex flex-col gap-[18px]">
-      <span className="text-[13px] text-ink-mute">Progress with Klaus</span>
+      <span className="text-[13px] text-ink-mute">Progress with David</span>
       <div className="flex items-baseline gap-2">
         <span className="text-[56px] font-light tracking-[-1.4px] tabular-nums">2</span>
-        <span className="text-xl font-light text-ink-mute">of {SECTIONS_TOTAL} history sections explored</span>
+        <span className="text-xl font-light text-ink-mute">of {SECTIONS_TOTAL} history sections covered</span>
       </div>
       <svg viewBox="0 0 480 60" role="img" aria-label="Sections explored over sessions" className="h-[60px] w-full">
         <path
@@ -99,7 +99,7 @@ function ReflectPanel() {
           strokeLinecap="round"
         />
       </svg>
-      <span className="text-sm text-ink-secondary">Three reflection questions after every patient keep the loop honest.</span>
+      <span className="text-sm text-ink-secondary">After each patient, note your diagnosis and what you'd ask differently, then compare it with your feedback.</span>
     </div>
   )
 }
@@ -127,15 +127,14 @@ export default function HomeScreen() {
             History-taking practice · voice patients
           </span>
           <h1 className="m-0 animate-rise text-[56px] leading-[1.03] font-light tracking-[-1.4px] [animation-delay:.08s]">
-            Practise the conversation before the real one.
+            Practice the conversation before the real one.
           </h1>
           <p className="m-0 max-w-[480px] animate-rise text-lg leading-normal text-ink-secondary [animation-delay:.16s]">
-            An AI patient who only tells the truth when you ask well. Feedback with the exact quotes. Your supervisor follows
-            along.
+            An AI tool that gets you ready for real patients.
           </p>
           <div className="flex animate-rise flex-wrap gap-3 [animation-delay:.24s]">
             <Button size="lg" to="login">
-              Start practising <span aria-hidden="true">→</span>
+              Start practicing <span aria-hidden="true">→</span>
             </Button>
             <Button size="lg" variant="secondary" to="practise">
               See a session

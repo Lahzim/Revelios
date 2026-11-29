@@ -1,10 +1,10 @@
 import type { PatientFile } from '../types'
 
 export const PATIENTS: PatientFile[] = [
-  { id: 'patient_01', no: 'Patient 01', name: 'David Miller', sub: '60', age: 60, photo: '/patients/face-david.png', locked: false, fields: [] },
-  { id: 'patient_02', no: 'Patient 02', name: 'Sarah Carter', sub: '40', age: 40, photo: '/patients/face-sarah.png', locked: false, fields: [] },
-  { id: 'patient_03', no: 'Patient 03', name: 'Michael Bennett', sub: '26', age: 26, photo: '/patients/face-michael.png', locked: false, fields: [] },
-  { id: 'patient_04', no: 'Patient 04', name: 'Robert Hayes', sub: '17', age: 17, photo: '/patients/face-robert.png', locked: false, fields: [] },
+  { id: 'patient_01', no: 'Patient 01', name: 'David Miller', sub: '60 years', age: 60, photo: '/patients/face-david.png', locked: false, fields: [] },
+  { id: 'patient_02', no: 'Patient 02', name: 'Sarah Carter', sub: '40 years', age: 40, photo: '/patients/face-sarah.png', locked: false, fields: [] },
+  { id: 'patient_03', no: 'Patient 03', name: 'Michael Bennett', sub: '26 years', age: 26, photo: '/patients/face-michael.png', locked: false, fields: [] },
+  { id: 'patient_04', no: 'Patient 04', name: 'Robert Hayes', sub: '17 years', age: 17, photo: '/patients/face-robert.png', locked: false, fields: [] },
 ].map((p) => ({
   ...p,
   fields: [

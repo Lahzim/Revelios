@@ -1,4 +1,4 @@
-const DEFAULT_STEPS = ['Patient choice', 'Practise', 'Assessment']
+const DEFAULT_STEPS = ['Patient choice', 'Practice', 'Assessment']
 
 interface Props {
   active: number // index of the current step
