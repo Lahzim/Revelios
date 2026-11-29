@@ -12,7 +12,6 @@
 
 .progress-layout { max-width: 1200px; margin-inline: auto; padding: 0 clamp(16px, 4vw, 40px) 52px; }
 .progress-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--progress-line); }
-.progress-wordmark { color: inherit; font-size: 22px; font-weight: 680; letter-spacing: -.05em; text-decoration: none; }
 .progress-main { display: flex; flex-direction: column; gap: 20px; }
 .progress-screen :where(button, a):focus-visible { outline: 2px solid var(--progress-accent); outline-offset: 3px; }
 .progress-heading { padding: 29px 0 4px; }
