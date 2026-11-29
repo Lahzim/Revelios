@@ -5,7 +5,7 @@
 <body>
 <h1>Bedside voice demo</h1><p>Shared FastAPI session · demonstration case is not medically reviewed. Text transcripts are stored in the local session database. Five-minute limit; this is not a spending cap.</p>
 <section><label>Student ID <input id="student-id" placeholder="Your student ID or pseudonym" maxlength="100"></label> <label>Access token (if configured) <input id="access-token" type="password" autocomplete="off"></label> <label>Patient <select id="persona"><option value="patient_01">David Miller, 60</option><option value="patient_02">Sarah Carter, 40</option><option value="patient_03">Michael Bennett, 26</option><option value="patient_04">Robert Hayes, 17</option></select></label> <button id="connect">Start session</button> <button id="end" disabled>End session</button> <button id="retry-end" disabled>Retry session end</button> <button id="continue-assessment" hidden disabled>Continue to assessment</button> <button id="mic" disabled>Mute microphone</button> <button id="download" disabled>Download conversation JSON</button><p id="status">Not connected</p></section>
-<section><div id="conversation" aria-live="polite"></div><form id="form"><input id="message" placeholder="Type a question" maxlength="4000"><button id="send" disabled>Send</button></form><audio id="audio" autoplay></audio><p>Allow microphone access and speak naturally or type. A headset helps reduce echo.</p></section>
+<section><div id="conversation" aria-live="polite"></div><p id="transcription-notice" role="status" hidden style="color:#855b12"></p><form id="form"><input id="message" placeholder="Type a question" maxlength="4000"><button id="send" disabled>Send</button></form><audio id="audio" autoplay></audio><p>Allow microphone access and speak naturally or type. A headset helps reduce echo.</p></section>
 <section><button id="find-sessions">Find saved sessions for student ID</button> <select id="saved-sessions" aria-label="Saved sessions"><option value="">Select a saved session</option></select> <button id="recover">Retry unsaved transcripts</button><p>Enter the same student ID above, select a session, then download its JSON record. Unsaved transcript fragments are temporarily kept in this browser for recovery.</p></section>
 <section><strong>Activity and errors</strong><div id="log" aria-live="polite"></div></section>
 <script>
@@ -34,10 +34,11 @@ function recoveryEntries() {
   return entries;
 }
 
-function log(text, error = false) {
+function log(text, error = false, kind = '') {
   const d = document.createElement('div');
   d.textContent = new Date().toLocaleTimeString() + ' ' + text;
   if (error) d.className = 'error';
+  if (kind) d.dataset.kind = kind;
   $('log').prepend(d);
 }
 function state(s) {
@@ -191,14 +192,66 @@ async function startPatientCaptions(s) {
     if(!s.stopping)log('Patient audio captions unavailable: '+e.message+'. Generated transcript remains saved as unverified.',true);
   }
 }
-function saveStudent(s, itemId, text, occurredAt = new Date().toISOString()) {
+function clearTranscriptionNotice(s) {
+  if (active && active !== s) return;
+  $('transcription-notice').hidden=true;
+  $('transcription-notice').textContent='';
+}
+function warnTranscription(s, itemId, message) {
+  s.incomplete=true;
+  s.transcriptionWarnings ||= new Set();
+  const key=itemId || 'missing-item-id';
+  if (!s.transcriptionWarnings.has(key)) { log(message,false,'transcription-warning'); s.transcriptionWarnings.add(key); }
+  if (active && active !== s) return;
+  $('transcription-notice').textContent=message;
+  $('transcription-notice').hidden=false;
+}
+function saveStudent(s, itemId, text, occurredAt = new Date().toISOString(), deliveryStatus = 'final') {
   const idx = s.inputItems.get(itemId);
   const draftKey='input:'+s.id+':'+itemId, id='input:'+itemId;
-  if (!idx) { const item={text, occurredAt, event_id:id, draft_key:draftKey}; s.earlyTranscripts.set(itemId,item); saveDraft(draftKey,{session_id:s.id,role:'student',body:{text,occurred_at:occurredAt,source:'voice',delivery_status:'unverified',association_status:'unmatched',event_id:id}}); return; }
+  if (!idx) { const item={text, occurredAt, event_id:id, draft_key:draftKey,deliveryStatus}; s.earlyTranscripts.set(itemId,item); saveDraft(draftKey,{session_id:s.id,role:'student',body:{text,occurred_at:occurredAt,source:'voice',delivery_status:'unverified',association_status:'unmatched',event_id:id}}); return; }
   s.pendingInputs.delete(itemId);
   if (s.captionItem === itemId) discardStudentPreview(s);
-  display('Student', text, idx);
-  queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey});
+  s.studentNodes ||= new Map();
+  const role=deliveryStatus === 'final' ? 'Student' : 'Student (partial transcript)';
+  const previous=s.studentNodes.get(itemId);
+  if (previous) previous.textContent=role+': '+text;
+  else s.studentNodes.set(itemId,display(role,text,idx));
+  queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey,delivery_status:deliveryStatus});
+  if (deliveryStatus === 'final') clearTranscriptionNotice(s);
+}
+function completeStudentTranscription(s, event, failed = false) {
+  const itemId=typeof event.item_id === 'string' && event.item_id.trim() ? event.item_id : null;
+  const text=typeof event.transcript === 'string' && event.transcript.trim() ? event.transcript : '';
+  const partial=itemId ? s.inputTranscriptDeltas?.get(itemId) || '' : '';
+  const alreadyCompleted=itemId && s.completedInputItems?.has(itemId);
+  if (itemId) {
+    s.completedInputItems ||= new Set(); s.completedInputItems.add(itemId);
+    s.pendingInputs.delete(itemId);
+    s.inputTranscriptDeltas?.delete(itemId);
+    if (s.captionItem === itemId) discardStudentPreview(s);
+  }
+  if (text && !failed) {
+    if (itemId) {
+      s.finalInputText ||= new Map();
+      if (s.finalInputText.get(itemId) === text) return;
+      s.finalInputText.set(itemId,text);
+      saveStudent(s,itemId,text);
+    } else {
+      display('Student (unmatched)',text); queueRecord(s,'student',text,null);
+      warnTranscription(s,null,'Your words were saved without a turn match. You can continue; this recording has a gap in turn association.');
+    }
+    return;
+  }
+  // Duplicate empty/failed completions must not downgrade an already final utterance.
+  if (itemId && s.finalInputText?.has(itemId)) return;
+  if (alreadyCompleted && !partial.trim()) return;
+  if (itemId && partial.trim()) saveStudent(s,itemId,partial,new Date().toISOString(),'unverified');
+  warnTranscription(s,itemId,partial.trim()
+    ? 'Only part of your question was transcribed. The received words were kept as partial text. Please repeat or type your question.'
+    : !itemId ? 'Speech could not be matched to a turn. Please repeat or type your question.'
+    : failed ? 'Speech transcription failed for this turn. Please repeat or type your question.'
+    : 'No words were transcribed for this turn. Please repeat or type your question.');
 }
 function onEvent(s, event) {
   let e; try { e = JSON.parse(event.data); } catch { s.incomplete = true; log('Unreadable Realtime event.', true); return; }
@@ -209,8 +262,9 @@ function onEvent(s, event) {
     case 'input_audio_buffer.speech_stopped': s.speaking=false; s.speechStoppedAt = performance.now(); if(s.captionDC?.readyState==='open'){try{s.captionDC.send(JSON.stringify({type:'input_audio_buffer.commit'}))}catch{log('Live student caption turn could not be completed.',true)}} log('Student stopped speaking.'); break;
     case 'input_audio_buffer.committed': {
       s.pendingSpeechCommits=Math.max(0,(s.pendingSpeechCommits || 0)-1);
-      const idx = ++s.nextTurn; s.currentTurn = idx; s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx); s.pendingInputs.add(e.item_id);
-      if (s.earlyTranscripts.has(e.item_id)) { const item=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,item.text,item.occurredAt); }
+      const idx = ++s.nextTurn; s.currentTurn = idx; s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx);
+      if (!s.completedInputItems?.has(e.item_id)) s.pendingInputs.add(e.item_id);
+      if (s.earlyTranscripts.has(e.item_id)) { const item=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,item.text,item.occurredAt,item.deliveryStatus || 'final'); }
       break;
     }
     case 'output_audio_buffer.started':
@@ -225,15 +279,22 @@ function onEvent(s, event) {
       break;
     }
     case 'conversation.item.input_audio_transcription.delta':
+      if (typeof e.item_id === 'string' && typeof e.delta === 'string' && !s.finalInputText?.has(e.item_id)) {
+        s.inputTranscriptDeltas ||= new Map();
+        const partial=(s.inputTranscriptDeltas.get(e.item_id) || '')+e.delta;
+        s.inputTranscriptDeltas.set(e.item_id,partial);
+        if (partial.trim()) {
+          const idx=s.inputItems.get(e.item_id);
+          saveDraft('input:'+s.id+':'+e.item_id,{session_id:s.id,role:'student',body:{text:partial,turn_idx:idx || null,occurred_at:new Date().toISOString(),source:'voice',delivery_status:'unverified',association_status:idx ? 'matched' : 'unmatched',event_id:'input:'+e.item_id}});
+        }
+      }
       if (e.item_id && e.item_id===s.captionItem && e.delta && s.captionDC?.readyState!=='open') showStudentPreview(s,e.delta);
       break;
     case 'conversation.item.input_audio_transcription.completed':
-      if (e.item_id && e.transcript) saveStudent(s, e.item_id, e.transcript);
-      else if (e.transcript) { display('Student (unmatched)',e.transcript); queueRecord(s,'student',e.transcript,null); }
-      else { s.incomplete=true; log('Student transcription was empty or missing an item ID.',true); }
+      completeStudentTranscription(s,e);
       break;
     case 'conversation.item.input_audio_transcription.failed':
-      s.pendingInputs.delete(e.item_id); s.incomplete=true; log('Input transcription failed.',true); break;
+      completeStudentTranscription(s,e,true); break;
     case 'response.created':
       if (e.response?.id && s.pendingTurns.length === 1) {const idx=s.pendingTurns.shift();s.responseTurns.set(e.response.id,idx);s.patientResponseTurns ||= new Map();s.patientResponseTurns.set(e.response.id,idx);}
       else { s.incomplete=true; s.pendingTurns=[]; log('Could not unambiguously associate a patient response with a question.',true); }
@@ -296,8 +357,11 @@ async function finishImpl(s, reason) {
   if (s.dc) { s.dc.onclose=null; s.dc.close(); }
   if (s.pc && !(s.assessmentFlow && s.userEnded)) { s.pc.onconnectionstatechange=null; s.pc.close(); }
   if (reason) log(reason);
+  for (const [itemId,text] of s.inputTranscriptDeltas || []) {
+    if (text.trim() && !s.finalInputText?.has(itemId)) completeStudentTranscription(s,{item_id:itemId,transcript:''});
+  }
   if (s.pendingSpeechCommits || s.pendingInputs.size || s.earlyTranscripts.size || s.responseText.size || s.pendingTurns.length || s.responseTurns.size) s.incomplete=true;
-  for (const item of s.earlyTranscripts.values()) { display('Student (unmatched)',item.text); queueRecord(s,'student',item.text,null,{occurred_at:item.occurredAt,event_id:item.event_id,draft_key:item.draft_key}); }
+  for (const item of s.earlyTranscripts.values()) { display(item.deliveryStatus === 'unverified' ? 'Student (partial transcript, unmatched)' : 'Student (unmatched)',item.text); queueRecord(s,'student',item.text,null,{occurred_at:item.occurredAt,event_id:item.event_id,draft_key:item.draft_key,delivery_status:item.deliveryStatus || 'final'}); }
   s.earlyTranscripts.clear();
   for (const [responseId,item] of s.responseText) { const text=typeof item === 'string' ? item : item.text; if (text) { const idx=s.responseTurns.get(responseId); queueRecord(s,'patient',text,idx,{occurred_at:item.occurredAt,event_id:'response:'+responseId,draft_key:'response:'+s.id+':'+responseId,delivery_status:'unverified'}); } }
   s.responseText.clear();
@@ -317,7 +381,7 @@ async function finishImpl(s, reason) {
     }
   }
   if (s.pc && s.assessmentFlow && s.userEnded) { s.pc.onconnectionstatechange=null; s.pc.close(); }
-  if (active === s) { active=null; $('audio').srcObject=null; $('mic').textContent='Mute microphone'; state(null); }
+  if (active === s) { active=null; $('audio').srcObject=null; $('mic').textContent='Mute microphone'; clearTranscriptionNotice(s); state(null); }
   notifyAssessmentReady(ready,stopped);
 }
 $('connect').onclick=async()=>{
@@ -325,7 +389,7 @@ $('connect').onclick=async()=>{
   const studentId=$('student-id').value.trim();
   if (!studentId) { log('Enter a student ID or pseudonym before starting.',true); $('student-id').focus(); return; }
   const s={assessmentFlow:document.body?.dataset?.assessmentFlow === 'true',ready:false,stopping:false,id:null,stream:null,pc:null,dc:null,abort:new AbortController(),posts:Promise.resolve(),incomplete:false,nextTurn:0,currentTurn:0,pendingTurns:[],inputItems:new Map(),earlyTranscripts:new Map(),pendingInputs:new Set(),responseTurns:new Map(),responseText:new Map(),speechStoppedAt:null};
-  active=s; $('conversation').replaceChildren(); state(s);
+  active=s; $('conversation').replaceChildren(); clearTranscriptionNotice(s); state(s);
   s.timer=setTimeout(()=>{s.incomplete=true;finish(s,'Setup timed out. A pending upstream call will be ended if possible.');},30000);
   try {
     s.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
@@ -356,7 +420,7 @@ $('end').onclick=()=>{if(active)active.userEnded=true;return finish(active,'Sess
 $('retry-end').onclick=async()=>{if(active || recovering || endRetrying || (!pendingEnd && !pendingStop))return;const stop=pendingStop,pending=pendingEnd;let result;endRetrying=true;state(null);try{if(stop){result=await post('/voice/stop',{session_id:stop.id});pendingStop=null}else await submitEnd(pending)}catch(e){log('Session end did not finish: '+e.message+'. Retry session end.',true)}finally{endRetrying=false;state(null)}if(stop && result)notifyAssessmentReady(stop,result)};
 $('continue-assessment').onclick=()=>{if(active || recovering || endRetrying || !pendingStop)return;const pending=pendingStop;pendingStop=null;state(null);notifyAssessmentReady(pending,{voice_cleanup:'failed'});};
 $('mic').onclick=()=>{const s=active;if(!s?.stream)return;const track=s.stream.getAudioTracks()[0];track.enabled=!track.enabled;$('mic').textContent=track.enabled?'Mute microphone':'Unmute microphone';log(track.enabled?'Microphone unmuted.':'Microphone muted.')};
-$('form').onsubmit=e=>{e.preventDefault();const s=active,text=$('message').value.trim();if(!text||!s?.ready||s.dc.readyState!=='open')return;const idx=++s.nextTurn;s.currentTurn=idx;s.pendingTurns.push(idx);s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));s.dc.send(JSON.stringify({type:'response.create'}));display('Student',text,idx);queueRecord(s,'student',text,idx,{source:'typed'});$('message').value='';log('Text sent to Realtime.')};
+$('form').onsubmit=e=>{e.preventDefault();const s=active,text=$('message').value.trim();if(!text||!s?.ready||s.dc.readyState!=='open')return;const idx=++s.nextTurn;s.currentTurn=idx;s.pendingTurns.push(idx);s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));s.dc.send(JSON.stringify({type:'response.create'}));display('Student',text,idx);queueRecord(s,'student',text,idx,{source:'typed'});clearTranscriptionNotice(s);$('message').value='';log('Text sent to Realtime.')};
 $('download').onclick=async()=>{const id=lastSessionId;if(!id)return;try{if(active?.id===id){if(active.finishPromise)await active.finishPromise;else await active.posts}const r=await fetch(apiPath('/sessions/'+encodeURIComponent(id)+'/conversation'),{headers:authHeaders()});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json(), url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='conversation-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);log('Conversation JSON downloaded.');}catch(e){log('Could not download conversation: '+e.message,true)}};
 function clearSelection(){lastSessionId=null;pendingEnd=null;$('download').disabled=true;$('retry-end').disabled=true;$('saved-sessions').replaceChildren();}
 $('student-id').oninput=()=>{if(!active)clearSelection()};
