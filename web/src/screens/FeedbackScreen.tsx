@@ -8,6 +8,7 @@ import FeedbackOverview from '../components/feedback/FeedbackOverview'
 import PatientComfort from '../components/feedback/PatientComfort'
 import SessionProgress from '../components/feedback/SessionProgress'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import './feedback.css'
 
 function savedSessionId(): string {
@@ -120,7 +121,7 @@ export default function FeedbackScreen() {
   return <main className="feedback-screen assessment-canvas">
     <div className="feedback-assessment">
       <header className="feedback-header">
-        <span className="feedback-wordmark">Revelios</span>
+        <Logo />
         <nav aria-label="Practice" className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" className="feedback-new-patient" to="progress">My progress</Button>
           <Button variant="secondary" className="feedback-new-patient" to="choose">Choose another patient <span aria-hidden="true">↗</span></Button>

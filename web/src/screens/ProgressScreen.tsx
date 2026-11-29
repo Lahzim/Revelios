@@ -3,6 +3,7 @@ import { loadPracticeProgress, type PracticeAttempt, type PracticeProgress, type
 import { localStudentId, readSelection } from '../api/patients'
 import { openInterviewFeedback } from '../app/router'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import './progress.css'
 
 const sections: { id: PracticeSection; label: string }[] = [
@@ -141,7 +142,7 @@ export default function ProgressScreen() {
   const best = reviewed.length ? Math.max(...reviewed) : null
 
   return <div className="progress-screen"><div className="progress-layout">
-    <header className="progress-header"><a href="#home" className="progress-wordmark">Revelios</a><Button variant="dark" to="choose">Start an interview</Button></header>
+    <header className="progress-header"><Logo /><Button variant="dark" to="choose">Start an interview</Button></header>
     <main className="progress-main">
       <div className="progress-heading"><h1>Practice progress</h1><p>See how your interview scores change and revisit feedback from past attempts.</p></div>
       {error ? <section className="progress-panel progress-state" role="alert"><h2>Couldn’t load progress</h2><p>{error}</p>
