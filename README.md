@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/cover.jpg" alt="Revelios: a virtual patient, Sarah Carter, speaking to a medical student" width="100%">
+  <img src=""C:\Users\labid\OneDrive\Images\Screenshots\Screenshot 2026-11-29 095633.png" width="100%">
 </p>
 
 # Revelios
