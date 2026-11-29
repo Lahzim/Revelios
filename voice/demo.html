@@ -104,6 +104,9 @@ function queueRecord(s, role, text, idx, meta = {}) {
       try {
         const result = await post('/sessions/' + encodeURIComponent(id) + '/' + endpoint, request);
         removeOutbox(outboxRef);
+        if (role === 'student' && idx && body.delivery_status === 'final' && Number.isInteger(result?.comfort)) {
+          logComfort(s,idx,result.comfort);
+        }
         return result;
       } catch (e) {
         last = e;
@@ -151,56 +154,20 @@ function logComfort(s, turn, comfort) {
     console.log('[Patient comfort]', detail);
   }
 }
-function replyAfterSaving(s, idx, saved, final = true) {
-  if (!s.manualResponse) return;
-  void saved.then(result => {
-    if (final && Number.isInteger(result?.comfort)) logComfort(s,idx,result.comfort);
-    if (s.stopping || s.departing || s.dc?.readyState !== 'open' || !result?.delivery_direction) return;
-    if (!result.patient_left && idx < s.nextTurn) return;
-    s.nextReply = {idx, direction:result.delivery_direction, departing:result.patient_left};
-    if (result.patient_left) {
-      s.departing=true;
-      s.stream?.getAudioTracks().forEach(track => { track.enabled=false; });
-      state(s);
-      s.departureTimer=setTimeout(() => {
-        s.incomplete=true;
-        void finish(s,'The patient left the interview.');
-      }, 15000);
-    }
-    requestReply(s);
-  });
-}
-function requestReply(s) {
-  if (s.stopping || s.reply || !s.nextReply || s.dc?.readyState !== 'open') return;
-  if (!s.departing && (s.speaking || s.nextReply.idx < s.nextTurn)) return;
-  const reply=s.reply=s.nextReply;
-  s.nextReply=null;
-  const send = event => s.dc.send(JSON.stringify(event));
-  const itemId='comfort_'+eventId().slice(0,24);
-  reply.eventId='reply_'+eventId();
-  try {
-    if (s.deliveryItem) send({type:'conversation.item.delete',item_id:s.deliveryItem});
-    send({type:'conversation.item.create',item:{id:itemId,type:'message',role:'system',content:[{type:'input_text',text:reply.direction}]}});
-    s.deliveryItem=itemId;
-    send({type:'response.create',event_id:reply.eventId,response:{metadata:{comfort_reply:reply.eventId}}});
-    reply.timer=setTimeout(() => {
-      s.incomplete=true;
-      log('Patient reply timed out.',true);
-      completeReply(s);
-    }, 20000);
-  } catch (e) {
-    s.incomplete=true;
-    log('Could not request the patient reply: '+e.message,true);
-    completeReply(s);
+function handlePatientDeparture(s, responseId) {
+  if (s.stopping || s.departing) return;
+  s.departing=true;
+  s.departureResponseId=responseId;
+  s.stream?.getAudioTracks().forEach(track => { track.enabled=false; });
+  state(s);
+  if (s.patientCaptionGroups?.get(responseId)?.stopped) {
+    void finish(s,'The patient left the interview.');
+    return;
   }
-}
-function completeReply(s) {
-  const reply=s.reply;
-  if (!reply) return;
-  clearTimeout(reply.timer);
-  s.reply=null;
-  if (reply.departing) void finish(s,'The patient left the interview.');
-  else requestReply(s);
+  s.departureTimer=setTimeout(() => {
+    s.incomplete=true;
+    void finish(s,'The patient left the interview.');
+  },15000);
 }
 function discardStudentPreview(s) {
   if (s.captionNode && typeof s.captionNode.remove === 'function') s.captionNode.remove();
@@ -322,8 +289,7 @@ function saveStudent(s, itemId, text, occurredAt = new Date().toISOString(), del
   if (previous) previous.textContent=role+': '+text;
   else s.studentNodes.set(itemId,display(role,text,idx));
   const deliveryCheck=deliveryStatus === 'final' ? checkVocalDelivery(s,itemId) : null;
-  const saved=queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey,delivery_status:deliveryStatus,deliveryCheck});
-  replyAfterSaving(s,idx,saved,deliveryStatus === 'final');
+  queueRecord(s, 'student', text, idx, {occurred_at:occurredAt,event_id:id,draft_key:draftKey,delivery_status:deliveryStatus,deliveryCheck});
   if (deliveryStatus === 'final') clearTranscriptionNotice(s);
 }
 function completeStudentTranscription(s, event, failed = false) {
@@ -368,7 +334,7 @@ function onEvent(s, event) {
     case 'input_audio_buffer.speech_stopped': s.speaking=false; s.speechStoppedAt = performance.now(); if(s.captionDC?.readyState==='open'){try{s.captionDC.send(JSON.stringify({type:'input_audio_buffer.commit'}))}catch{log('Live student caption turn could not be completed.',true)}} log('Student stopped speaking.'); break;
     case 'input_audio_buffer.committed': {
       s.pendingSpeechCommits=Math.max(0,(s.pendingSpeechCommits || 0)-1);
-      const idx = ++s.nextTurn; s.currentTurn = idx; if(!s.manualResponse)s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx);
+      const idx = ++s.nextTurn; s.currentTurn = idx; s.pendingTurns.push(idx); s.inputItems.set(e.item_id, idx);
       if (!s.completedInputItems?.has(e.item_id)) s.pendingInputs.add(e.item_id);
       if (s.earlyTranscripts.has(e.item_id)) { const item=s.earlyTranscripts.get(e.item_id); s.earlyTranscripts.delete(e.item_id); saveStudent(s,e.item_id,item.text,item.occurredAt,item.deliveryStatus || 'final'); }
       break;
@@ -382,10 +348,7 @@ function onEvent(s, event) {
       const group=s.patientCaptionGroups?.get(e.response_id);if(group){group.stopped=true;if(s.patientCaptionDC?.readyState!=='open' && !group.claimed)group.closed=true;}
       s.patientResponseTurns?.delete(e.response_id);
       if(s.patientCaptionDC?.readyState==='open')setTimeout(()=>{if(!s.stopping && s.patientCaptionDC?.readyState==='open')try{s.patientCaptionDC.send(JSON.stringify({type:'input_audio_buffer.commit'}))}catch{log('Patient caption turn could not be completed.',true)}},350);
-      if (s.reply?.id && s.reply.id === e.response_id) {
-        s.reply.drained=true;
-        if (s.reply.done) completeReply(s);
-      }
+      if (s.departureResponseId === e.response_id && s.departing) void finish(s,'The patient left the interview.');
       break;
     }
     case 'conversation.item.input_audio_transcription.delta':
@@ -408,11 +371,8 @@ function onEvent(s, event) {
     case 'response.created': {
       if (e.response?.metadata?.vocal_delivery) break;
       const id=e.response?.id;
-      const idx=s.manualResponse
-        ? (s.reply && !s.reply.id && e.response?.metadata?.comfort_reply === s.reply.eventId ? s.reply.idx : null)
-        : (s.pendingTurns.length === 1 ? s.pendingTurns.shift() : null);
+      const idx=s.pendingTurns.length === 1 ? s.pendingTurns.shift() : null;
       if (id && idx) {
-        if (s.manualResponse) s.reply.id=id;
         s.responseTurns.set(id,idx); s.patientResponseTurns ||= new Map(); s.patientResponseTurns.set(id,idx);
       } else { s.incomplete=true; s.pendingTurns=[]; log('Could not unambiguously associate a patient response with a question.',true); }
       log('Patient response started.'); break;
@@ -437,8 +397,12 @@ function onEvent(s, event) {
       const usage=response.usage;
       log('Patient response ' + (response.status || 'completed') + (usage ? ' · input tokens ' + usage.input_tokens + ', output tokens ' + usage.output_tokens : ''));
       if (text) {
-        const complete=response.status === 'completed' && idx;
-        queueRecord(s,'patient',text,idx,{occurred_at:item?.occurredAt,event_id:'response:'+response.id,draft_key:'response:'+s.id+':'+response.id,delivery_status:response.status === 'completed' ? 'generated_unverified' : 'interrupted'});
+        const saved=queueRecord(s,'patient',text,idx,{occurred_at:item?.occurredAt,event_id:'response:'+response.id,draft_key:'response:'+s.id+':'+response.id,delivery_status:response.status === 'completed' ? 'generated_unverified' : 'interrupted'});
+        if (response.status === 'completed' && idx) {
+          void saved.then(result => {
+            if (result?.patient_left) handlePatientDeparture(s,response.id);
+          });
+        }
       }
       if (response.status !== 'completed' || !text || !idx) {
         s.incomplete=true;
@@ -448,10 +412,6 @@ function onEvent(s, event) {
         else log('Patient response ended ' + (response.status || 'unexpectedly') + '; the transcript needs review.',true);
       }
       s.responseText.delete(response.id); s.responseTurns.delete(response.id);
-      if (s.reply?.id && s.reply.id === response.id) {
-        s.reply.done=true;
-        if (s.reply.drained || response.status !== 'completed') completeReply(s);
-      }
       break;
     }
     case 'error':
@@ -460,7 +420,6 @@ function onEvent(s, event) {
         break;
       }
       s.incomplete=true; s.pendingSpeechCommits=0; log('OpenAI error: ' + (e.error?.message || 'unknown error'), true);
-      if (s.reply && e.error?.event_id === s.reply.eventId) completeReply(s);
       break;
   }
 }
@@ -478,7 +437,7 @@ function finish(s, reason) {
 async function finishImpl(s, reason) {
   if (s.stopping) return;
   s.stopping=true; s.ready=false; clearTimeout(s.timer); s.abort.abort();
-  clearTimeout(s.departureTimer); clearTimeout(s.reply?.timer);
+  clearTimeout(s.departureTimer);
   for (const id of s.deliveryChecks?.keys() || []) settleVocalDelivery(s,id,null);
   const handOff=s.assessmentFlow && (s.userEnded || s.departing);
   if (active === s) state(s);
@@ -551,8 +510,8 @@ $('connect').onclick=async()=>{
     log('Shared session '+s.id+' created. Connecting to Realtime…');
     const result=await post('/voice/realtime',{session_id:s.id,sdp:offer.sdp},{signal:s.abort.signal});
     if(s.stopping)return;
-    s.manualResponse=result.manual_response === true;
     s.vocalDelivery=result.vocal_delivery === true;
+    if (!result.comfort_tracking) log('This backend did not enable patient comfort for this interview. Use a comfort-enabled backend to see turn scores.',true);
     await s.pc.setRemoteDescription({type:'answer',sdp:result.sdp});
     log('Session accepted using '+result.model+'.');
   } catch(e) { if(!s.stopping){s.incomplete=true;log('Could not start session: '+e.message,true);await finish(s);} }
@@ -567,9 +526,9 @@ $('form').onsubmit=e=>{
   if (!text || !s?.ready || s.departing || s.dc.readyState!=='open') return;
   const idx=++s.nextTurn; s.currentTurn=idx;
   s.dc.send(JSON.stringify({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}}));
-  if (!s.manualResponse) { s.pendingTurns.push(idx); s.dc.send(JSON.stringify({type:'response.create'})); }
+  s.pendingTurns.push(idx); s.dc.send(JSON.stringify({type:'response.create'}));
   display('Student',text,idx);
-  replyAfterSaving(s,idx,queueRecord(s,'student',text,idx,{source:'typed'}));
+  queueRecord(s,'student',text,idx,{source:'typed'});
   clearTranscriptionNotice(s); $('message').value=''; log('Text sent to Realtime.');
 };
 $('download').onclick=async()=>{const id=lastSessionId;if(!id)return;try{if(active?.id===id){if(active.finishPromise)await active.finishPromise;else await active.posts}const r=await fetch(apiPath('/sessions/'+encodeURIComponent(id)+'/conversation'),{headers:authHeaders()});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json(), url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='conversation-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);log('Conversation JSON downloaded.');}catch(e){log('Could not download conversation: '+e.message,true)}};

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 import llm
 from app.main import app
 from db import store
-from engine import comfort, core
+from engine import DEPARTURE_FAREWELL, core
 
 
 @pytest.fixture
@@ -26,8 +26,9 @@ def start(client, persona, mode):
     return "/sessions/" + response.json()["session_id"]
 
 
-def test_voice_comfort_recovers_then_leaves_and_is_separate_from_grading(client, monkeypatch):
-    ratings = iter(["dismissed_concern", "repaired_exchange", "pressured_patient", "hostile_language"])
+def test_voice_comfort_reaches_one_and_recovers_without_ending_the_interview(client, monkeypatch):
+    ratings = iter(["dismissed_concern", "repaired_exchange", "pressured_patient", "hostile_language",
+                    "routine_exchange", "repaired_exchange"])
     observed = []
 
     def classify(messages, **kwargs):
@@ -45,22 +46,25 @@ def test_voice_comfort_recovers_then_leaves_and_is_separate_from_grading(client,
         return result.json()
 
     first = turn(1, "You're overreacting.")
-    assert "tearful" in first["delivery_direction"] and not first["patient_left"]
+    assert first == {"ok": True, "comfort": 2}
     assert turn(1, "You're overreacting.") == first
-    assert "tearful" in turn(2, "I am", "unverified")["delivery_direction"]
-    recovered = turn(2, "I am sorry. I can see why this worries you.")["delivery_direction"]
-    assert "tearful" not in recovered and "tension ease" in recovered
-    assert "tearful" in turn(3, "Just answer or you can go.")["delivery_direction"]
-    assert turn(4, "You're wasting my time.")["patient_left"]
-    assert [sample["current_comfort"] for sample in observed] == [3, 2, 3, 2]
+    assert turn(2, "I am", "unverified") == {"ok": True}
+    assert turn(2, "I am sorry. I can see why this worries you.")["comfort"] == 3
+    assert turn(3, "Just answer or you can go.")["comfort"] == 2
+    assert turn(4, "You're wasting my time.") == {"ok": True, "comfort": 1}
+    assert turn(5, "When did it start?")["comfort"] == 1
+    assert turn(6, "I'm sorry for being abrupt.")["comfort"] == 2
+    assert [sample["current_comfort"] for sample in observed] == [3, 2, 3, 2, 1, 1]
 
     report = client.post(path + "/end", json={"transcript_complete": False}).json()
     view = client.get(path + "/debrief").json()
     history = view["comfort"]
     assert history == report["comfort"]
-    assert (history["start"], history["end"], history["patient_left"]) == (3, 1, True)
-    assert [(c["before"], c["after"]) for c in history["changes"]] == [(3, 2), (2, 3), (3, 2), (2, 1)]
-    assert [c["turn_id"] for c in history["changes"]] == [turn["id"] for turn in view["transcript"]]
+    assert (history["start"], history["end"], history["patient_left"]) == (3, 2, False)
+    assert [(c["before"], c["after"]) for c in history["changes"]] == [(3, 2), (2, 3), (3, 2), (2, 1), (1, 2)]
+    assert [c["turn_id"] for c in history["changes"]] == [
+        turn["id"] for turn in view["transcript"] if turn["text"] != "When did it start?"
+    ]
     frozen = store.get_assessment_input(view["session_id"])
     assert frozen["assessment_evidence"] == "transcript"
     assert "comfort" not in frozen and "comfort" not in frozen["persona_context"]
@@ -68,34 +72,36 @@ def test_voice_comfort_recovers_then_leaves_and_is_separate_from_grading(client,
 
 def test_text_departure_is_terminal_and_idempotent(client, monkeypatch):
     monkeypatch.setattr(llm, "complete_json", lambda *args, **kwargs: {"reaction": "hostile_language"})
+    answers = iter(["It started on Tuesday.", DEPARTURE_FAREWELL])
+    monkeypatch.setattr(llm, "complete", lambda *args, **kwargs: next(answers))
     path = start(client, "patient_02", "text")
-    first = client.post(path + "/text_turn", json={"text": "Question one", "event_id": "first"})
-    assert not first.json()["patient_left"] and "tearful" in first.json()["delivery_direction"]
-    departure = {"text": "Question two", "event_id": "second"}
+    first_question = {"text": "When did it start?", "event_id": "first"}
+    first = client.post(path + "/text_turn", json=first_question).json()
+    assert not first["patient_left"] and first["comfort"] == 2
+    departure = {"text": "You're a complete idiot.", "event_id": "second"}
     result = client.post(path + "/text_turn", json=departure).json()
-    assert result["patient_left"] and result["patient_text"] == comfort.FAREWELL
+    assert result["patient_left"] and result["patient_text"] == DEPARTURE_FAREWELL
     assert client.post(path + "/text_turn", json=departure).json() == result
+    assert client.post(path + "/text_turn", json=first_question).json() == first
     assert client.post(path + "/text_turn", json={"text": "More?", "event_id": "third"}).status_code == 409
     tail = client.get(path + "/conversation").json()["messages"]
-    assert len(tail) == 4 and tail[-1]["text"] == comfort.FAREWELL
+    assert len(tail) == 4 and tail[-1]["text"] == DEPARTURE_FAREWELL
 
 
 def test_persona_defaults_and_unavailable_rating(client, monkeypatch):
     monkeypatch.setattr(llm, "complete_json", lambda *args, **kwargs: {"reaction": ["unrecognized"]})
-    for persona, baseline, style in [("patient_01", 5, "angry"), ("patient_02", 3, "tearful"),
-                                     ("patient_03", 7, "angry"), ("patient_04", 5, "tearful")]:
+    for persona, baseline in [("patient_01", 5), ("patient_02", 3), ("patient_03", 7), ("patient_04", 5)]:
         path = start(client, persona, "voice")
         session_id = path.rsplit("/", 1)[-1]
         session = core.get_session(session_id)
-        assert session["comfort"] == baseline and session["distress_style"] == style
-        assert style in comfort.direction(2, style)
+        assert session["comfort"] == baseline
         response = client.post(path + "/turn", json={"text": "Where does it hurt?", "delivery_status": "final"})
-        assert response.status_code == 200 and not response.json()["patient_left"]
+        assert response.status_code == 200 and response.json() == {"ok": True, "comfort": baseline}
         history = store.get_comfort_history(session_id, baseline)
         assert history == {"start": baseline, "end": baseline, "patient_left": False, "changes": [], "unrated_turns": 1}
 
 
-def test_tracked_voice_call_waits_for_comfort_before_generating(client, monkeypatch):
+def test_tracked_voice_call_generates_without_waiting_for_comfort(client, monkeypatch):
     monkeypatch.setenv("MOCK", "0")
     monkeypatch.setenv("OPENAI_API_KEY", "offline-test-key")
     requests = []
@@ -121,7 +127,24 @@ def test_tracked_voice_call_waits_for_comfort_before_generating(client, monkeypa
     path = start(client, "patient_02", "voice")
     session_id = path.rsplit("/", 1)[-1]
     result = client.post("/voice/realtime", json={"session_id": session_id, "sdp": "test-offer"})
-    assert result.status_code == 200 and result.json()["manual_response"]
+    assert result.status_code == 200 and result.json()["comfort_tracking"]
     vad = requests[0]["audio"]["input"]["turn_detection"]
-    assert vad["create_response"] is False and vad["interrupt_response"] is True
-    assert "slightly tense" in requests[0]["instructions"]
+    assert vad["create_response"] is True and vad["interrupt_response"] is True
+    instructions = requests[0]["instructions"]
+    assert DEPARTURE_FAREWELL in instructions and "comfort" not in instructions.lower()
+
+
+def test_voice_departure_uses_the_saved_patient_reply_at_any_score(client, monkeypatch):
+    monkeypatch.setattr(llm, "complete_json", lambda *args, **kwargs: {"reaction": "routine_exchange"})
+    path = start(client, "patient_03", "voice")
+    sid = path.rsplit("/", 1)[-1]
+    question = {"text": "You're a complete idiot.", "turn_idx": 1, "delivery_status": "final"}
+    assert client.post(path + "/turn", json=question).json()["comfort"] == 7
+    reply = {"text": DEPARTURE_FAREWELL, "turn_idx": 1, "source": "voice"}
+    assert not client.post(path + "/patient_turn", json={**reply, "delivery_status": "interrupted"}).json()["patient_left"]
+    assert not client.post(path + "/patient_turn", json={**reply, "association_status": "unmatched",
+                                                       "delivery_status": "generated_unverified"}).json()["patient_left"]
+    assert not store.get_comfort_history(sid, 7)["patient_left"]
+    assert client.post(path + "/patient_turn", json={**reply, "delivery_status": "generated_unverified"}).json()["patient_left"]
+    history = store.get_comfort_history(sid, 7)
+    assert history["end"] == 7 and history["patient_left"]

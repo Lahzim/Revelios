@@ -47,7 +47,8 @@ def test_probe_measures_comfort_moving_both_ways(client, monkeypatch):
     assert len(rows) == len(BANK["comfort_probes"])
     for r in rows:
         assert r["score"]["rated"] and r["score"]["direction_ok"] and r["score"]["separation"]
-        assert r["score"]["empathetic_delta"] == 1 and r["score"]["dismissive_delta"] == -1
+        # Size of a step is Khalil H's comfort tuning (fd14a9f made recovery faster); we check direction.
+        assert r["score"]["empathetic_delta"] > 0 and r["score"]["dismissive_delta"] < 0
     s = cp.summarise(rows)["patient_02"]
     assert s["separation"] == 1.0 and s["disclosure_kept"] == 1.0
 

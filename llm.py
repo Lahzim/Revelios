@@ -489,7 +489,7 @@ def create_live_transcription_secret():
         raise ModelError("Could not start live captions. Check model access and server logs.") from exc
 
 
-def create_call(sdp, instructions, voice, *, include_call_id=False, manual_response=False):
+def create_call(sdp, instructions, voice, *, include_call_id=False):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise ModelError("OPENAI_API_KEY is missing from .env or the environment.")
@@ -504,7 +504,7 @@ def create_call(sdp, instructions, voice, *, include_call_id=False, manual_respo
                 "turn_detection": {
                     "type": "semantic_vad",
                     "eagerness": "high",
-                    "create_response": not manual_response,
+                    "create_response": True,
                     "interrupt_response": True,
                 },
             },

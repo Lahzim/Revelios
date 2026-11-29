@@ -87,7 +87,11 @@ class ConstrainedAssessment(unittest.TestCase):
             report = assess(self.snapshot)
         self.assertEqual(report["status"], "assessed")
         for call in model.call_args_list:
-            self.assertEqual(call.kwargs["response_schema"], json.loads(call.args[0][1]["content"])["output_schema"])
+            # Since 2f291dc complex schemas go in JSON mode (the strict decoder rejected them); the prompt
+            # always carries the exact schema, and when strict output is used it is that same schema.
+            prompt_schema = json.loads(call.args[0][1]["content"])["output_schema"]
+            if "response_schema" in call.kwargs:
+                self.assertEqual(call.kwargs["response_schema"], prompt_schema)
 
     def test_llm_gateway_sends_strict_schema_without_retry_or_direct_sdk_calls(self):
         client = MagicMock()

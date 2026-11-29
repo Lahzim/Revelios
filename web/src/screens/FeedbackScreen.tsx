@@ -1,11 +1,12 @@
 ﻿import { useEffect, useState } from 'react'
-import { assessmentReport, FeedbackRequestError, isFinalTranscriptText, loadAssessmentStatus, loadFeedback } from '../api/feedback'
+import { assessmentReport, FeedbackRequestError, isFinalTranscriptText, loadAssessmentStatus, loadFeedback, retryRejectedAssessment } from '../api/feedback'
 import type { FeedbackView, ProcessingStatus } from '../api/feedback'
 import { readSelection } from '../api/patients'
 import AssessmentGrades from '../components/AssessmentGrades'
 import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import FeedbackOverview from '../components/feedback/FeedbackOverview'
 import PatientComfort from '../components/feedback/PatientComfort'
+import SessionProgress from '../components/feedback/SessionProgress'
 import Button from '../components/ui/Button'
 import './feedback.css'
 
@@ -36,6 +37,8 @@ export default function FeedbackScreen() {
   const [loading, setLoading] = useState(!!sessionId)
   const [processing, setProcessing] = useState<ProcessingStatus | null>(null)
   const [error, setError] = useState('')
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState('')
   const [reload, setReload] = useState(0)
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [selectedTurn, setSelectedTurn] = useState<number | null>(null)
@@ -99,6 +102,18 @@ export default function FeedbackScreen() {
   const report = view ? assessmentReport(view) : null
   const turnLabels = Object.fromEntries(view?.transcript.map((turn, index) => [turn.id, index + 1]) || [])
   const patient = view?.patient.name || 'Patient'
+  const retry = async () => {
+    if (retrying) return
+    setRetrying(true); setRetryError('')
+    try {
+      await retryRejectedAssessment(sessionId, token)
+      setReload(value => value + 1)
+    } catch (failure) {
+      setRetryError(failure instanceof Error ? failure.message : 'Could not retry the saved assessment.')
+    } finally {
+      setRetrying(false)
+    }
+  }
 
   if (loading) return <AssessmentLoadingScreen status={processing} />
 
@@ -118,6 +133,11 @@ export default function FeedbackScreen() {
       {!sessionId && <section className="feedback-message"><p>No completed interview is selected.</p><Button to="choose">Choose a patient</Button></section>}
       {error && <section role="alert" className="feedback-message"><p className="text-red-700">{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>Reload saved feedback</Button></section>}
       {view && report && <>
+        {view.reason_codes.includes('provider_request_rejected') && <section className="feedback-message">
+          <p>The assessment service rejected the request before grading. The displayed 70% defaults are provisional.</p>
+          <Button variant="secondary" disabled={retrying} onClick={() => void retry()}>{retrying ? 'Assessing saved interview…' : 'Retry saved interview'}</Button>
+          {retryError && <p role="alert" className="text-red-700">{retryError}</p>}
+        </section>}
         <FeedbackOverview view={view} />
         {view.reason_codes.includes('assessment_interrupted') && <div className="feedback-message">
           <p>The assessment stopped before it produced a reviewed result. Your saved transcript is available below.</p>
@@ -149,6 +169,7 @@ export default function FeedbackScreen() {
             {!!view.reason_codes.length && <p>Processing details: {view.reason_codes.map(code => code.replaceAll('_', ' ')).join(' · ')}.</p>}
           </div>
         </details>
+        <SessionProgress sessionId={sessionId} />
       </>}
     </div>
   </main>

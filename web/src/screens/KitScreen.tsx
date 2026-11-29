@@ -2,10 +2,14 @@ import { useState, type ReactNode } from 'react'
 import Accordion, { Chevron, Collapse } from '../components/ui/Accordion'
 import Button from '../components/ui/Button'
 import GlassPanel from '../components/ui/GlassPanel'
+import HoldToConfirm from '../components/ui/HoldToConfirm'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
+import Modal from '../components/ui/Modal'
 import PatientFolder from '../components/ui/PatientFolder'
 import PatientSheet from '../components/ui/PatientSheet'
 import Stepper from '../components/ui/Stepper'
+import TactileButton from '../components/ui/TactileButton'
 import Toast, { useToast } from '../components/ui/Toast'
 import Waveform from '../components/ui/Waveform'
 import { KLAUS, klausFields, PILE } from '../mock/patient'
@@ -50,6 +54,8 @@ export default function KitScreen() {
   const [level, setLevel] = useState(0.6)
   const [shown, flash] = useToast()
   const [replay, setReplay] = useState(0)
+  const [held, setHeld] = useState(false)
+  const [modal, setModal] = useState(false)
 
   return (
     <main className="relative min-h-screen overflow-hidden pb-24">
@@ -94,7 +100,7 @@ export default function KitScreen() {
             <MeshBackground {...MESH.practise} />
             <div className="relative flex flex-wrap gap-4">
               <GlassPanel className="flex-1 p-6">Default glass (alpha .8)</GlassPanel>
-              <GlassPanel className="flex-1 p-6 [--glass-alpha:.74]">Practise glass (alpha .74)</GlassPanel>
+              <GlassPanel className="flex-1 p-6 [--glass-alpha:.74]">Practice glass (alpha .74)</GlassPanel>
               <GlassPanel as="section" className="flex-1 rounded-sheet p-6 [--glass-alpha:.86]">Help sheet (alpha .86, radius 20)</GlassPanel>
             </div>
           </div>
@@ -112,7 +118,7 @@ export default function KitScreen() {
           ))}
           <div className="flex flex-wrap items-center gap-3">
             <span className="w-16"><Label>to</Label></span>
-            <Button size="lg" to="choose">Start practising <span aria-hidden="true">→</span></Button>
+            <Button size="lg" to="choose">Start practicing <span aria-hidden="true">→</span></Button>
             <Button size="talk" className="bg-primary-press">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               Listening — release to send
@@ -120,8 +126,41 @@ export default function KitScreen() {
           </div>
         </Section>
 
+        <Section title="Logo">
+          <div className="flex flex-wrap items-center gap-8"><Logo /><Logo inactive /><Label>link to Home · inactive during an interview</Label></div>
+        </Section>
+
+        <Section title="TactileButton">
+          <div className="flex flex-wrap items-center gap-4 pb-2">
+            <TactileButton>Start practicing <span aria-hidden="true">→</span></TactileButton>
+            <TactileButton disabled>Disabled</TactileButton>
+          </div>
+        </Section>
+
+        <Section title="HoldToConfirm">
+          <div className="flex flex-wrap items-start gap-6">
+            <HoldToConfirm filled={held} onConfirm={() => setHeld(true)}>{held ? 'Conversation running' : 'Hold to start the conversation'}</HoldToConfirm>
+            <HoldToConfirm disabled onConfirm={() => undefined}>Disabled</HoldToConfirm>
+            <Button variant="secondary" onClick={() => setHeld(false)}>Reset</Button>
+          </div>
+        </Section>
+
+        <Section title="Modal">
+          <div><Button onClick={() => setModal(true)}>Open modal</Button></div>
+          <Modal open={modal} onClose={() => setModal(false)} labelledBy="kit-modal" className="max-w-[480px]">
+            <div className="flex flex-col gap-4 p-8">
+              <h3 id="kit-modal" className="m-0 text-[28px] font-light tracking-[-0.5px]">Modal title</h3>
+              <label className="flex flex-col gap-1.5 text-sm font-normal">
+                First field
+                <input className="min-h-11 rounded-input border border-hairline-input bg-white px-3 text-[15px]" />
+              </label>
+              <TactileButton onClick={() => setModal(false)}>Done</TactileButton>
+            </div>
+          </Modal>
+        </Section>
+
         <Section title="Stepper">
-          {[0, 1, 2, 3].map((a) => (
+          {[0, 1, 2].map((a) => (
             <Stepper key={a} active={a} className="max-w-[560px]" />
           ))}
         </Section>

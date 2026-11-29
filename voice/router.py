@@ -68,7 +68,7 @@ def realtime(body: RealtimeIn, request: Request) -> dict:
         session["call_pending"] = True
     try:
         answer, call_id = llm.create_call(body.sdp, core.patient_instructions(body.session_id), session["voice"],
-                                          include_call_id=True, manual_response="comfort" in session)
+                                          include_call_id=True)
     except llm.ModelError as exc:
         with session["lock"]:
             session["call_pending"] = False
@@ -85,7 +85,7 @@ def realtime(body: RealtimeIn, request: Request) -> dict:
         cleanup = core.cleanup_call(session)
         store.update_voice_cleanup(body.session_id, cleanup)
         raise HTTPException(409, "Session ended while voice connection was being created")
-    return {"sdp": answer, "model": llm.MODEL, "manual_response": "comfort" in session,
+    return {"sdp": answer, "model": llm.MODEL, "comfort_tracking": "comfort" in session,
             "vocal_delivery": "comfort" in session}
 
 

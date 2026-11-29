@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { navigate, type Route } from '../../app/router'
+import Logo from '../ui/Logo'
 
 const ITEM = 'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] font-normal whitespace-nowrap no-underline'
 
@@ -18,7 +19,7 @@ export default function SideRail({ open, onToggle }: { open: boolean; onToggle: 
       style={{ width: open ? 236 : 68 }}
     >
       <div className="flex min-h-11 items-center justify-between gap-2 px-1.5">
-        {open && <span className="text-lg font-medium tracking-[-0.4px] whitespace-nowrap">Revelios</span>}
+        {open && <Logo className="h-7" />}
         <button
           type="button"
           onClick={onToggle}

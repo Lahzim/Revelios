@@ -160,7 +160,7 @@ async function loadProgressFromSavedFeedback(studentPath: string, token: string)
   return { total: completed.length, attempts }
 }
 
-async function api<T>(path: string, token: string, body?: AssessmentSubmission): Promise<T> {
+async function api<T>(path: string, token: string, body?: Partial<AssessmentSubmission>): Promise<T> {
   const response = await fetch(`/api${path}`, {
     method: body ? 'POST' : 'GET',
     headers: { 'X-Medlearn-Token': token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -176,6 +176,10 @@ async function api<T>(path: string, token: string, body?: AssessmentSubmission):
 
 export function submitAssessment(sessionId: string, body: AssessmentSubmission, token: string): Promise<Report> {
   return api(`/sessions/${encodeURIComponent(sessionId)}/end`, token, body)
+}
+
+export function retryRejectedAssessment(sessionId: string, token: string): Promise<Report> {
+  return api(`/sessions/${encodeURIComponent(sessionId)}/end?retry_provider_failure=true`, token, {})
 }
 
 export async function transcriptCompleteness(sessionId: string, declared: boolean | null, token: string): Promise<boolean> {

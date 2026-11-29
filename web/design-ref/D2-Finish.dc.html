@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios · diagnosis and reflection</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0d253d;font-feature-settings:"ss01"}
+a{color:#533afd}a:hover{color:#2e2b8c}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #533afd;outline-offset:2px}
+.tactile{transition:transform .08s ease-out,box-shadow .08s ease-out}
+.tactile:hover{box-shadow:0 5px 0 #2e2b8c,0 10px 22px rgba(83,58,253,.32)}
+.tactile:active{transform:translateY(4px);box-shadow:0 1px 0 #2e2b8c}
+@media (prefers-reduced-motion:reduce){.tactile{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; overflow: hidden; background: #ffffff">
+  <div aria-hidden="true" style="position: absolute; inset: 0 0 auto 0; height: 760px; background: radial-gradient(40% 55% at 25% 0%, #f6c9f0 0%, rgba(246,201,240,0) 70%), radial-gradient(45% 60% at 75% 0%, #a9a4ff 0%, rgba(169,164,255,0) 70%), linear-gradient(180deg, #efe9ff 0%, #ffffff 100%)"></div>
+
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+    <a href="D2-Home.dc.html" aria-label="Revelios, back to home" style="display: flex; align-items: center; gap: 10px; min-height: 44px; color: #0d253d; text-decoration: none">
+      <svg aria-hidden="true" width="46" height="36" viewBox="0 0 64 50" style="flex: none"><defs><clipPath id="rv-l"><circle cx="23" cy="22" r="19"></circle></clipPath></defs><path d="M10 34 6 48l14-9z" fill="#533afd"></path><circle cx="23" cy="22" r="19" fill="#533afd"></circle><path d="M54 34l4 14-14-9z" fill="#1c1e54"></path><circle cx="41" cy="22" r="19" fill="#1c1e54"></circle><circle cx="41" cy="22" r="19" fill="#ffffff" clip-path="url(#rv-l)"></circle><path d="M24 23h4l2.5-6 3.5 12 2.5-6h4" fill="none" stroke="#533afd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-size: 27px; font-weight: 500; letter-spacing: -0.6px; color: #1c1e54"><span style="color: #533afd">Re</span>velios</span>
+    </a>
+    <nav aria-label="Progress" style="flex: 0 1 520px">
+      <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+        <li style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #533afd"></span><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #533afd"></span></span><span style="font-size: 15px; color: #273951">Patient choice</span></li>
+        <li style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #533afd"></span><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #533afd"></span></span><span style="font-size: 15px; color: #273951">Practise</span></li>
+        <li aria-current="step" style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 50%; background: #d9d4ff; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #533afd"></span></span><span style="font-size: 15px; font-weight: 500">Assessment</span></li>
+      </ol>
+    </nav>
+    <span style="width: 120px"></span>
+  </header>
+
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 28px 24px 72px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; align-items: center; gap: 16px">
+      <img src="/patients/face-david.png" alt="" style="width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #e9e6ff; box-shadow: 0 0 0 3px #ffffff">
+      <div style="display: flex; flex-direction: column; gap: 2px"><h1 style="margin: 0; font-size: 44px; font-weight: 300; letter-spacing: -1px">Before your assessment</h1><p style="margin: 0; font-size: 17px; color: #273951">You talked with David Miller for 4 min 12 s. Two short steps, side by side.</p></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; align-items: stretch">
+      <section style="box-sizing: border-box; padding: 30px; border-radius: 18px; background: rgba(255,255,255,.84); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 18px 50px rgba(28,30,84,.1); backdrop-filter: blur(16px); display: flex; flex-direction: column; gap: 18px">
+        <span style="font-size: 14px; color: #4434d4">1 · Diagnosis</span>
+        <h2 style="margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -0.6px">What do you think is going on?</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Most likely diagnosis<input type="text" placeholder="Your working diagnosis" style="min-height: 46px; box-sizing: border-box; padding: 0 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">Which answers point there?<textarea rows="6" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; resize: vertical"></textarea></label>
+      </section>
+      <section style="box-sizing: border-box; padding: 30px; border-radius: 18px; background: rgba(255,255,255,.84); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 18px 50px rgba(28,30,84,.1); backdrop-filter: blur(16px); display: flex; flex-direction: column; gap: 18px">
+        <span style="font-size: 14px; color: #4434d4">2 · Reflection</span>
+        <h2 style="margin: 0; font-size: 30px; font-weight: 300; letter-spacing: -0.6px">Three quick questions</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">1. What went well?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; resize: vertical"></textarea></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">2. What would you ask differently?<textarea rows="2" style="box-sizing: border-box; padding: 10px 12px; border: 1px solid #8fa9c4; border-radius: 6px; background: #ffffff; font: inherit; font-size: 15px; resize: vertical"></textarea></label>
+        <fieldset style="margin: 0; padding: 0; border: 0"><legend style="font-size: 14px; margin-bottom: 8px">3. How confident are you in your diagnosis?</legend>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{conf}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.sel}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+        </fieldset>
+      </section>
+    </div>
+    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 16px; flex-wrap: wrap">
+      <span style="font-size: 14px; color: #273951">Your answers are part of the assessment.</span>
+      <a href="D2-Home.dc.html" class="tactile" style="display: inline-flex; align-items: center; min-height: 58px; padding: 0 30px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 18px; box-shadow: 0 4px 0 #2e2b8c, 0 8px 18px rgba(83,58,253,.25)">Get my assessment →</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { c: 1 }; }
+  renderVals() {
+    const conf = ['Not sure', 'Fairly sure', 'Very sure'].map((label, i) => ({ label, sel: this.state.c === i ? 'true' : 'false', pick: () => this.setState({ c: i }),
+      style: 'min-height: 44px; padding: 0 18px; border-radius: 9999px; cursor: pointer; font: inherit; font-size: 15px; ' + (this.state.c === i ? 'border: 1px solid #533afd; background: #533afd; color: #ffffff' : 'border: 1px solid #e3e8ee; background: #ffffff; color: #273951') }));
+    return { conf };
+  }
+}
+</script>
+</body>
+</html>

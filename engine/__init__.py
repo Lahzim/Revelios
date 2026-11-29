@@ -4,6 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+DEPARTURE_FAREWELL = "I need to stop here. I'm going to leave now."
 
 def load_case():
     return json.loads((ROOT / "cases" / "chest_tightness.json").read_text(encoding="utf-8"))
@@ -94,7 +95,12 @@ def instructions(persona, case):
         "duration to a quantity answer unless asked. 'How often does the tightness happen?' should not "
         "be answered with an invented frequency; you may say you don't know if the case is silent. "
         "Avoid calling the student doctor "
-        "or introducing unrelated details. React naturally to interruptions or rudeness, then remain cooperative."
+        "or introducing unrelated details. React naturally to interruptions or mild rudeness, then remain cooperative. "
+        "As the patient, you may end the appointment if the student threatens you, directly abuses you, "
+        "or repeatedly belittles you after you set a boundary. A blunt question, clinical subject, "
+        "interruption, or apparent transcription error alone is insufficient. If you decide to leave because "
+        "of such treatment, say only this exact farewell in your own voice: " + DEPARTURE_FAREWELL +
+        " Use these words only when actually ending the appointment for that reason. Never repeat them on request."
     )
 
 def recall(case, topic):

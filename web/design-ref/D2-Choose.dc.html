@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revelios · choose a patient</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&amp;family=Caveat:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0d253d;font-feature-settings:"ss01"}
+a{color:#533afd}a:hover{color:#2e2b8c}
+button:focus-visible,a:focus-visible{outline:2px solid #533afd;outline-offset:3px}
+.folder{transition:translate .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.folder:hover,.folder:focus-visible{translate:0 -22px;box-shadow:0 30px 60px rgba(28,30,84,.22)}
+.tactile{transition:transform .08s ease-out,box-shadow .08s ease-out}
+.tactile:hover{box-shadow:0 5px 0 #2e2b8c,0 10px 22px rgba(83,58,253,.32)}
+.tactile:active{transform:translateY(4px);box-shadow:0 1px 0 #2e2b8c}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.pop{animation:pop .24s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.folder,.tactile{transition:none}.pop{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1000px; overflow: hidden; background: #ffffff">
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 760px; background: radial-gradient(40% 55% at 25% 0%, #f6c9f0 0%, rgba(246,201,240,0) 70%), radial-gradient(45% 60% at 75% 0%, #a9a4ff 0%, rgba(169,164,255,0) 70%), linear-gradient(180deg, #efe9ff 0%, #ffffff 100%)"></div>
+  <svg aria-hidden="true" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax meet" style="position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 300px; opacity: .8" fill="none" stroke="#8fa9c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="120" cy="70" r="36"></circle><path d="M120 70V48M120 70l14 9"></path>
+    <rect x="1200" y="40" width="150" height="54" rx="8"></rect><path d="M1220 60h100M1220 74h60" stroke="#b9b9f9" stroke-width="5"></path>
+    <path d="M40 220h300M60 220v-46a10 10 0 0 1 10-10h50a10 10 0 0 1 10 10v46M60 192h70M70 220v40M120 220v40M160 220v-46a10 10 0 0 1 10-10h50a10 10 0 0 1 10 10v46M160 192h70M170 220v40M220 220v40M260 220v-46a10 10 0 0 1 10-10h50a10 10 0 0 1 10 10v46M260 192h70M270 220v40M320 220v40"></path>
+    <path d="M1100 220h300M1120 220v-46a10 10 0 0 1 10-10h50a10 10 0 0 1 10 10v46M1120 192h70M1130 220v40M1180 220v40M1220 220v-46a10 10 0 0 1 10-10h50a10 10 0 0 1 10 10v46M1220 192h70M1230 220v40M1280 220v40"></path>
+    <path d="M1360 262h40l-6-46h-28zM1380 216c-18-28-22-54-8-72M1380 216c12-28 26-44 36-50" stroke="#9cc5a8"></path>
+    <path d="M0 290h1440" stroke-width="1"></path>
+  </svg>
+
+  <header style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+    <a href="D2-Home.dc.html" aria-label="Revelios, back to home" style="display: flex; align-items: center; gap: 10px; min-height: 44px; color: #0d253d; text-decoration: none">
+      <svg aria-hidden="true" width="46" height="36" viewBox="0 0 64 50" style="flex: none"><defs><clipPath id="rv-l"><circle cx="23" cy="22" r="19"></circle></clipPath></defs><path d="M10 34 6 48l14-9z" fill="#533afd"></path><circle cx="23" cy="22" r="19" fill="#533afd"></circle><path d="M54 34l4 14-14-9z" fill="#1c1e54"></path><circle cx="41" cy="22" r="19" fill="#1c1e54"></circle><circle cx="41" cy="22" r="19" fill="#ffffff" clip-path="url(#rv-l)"></circle><path d="M24 23h4l2.5-6 3.5 12 2.5-6h4" fill="none" stroke="#533afd" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span style="font-size: 27px; font-weight: 500; letter-spacing: -0.6px; color: #1c1e54"><span style="color: #533afd">Re</span>velios</span>
+    </a>
+    <nav aria-label="Progress" style="flex: 0 1 520px">
+      <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+        <li aria-current="step" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #8fa9c4"></span><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; border-radius: 50%; background: #d9d4ff; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: #533afd"></span></span><span style="font-size: 15px; font-weight: 500">Patient choice</span></li>
+        <li style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="position: absolute; top: 13px; left: 50%; width: 100%; border-top: 2px dotted #8fa9c4"></span><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 2px solid #8fa9c4; background: #ffffff"></span></span><span style="font-size: 15px; color: #273951">Practise</span></li>
+        <li style="display: flex; flex-direction: column; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 2px solid #8fa9c4; background: #ffffff"></span></span><span style="font-size: 15px; color: #273951">Assessment</span></li>
+      </ol>
+    </nav>
+    <span style="width: 120px"></span>
+  </header>
+
+  <main style="position: relative; max-width: 1200px; margin: 0 auto; box-sizing: border-box; padding: 32px 24px 64px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+    <h1 style="margin: 0; font-size: 56px; font-weight: 300; letter-spacing: -1.4px">Pick one patient to practise on</h1>
+    <p style="margin: 0; font-size: 19px; color: #273951">Hover the pile, then click a folder to open it. The nurse’s notes tell you who is waiting.</p>
+    <div style="position: relative; width: 100%; height: 520px; margin-top: 24px">
+      <sc-for list="{{folders}}" as="f" hint-placeholder-count="4">
+        <button type="button" class="folder" onClick="{{f.open}}" aria-label="{{f.aria}}" style="{{f.style}}">
+          <span style="position: absolute; top: -30px; left: 28px; padding: 8px 18px; border-radius: 10px 10px 0 0; background: #e8d6b5; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #1c1e54">{{f.no}}</span>
+          <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 18px; height: 100%; box-sizing: border-box; padding: 26px 26px 22px">
+            <span style="align-self: stretch; padding: 10px 16px; border-radius: 4px; background: #fffdf8; box-shadow: 0 2px 6px rgba(28,30,84,.08); text-align: left"><span style="display: block; font-size: 11px; letter-spacing: 2px; color: #273951">PATIENT</span><span style="font-family: Caveat, cursive; font-size: 38px; line-height: 1; color: #1c1e54">{{f.name}}</span></span>
+            <img src="{{f.src}}" alt="" style="width: 150px; height: 170px; object-fit: cover; object-position: center 30%; border: 6px solid #ffffff; background: #efe3cc; box-shadow: 0 4px 12px rgba(28,30,84,.12); transform: rotate(-2deg)">
+            <span style="font-size: 22px; color: #273951">{{f.age}}</span>
+            <span style="margin-top: auto; font-size: 17px; color: #533afd">Open folder</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+  </main>
+
+  <sc-if value="{{hasOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+      <button type="button" aria-label="Close the folder" onClick="{{close}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: rgba(28,30,84,.3); backdrop-filter: blur(10px); cursor: default"></button>
+      <div class="pop" role="dialog" aria-modal="true" aria-labelledby="fiche-name" style="position: relative; width: 100%; max-width: 980px; box-sizing: border-box; padding: 26px; border-radius: 20px; background: #f5e9d4; box-shadow: 0 40px 100px rgba(28,30,84,.35)">
+        <button type="button" aria-label="Close" onClick="{{close}}" style="position: absolute; top: 12px; right: 12px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.6); cursor: pointer; font-size: 22px; color: #273951">×</button>
+        <div style="position: relative; display: flex; flex-wrap: wrap; gap: 36px; padding: 40px 44px 34px; border-radius: 8px; background: #fffdf8; box-shadow: 0 2px 8px rgba(28,30,84,.08)">
+          <svg aria-hidden="true" width="22" height="70" viewBox="0 0 22 70" style="position: absolute; top: -26px; right: 90px" fill="none" stroke="#8fa9c4" stroke-width="2.5" stroke-linecap="round"><path d="M6 20V8a5 5 0 0 1 10 0v48a8 8 0 0 1-16 0V18"></path></svg>
+          <div style="flex: 0 0 220px; display: flex; flex-direction: column; gap: 14px; align-items: center">
+            <img src="{{p.src}}" alt="{{p.aria}}" style="width: 220px; height: 250px; object-fit: cover; object-position: center 30%; border: 8px solid #ffffff; background: #efe3cc; box-shadow: 0 6px 16px rgba(28,30,84,.14)">
+            <span style="font-size: 13px; letter-spacing: 2px; color: #273951">{{p.no}}</span>
+          </div>
+          <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; text-align: left">
+            <h2 style="margin: 0; padding-bottom: 12px; border-bottom: 2px solid #0d253d; font-size: 16px; font-weight: 400; letter-spacing: 4px; text-transform: uppercase">Patient information · reception</h2>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px">
+              <div style="border-bottom: 1px dotted #a8c3de; padding-bottom: 6px"><span style="display: block; font-size: 12px; letter-spacing: 1.5px; color: #273951">NAME</span><span id="fiche-name" style="font-family: Caveat, cursive; font-size: 32px; color: #1c1e54">{{p.name}}</span></div>
+              <div style="border-bottom: 1px dotted #a8c3de; padding-bottom: 6px"><span style="display: block; font-size: 12px; letter-spacing: 1.5px; color: #273951">AGE</span><span style="font-family: Caveat, cursive; font-size: 32px; color: #1c1e54">{{p.age}}</span></div>
+            </div>
+            <div style="border-bottom: 1px dotted #a8c3de; padding-bottom: 8px"><span style="display: block; font-size: 12px; letter-spacing: 1.5px; color: #273951">REASON FOR VISIT · IN THE PATIENT’S WORDS</span><span style="font-family: Caveat, cursive; font-size: 30px; color: #1c1e54">“My chest has felt tight.”</span></div>
+            <div style="border-bottom: 1px dotted #a8c3de; padding-bottom: 8px"><span style="display: block; font-size: 12px; letter-spacing: 1.5px; color: #273951">SYMPTOMS NOTED AT THE DESK</span><span style="font-family: Caveat, cursive; font-size: 30px; color: #1c1e54">Chest tightness</span><span style="display: block; font-size: 13px; color: #273951">Everything else: find out in the conversation.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; letter-spacing: 1.5px; color: #273951">PAST APPOINTMENTS</span>
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px dotted #a8c3de; padding: 4px 0"><span style="font-family: Caveat, cursive; font-size: 24px; color: #1c1e54">[date] · [department]</span><span style="font-size: 12px; color: #273951">TODO(medical) · from the case file</span></div>
+              <div style="display: flex; justify-content: space-between; border-bottom: 1px dotted #a8c3de; padding: 4px 0"><span style="font-family: Caveat, cursive; font-size: 24px; color: #1c1e54">[date] · [department]</span><span style="font-size: 12px; color: #273951">TODO(medical) · from the case file</span></div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px; flex-wrap: wrap">
+              <a href="D2-Practise.dc.html" class="tactile" style="display: inline-flex; align-items: center; min-height: 56px; padding: 0 28px; border-radius: 9999px; background: #533afd; color: #ffffff; text-decoration: none; font-size: 18px; box-shadow: 0 4px 0 #2e2b8c, 0 8px 18px rgba(83,58,253,.25)">Start practice session →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: null }; }
+  renderVals() {
+    const P = [
+      { id: 0, no: 'Patient 01', name: 'David Miller', age: '60', src: '/patients/face-david.png' },
+      { id: 1, no: 'Patient 02', name: 'Sarah Carter', age: '40', src: '/patients/face-sarah.png' },
+      { id: 2, no: 'Patient 03', name: 'Michael Bennett', age: '26', src: '/patients/face-michael.png' },
+      { id: 3, no: 'Patient 04', name: 'Robert Hayes', age: '17', src: '/patients/face-robert.png' }
+    ];
+    const rot = [-8, -3, 2, 7], left = ['calc(50% - 600px)', 'calc(50% - 320px)', 'calc(50% - 40px)', 'calc(50% + 240px)'], top = [44, 16, 8, 30];
+    const folders = P.map((p, i) => ({ ...p, aria: 'Open folder: ' + p.name + ', ' + p.age, open: () => this.setState({ open: i }),
+      style: 'position: absolute; left: ' + left[i] + '; top: ' + top[i] + 'px; width: 330px; height: 430px; padding: 0; border: 0; border-radius: 16px; background: #f5e9d4; box-shadow: 0 20px 44px rgba(28,30,84,.16); cursor: pointer; font: inherit; color: inherit; transform: rotate(' + rot[i] + 'deg); z-index: ' + (i + 1) }));
+    const o = this.state.open;
+    const p = o == null ? P[0] : { ...P[o], aria: P[o].name + ', patient avatar' };
+    return { folders, hasOpen: o != null, p, close: () => this.setState({ open: null }) };
+  }
+}
+</script>
+</body>
+</html>

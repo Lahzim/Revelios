@@ -136,7 +136,7 @@ def recall(session_id: str, body: RecallIn, request: Request) -> dict:
 
 @router.post("/sessions/{session_id}/turn")
 def student_turn(session_id: str, body: StudentTurnIn, request: Request) -> dict:
-    """Save the student's transcript and return the current patient delivery direction."""
+    """Save the student's transcript and record optional comfort feedback."""
     authorize_session(request, session_id)
     _require(session_id)
     try:
@@ -154,10 +154,10 @@ def patient_turn(session_id: str, body: TextIn, request: Request) -> dict:
     authorize_session(request, session_id)
     _require(session_id)
     try:
-        core.record_patient(session_id, body.text, body.turn_idx, **body.metadata())
+        departing = core.record_patient(session_id, body.text, body.turn_idx, **body.metadata())
     except (ValueError, core.SessionClosedError) as exc:
         raise HTTPException(409, str(exc)) from exc
-    return {"ok": True}
+    return {"ok": True, "patient_left": departing}
 
 
 @router.post("/sessions/{session_id}/transcript_fragment")

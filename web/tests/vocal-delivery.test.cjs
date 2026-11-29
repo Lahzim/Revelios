@@ -24,11 +24,11 @@ for (const outcome of ['warm', 'dismissive', 'provider error', 'timeout']) {
       localStorage: { getItem() { return null; }, setItem(key, value) { outbox.push(JSON.parse(value)); } },
       fetch: async (url, options) => {
         if (options?.body) posted.push(JSON.parse(options.body));
-        return { ok: true, json: async () => ({ comfort: 4, delivery_direction: 'Sound steady.' }) };
+        return { ok: true, json: async () => ({ comfort: 4 }) };
       },
     };
     vm.runInNewContext(source + '\nglobalThis.emit = onEvent;', context);
-    const session = { id: 'delivery-test', manualResponse: true, vocalDelivery: true, nextTurn: 0,
+    const session = { id: 'delivery-test', vocalDelivery: true, nextTurn: 0,
       posts: Promise.resolve(), pendingTurns: [], pendingInputs: new Set(), earlyTranscripts: new Map(),
       inputItems: new Map(), responseText: new Map(), responseTurns: new Map(),
       dc: { readyState: 'open', send: event => sent.push(JSON.parse(event)) } };
@@ -45,6 +45,8 @@ for (const outcome of ['warm', 'dismissive', 'provider error', 'timeout']) {
     const done = { type: 'response.done', response: { id: 'delivery', metadata, status: 'completed',
       output: [{ content: [{ type: 'output_text', text: outcome }] }] } };
     emit({ type: 'response.created', response: { id: 'delivery', metadata } });
+    emit({ type: 'response.created', response: { id: 'patient' } });
+    assert.deepEqual([...session.responseTurns], [['patient', 1]]);
     if (outcome === 'provider error') emit({ type: 'error', error: { event_id: check.event_id } });
     else if (outcome === 'timeout') [...timers.values()][0]();
     else emit(done);
@@ -56,6 +58,6 @@ for (const outcome of ['warm', 'dismissive', 'provider error', 'timeout']) {
     assert.equal(posted[0].vocal_delivery, ['warm', 'dismissive'].includes(outcome) ? outcome : undefined);
     assert.equal(JSON.stringify(outbox).includes('vocal_delivery'), false);
     assert.equal(session.incomplete, undefined);
-    assert.equal(sent.at(-1).response.metadata.comfort_reply, session.reply.eventId);
+    assert.equal(sent.length, 1, 'Only the separate delivery check should be requested from the browser');
   });
 }
