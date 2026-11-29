@@ -91,7 +91,6 @@ def _provider_name() -> str:
 
 def _get_client(http_client=None):
     """Create (or reuse) the client. `http_client` is only for tests (fake transport, no network)."""
-    global _client, _client_key
     with _client_lock:
         return _get_client_locked(http_client)
 
