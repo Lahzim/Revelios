@@ -7,6 +7,7 @@ import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScr
 import { DiagnosisForm, ReflectionForm } from '../components/feedback/FinishForms'
 import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 
 type Pending = { sessionId: string; patientName?: string; patientLeft?: boolean; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
@@ -66,7 +67,7 @@ export default function FinishScreen() {
   return <div className="relative min-h-screen overflow-hidden leading-[normal]">
     <MeshBackground {...MESH.finish} />
     <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5">
-      <span className="text-[20px] font-medium tracking-[-0.4px]">Revelios</span>
+      <Logo />
       <ol aria-label="Finish steps" className="glass m-0 flex list-none items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[14px] sm:px-3.5">
         {['Diagnosis', 'Reflection', 'Feedback'].map((label, i) => (
           <li

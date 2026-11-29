@@ -5,6 +5,7 @@ import ChooseScreen from './screens/ChooseScreen'
 import FeedbackScreen from './screens/FeedbackScreen'
 import FinishScreen from './screens/FinishScreen'
 import HomeScreen from './screens/HomeScreen'
+import Logo from './components/ui/Logo'
 import KitScreen from './screens/KitScreen'
 import LoginScreen from './screens/LoginScreen'
 import PractiseScreen from './screens/PractiseScreen'
@@ -14,7 +15,7 @@ import ProfileScreen from './screens/ProfileScreen'
 import ProgressScreen from './screens/ProgressScreen'
 
 function TeacherUnavailable() {
-  return <main className="p-8"><h1>Teacher tools are not available yet</h1><p>Teacher sign-in and patient creation are not configured.</p><button onClick={() => navigate('home')}>Return home</button></main>
+  return <main className="p-8"><Logo /><h1>Teacher tools are not available yet</h1><p>Teacher sign-in and patient creation are not configured.</p><button onClick={() => navigate('home')}>Return home</button></main>
 }
 
 function PractiseRoute() { return readSelection()?.mode === 'text' ? <BedrockTextScreen /> : <PractiseScreen /> }

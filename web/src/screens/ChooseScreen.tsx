@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { preloadAvatar } from '../avatar'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import PatientFolder from '../components/ui/PatientFolder'
 import Stepper from '../components/ui/Stepper'
@@ -42,8 +43,8 @@ export default function ChooseScreen() {
     <main className="relative flex min-h-screen flex-col overflow-hidden">
       <MeshBackground {...MESH.choose} />
       <header className="relative mx-auto box-border flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-6 px-6 py-5">
-        <span className="text-xl font-medium tracking-[-0.4px]">Revelios</span>
-        <Stepper active={1} className="max-w-[560px] flex-[1_1_480px]" />
+        <Logo />
+        <Stepper active={0} className="max-w-[560px] flex-[1_1_480px]" />
         <Button variant="secondary" to="progress">My progress</Button>
       </header>
       <div className="relative mx-auto box-border flex w-full max-w-[1200px] flex-col gap-2 px-6 pt-6">

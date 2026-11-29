@@ -6,6 +6,7 @@ import Conversation from '../components/practise/Conversation'
 import { resetAnswers } from '../components/feedback/answers'
 import PatientFile from '../components/practise/PatientFile'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import type { TranscriptLine } from '../types'
 
@@ -124,7 +125,7 @@ export default function PractiseScreen() {
     <main className="relative flex min-h-screen flex-col overflow-hidden">
       <MeshBackground {...MESH.practise} />
       <header className="relative flex flex-wrap items-center justify-between gap-4 px-8 py-[18px]">
-        <div><span className="text-xl font-medium">Revelios</span><span className="ml-4 text-sm text-ink-secondary">{patient.name} · {patient.sub}</span></div>
+        <div className="flex flex-wrap items-center"><Logo inactive={busy} /><span className="ml-4 text-sm text-ink-secondary">{patient.name} · {patient.sub}</span></div>
         <div className="flex gap-2"><Button variant="secondary" onClick={() => navigate('choose')} disabled={busy}>Choose patient</Button><Button variant="dark" onClick={() => button('end')?.click()} disabled={!canEnd}>End conversation</Button></div>
       </header>
       <div className="relative flex flex-1 flex-wrap gap-5 px-8 pt-2 pb-7">

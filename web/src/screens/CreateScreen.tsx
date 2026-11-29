@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { navigate } from '../app/router'
 import Button from '../components/ui/Button'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import Toast, { useToast } from '../components/ui/Toast'
 import FolderPreview, { SEXES, type Sex } from '../components/supervisor/FolderPreview'
@@ -33,9 +34,12 @@ export default function CreateScreen() {
     <div className="relative min-h-screen overflow-hidden leading-[normal]">
       <MeshBackground {...MESH.create} />
       <header className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5">
-        <a href="#supervisor" onClick={toSupervisor} className="flex min-h-11 items-center text-xl font-medium tracking-[-0.4px] text-ink no-underline">
-          ← Revelios
-        </a>
+        <div className="flex items-center gap-4">
+          <Logo />
+          <a href="#supervisor" onClick={toSupervisor} className="flex min-h-11 items-center text-[15px] font-normal text-ink no-underline">
+            ← My students
+          </a>
+        </div>
         <div className="flex items-center gap-2.5">
           <Toast show={published}>Published to your students ✓</Toast>
           <a

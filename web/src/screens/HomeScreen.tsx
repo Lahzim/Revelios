@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../components/ui/Button'
 import GlassPanel from '../components/ui/GlassPanel'
+import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import Waveform from '../components/ui/Waveform'
 import { KLAUS_LINE } from '../mock/patient'
@@ -109,7 +110,7 @@ export default function HomeScreen() {
     <div className="relative min-h-screen overflow-hidden bg-canvas">
       <MeshBackground {...MESH.home} />
       <header className="relative mx-auto box-border flex max-w-[1200px] items-center justify-between gap-4 px-6 py-5">
-        <span className="text-xl font-medium tracking-[-0.4px]">Revelios</span>
+        <Logo />
         <nav className="flex items-center gap-2">
           <a href="#login" className="flex min-h-11 items-center px-4 text-[15px] font-normal text-ink no-underline">
             Sign in
