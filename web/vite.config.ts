@@ -10,7 +10,7 @@ export default defineConfig({
       // Backend routes have no /api prefix: /api/sessions -> http://localhost:8000/sessions
       '/api': {
         target: 'http://localhost:8000',
-        changeOrigin: true,
+        changeOrigin: false,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },

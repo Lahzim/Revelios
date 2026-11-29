@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from engine import core
+import llm
 from db import store
 
 router = APIRouter(tags=["engine (P2)"])
@@ -187,6 +188,8 @@ def text_turn(session_id: str, body: TextIn, request: Request) -> dict:
         return core.text_turn(session_id, body.text, body.event_id)
     except (ValueError, core.SessionClosedError) as exc:
         raise HTTPException(409, str(exc)) from exc
+    except llm.ModelError as exc:
+        raise HTTPException(502, str(exc)) from exc
 
 
 def _utc(value: str | None) -> str | None:
@@ -202,8 +205,7 @@ def conversation(session_id: str, request: Request) -> dict:
     report = store.get_report(session_id) or {}
     return {"format_version": 1,
             "session": {"id": session["id"], "student": {"id": session["student_id"]},
-                        "patient": {"name": session["patient_name"], "age": session["patient_age"],
-                                    "persona_id": session["persona_id"], "persona_label": session["persona_label"]},
+                        "patient": {"name": session["patient_name"], "age": session["patient_age"]},
                         "case_id": session["case_id"], "mode": session["mode"],
                         "started_at": _utc(session["started_at"]), "ended_at": _utc(session["ended_at"]),
                         "transcript_complete": report.get("transcript_complete")},
@@ -218,7 +220,8 @@ def conversation(session_id: str, request: Request) -> dict:
 @router.get("/students/{student_id}/sessions")
 def student_sessions(student_id: str, request: Request) -> dict:
     authorize_student(request, student_id)
-    return {"student_id": student_id, "sessions": store.get_student_sessions(student_id)}
+    sessions = store.get_student_sessions(student_id)
+    return {"student_id": student_id, "sessions": [{k: v for k, v in session.items() if k not in {"persona_id", "persona_label"}} for session in sessions]}
 
 
 @router.get("/sessions/{session_id}/events")

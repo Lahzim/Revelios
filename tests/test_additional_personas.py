@@ -16,23 +16,25 @@ def test_new_personas_share_case_and_reach_realtime(tmp_path, monkeypatch):
     case = engine.load_case()
     prompts = []
     with TestClient(app, base_url='http://127.0.0.1', client=('127.0.0.1', 1234)) as client:
-        for persona, label in [('friendly', 'Friendly and sociable'), ('skeptical', 'Skeptical and questioning')]:
+        for persona, label, name, age in [('friendly', 'Friendly and sociable', 'Michael Bennett', 26),
+                                          ('skeptical', 'Skeptical and questioning', 'Robert Hayes', 17)]:
             response = client.post('/sessions', json={'student_id':'student', 'persona_id':persona, 'mode':'voice'})
             assert response.status_code == 200
             sid = response.json()['session_id']
             assert response.json()['instructions'] == ''
             record = store.get_session_record(sid)
-            assert record['patient_name'] == case['identity']['name'] == 'David Miller'
-            assert record['patient_age'] == case['identity']['age']
+            assert record['patient_name'] == name
+            assert record['patient_age'] == age
             assert record['persona_id'] == persona and record['persona_label'] == label
             with patch('voice.router.llm.create_call', return_value=('answer-sdp','call-test')) as create_call:
                 result = client.post('/voice/realtime', json={'session_id':sid,'sdp':'offer-sdp'})
                 assert result.status_code == 200
                 prompt = create_call.call_args.args[1]
+                assert f'Your name is {name}; you are {age}.' in prompt
                 assert create_call.call_args.args[2] == response.json()['voice']
                 assert case['facts']['complaint']['text'] in prompt
-                assert case['facts']['smoking']['text'] in prompt
-                assert case['everyday_background']['family'] in prompt
+                assert core.get_session(sid)['case']['facts']['smoking']['text'] in prompt
+                assert core.get_session(sid)['case']['everyday_background']['family'] in prompt
                 prompts.append(prompt)
             with patch('grader.router.llm.hangup_call', return_value=True):
                 assert client.post(f'/sessions/{sid}/end', json={}).status_code == 200

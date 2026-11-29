@@ -16,14 +16,18 @@ ROOT = Path(__file__).resolve().parent.parent
 _SESSIONS: dict[str, dict[str, Any]] = {}
 _QUEUES: dict[str, list[tuple[asyncio.Queue, asyncio.AbstractEventLoop]]] = {}
 PERSONAS = {
+    "patient_01": ("reserved.json", "cedar"),
+    "patient_02": ("anxious.json", "coral"),
+    "patient_03": ("friendly.json", "cedar"),
+    "patient_04": ("skeptical.json", "cedar"),
     "reserved": ("reserved.json", "cedar"),
-    "anxious": ("anxious.json", "marin"),
+    "anxious": ("anxious.json", "coral"),
     "friendly": ("friendly.json", "cedar"),
     "skeptical": ("skeptical.json", "cedar"),
     # The scaffold used this provisional ID before the actual profiles existed.
     "klaus_downplayer": ("reserved.json", "cedar"),
     "reserved_downplayer": ("reserved.json", "cedar"),
-    "anxious_talker": ("anxious.json", "marin"),
+    "anxious_talker": ("anxious.json", "coral"),
     "friendly_sociable": ("friendly.json", "cedar"),
     "skeptical_questioning": ("skeptical.json", "cedar"),
 }
@@ -40,8 +44,8 @@ def create_session(student_id: str, case_id: str, persona_id: str, mode: str) ->
     if case_id not in CASE_IDS or persona_id not in PERSONAS or mode not in {"voice", "text", "eval"}:
         raise ValueError("Unknown case, persona, or session mode")
     filename, voice = PERSONAS[persona_id]
-    case = engine.load_case()
     persona = json.loads((ROOT / "personas" / filename).read_text(encoding="utf-8"))
+    case = engine.case_for_persona(engine.load_case(), persona)
     sid = uuid.uuid4().hex
     session = {"id": sid, "student_id": student_id, "case_id": case_id, "persona_id": persona_id,
                "mode": mode, "turn_idx": 0, "trust": 50.0, "unlocked": [],

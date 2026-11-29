@@ -27,6 +27,10 @@ class EndIn(BaseModel):  # PROVISIONAL
     transcript_complete: bool | None = None
 
 
+def _student_report(report: dict) -> dict:
+    return {k: v for k, v in report.items() if k not in {"persona_id", "persona_version", "persona_label"}}
+
+
 def _mark_incomplete(session_id: str, report: dict, body: EndIn) -> dict:
     if body.transcript_complete is False and report.get("transcript_complete") is not False:
         return store.mark_report_incomplete(session_id) or report
@@ -47,7 +51,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                 cleanup = core.cleanup_call(session)
                 store.update_voice_cleanup(session_id, cleanup)
                 previous = store.get_report(session_id)
-            return _mark_incomplete(session_id, previous, body)
+            return _student_report(_mark_incomplete(session_id, previous, body))
         try:
             session = core.get_session(session_id)
         except KeyError:
@@ -67,7 +71,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
         try:
             previous = store.get_report(session_id)
             if previous is not None:
-                return _mark_incomplete(session_id, previous, body)
+                return _student_report(_mark_incomplete(session_id, previous, body))
             snapshot = store.get_assessment_input(session_id)
             if snapshot is None and session is not None:
                 with session["lock"]:
@@ -130,7 +134,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
             if latest_cleanup and published.get("voice_cleanup") != latest_cleanup:
                 store.update_voice_cleanup(session_id, latest_cleanup)
                 published = store.get_report(session_id)
-            return published
+            return _student_report(published)
         finally:
             store.release_assessment(session_id, token)
 
@@ -191,7 +195,7 @@ def coach_config() -> dict:
 @router.get("/sessions/{session_id}/debrief")
 def session_debrief(session_id: str, request: Request) -> dict:
     snapshot, report = _completed(session_id, request)
-    return {**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})}
+    return _student_report({**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})})
 
 
 @router.post("/sessions/{session_id}/reflection")

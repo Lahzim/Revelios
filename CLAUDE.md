@@ -14,7 +14,8 @@ At the start of every session, find out which role you work for. Run `git branch
 | `p1-voice` | P1 Voice & latency | `voice/`, `web/src/voice/`, `docs/latency.md` |
 | `p2-engine` | P2 Patient engine | `contracts/`, `cases/`, `personas/`, `engine/` |
 | `p3-eval` | P3 Quality, eval & data | `db/`, `eval/`, `grader/`, `fixtures/`, `llm.py`, `docs/eval.md` |
-| `p4-web` | P4 Learning layer & UI | `web/` (**except** `web/src/voice/`), `docs/testing.md`, `README.md` |
+| `p4-web` | P4 Learning layer & UI | `web/` (**except** `web/src/voice/` and `web/src/avatar/`), `docs/testing.md`, `README.md` |
+| `p5-avatar` | Avatar (Saeb) | `web/src/avatar/` |
 | `main` | Integrator (Saeb) | everything, but only for skeleton, merges and shared config |
 
 If the branch is none of these, **stop and ask the human**. Do not guess the role.
@@ -44,6 +45,7 @@ If the branch is none of these, **stop and ask the human**. Do not guess the rol
 - **DB (P3):** `db.log_turn`, `db.log_unlock`, `db.log_trust`, `db.log_latency`, `db.save_report`.
 - **LLM (P3):** `llm.py` only.
 - **Voice hook (P1):** `useRealtimeSession()` → `{start, stop, pushToTalk, status, onEvent, audioLevel}`. `audioLevel` (0–1) drives the avatar. P4 imports it, never edits it.
+- **Avatar (p5-avatar):** `import { Avatar } from '../avatar'` → `<Avatar patient? persona mood? stream? audioLevel? onSpeakingChange? />`. P4 places and sizes it, never edits `web/src/avatar/`. See `web/src/avatar/README.md`.
 - **Voice budget:** the OpenAI key for speech-to-speech is capped (~30 EUR). Only P1 uses voice; everyone else develops in text mode or `MOCK=1`. Short test sessions only.
 - **Trust → voice:** the engine emits `persona_update{instructions}`; only P1's hook sends it to Realtime.
 - **Prompts:** live in `engine/prompts/` and are edited only by P2. P3 reports eval findings; P2 applies them.

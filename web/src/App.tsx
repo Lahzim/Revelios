@@ -1,26 +1,32 @@
 import type { JSX } from 'react'
 import { DEV_NAV, navigate, ROUTES, useRoute, type Route } from './app/router'
 import ChooseScreen from './screens/ChooseScreen'
-import CreateScreen from './screens/CreateScreen'
 import FeedbackScreen from './screens/FeedbackScreen'
 import FinishScreen from './screens/FinishScreen'
 import HomeScreen from './screens/HomeScreen'
 import KitScreen from './screens/KitScreen'
 import LoginScreen from './screens/LoginScreen'
 import PractiseScreen from './screens/PractiseScreen'
+import BedrockTextScreen from './screens/BedrockTextScreen'
+import { readSelection } from './api/patients'
 import ProfileScreen from './screens/ProfileScreen'
-import SupervisorScreen from './screens/SupervisorScreen'
+
+function TeacherUnavailable() {
+  return <main className="p-8"><h1>Teacher tools are not available yet</h1><p>Teacher sign-in and patient creation are not configured.</p><button onClick={() => navigate('home')}>Return home</button></main>
+}
+
+function PractiseRoute() { return readSelection()?.mode === 'text' ? <BedrockTextScreen /> : <PractiseScreen /> }
 
 const SCREENS: Record<Route, () => JSX.Element> = {
   home: HomeScreen,
   login: LoginScreen,
   profile: ProfileScreen,
   choose: ChooseScreen,
-  practise: PractiseScreen,
+  practise: PractiseRoute,
   finish: FinishScreen,
   feedback: FeedbackScreen,
-  supervisor: SupervisorScreen,
-  create: CreateScreen,
+  supervisor: TeacherUnavailable,
+  create: TeacherUnavailable,
   kit: KitScreen,
 }
 
