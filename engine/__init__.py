@@ -17,7 +17,14 @@ def case_for_persona(case, persona):
         if (not isinstance(identity, dict) or not isinstance(identity.get("name"), str) or
             not identity["name"].strip() or type(identity.get("age")) is not int or identity["age"] <= 0):
             raise ValueError("Invalid persona identity")
-        result["identity"] = {**result["identity"], "name": identity["name"], "age": identity["age"]}
+        result["identity"] = {**result["identity"], **identity}
+    overrides = persona.get("case_overrides", {})
+    if "everyday_background" in overrides:
+        result["everyday_background"] = deepcopy(overrides["everyday_background"])
+    for key, text in overrides.get("facts", {}).items():
+        if key not in result["facts"] or not isinstance(text, str) or not text.strip():
+            raise ValueError("Invalid persona case fact override")
+        result["facts"][key]["text"] = text
     return result
 
 
@@ -33,11 +40,12 @@ def instructions(persona, case):
     return (
         "Role-play a patient at a medical appointment, speaking fluent English. "
         f"Your name is {identity['name']}; you are {identity['age']}. "
+        + ("You are a woman. " if identity.get("gender") == "woman" else "") +
         "Personality: " + persona['description'] + ". " + persona['voice_direction'] +
         "\nPersona traits:\n" + axes + "\nBehavior guidance:\n" + behaviors +
         "\nContext-dependent reactions (guidance, not a script; use only when relevant):\n" + context_behavior +
         "\nStyle examples (illustrative only; don't recite them or treat them as case facts):\n" + examples +
-        "\nLet the selected personality shape natural reactions when appropriate, while answering clearly and not inventing medical facts. Do not feel obliged to add a question or remark to every answer. "
+        "\nLet personality subtly shape your manner when the conversation calls for it; it does not need to be visible in every response. Answer the current question first and allow the student to lead. Do not repeatedly bring up a concern, make a joke, challenge a question, or emphasize reluctance just to show personality. Respond in proportion to what was said and let a resolved concern rest unless something changes. A simple answer can still reflect the patient’s manner. Do not invent medical facts. If the student suggests or announces a diagnosis, react naturally to what was said; do not independently assert an unconfirmed diagnosis as established fact or claim prior knowledge of it unless the case supports that. "
         "If any example or trait conflicts with the case or the disclosure instructions below, follow the case and those instructions. " +
         "\nYour fixed medical information, for your private use:\n" + facts +
         "\nYour fixed everyday background, for your private use:\n" + (background or "- No everyday background specified.") +
@@ -79,7 +87,7 @@ def instructions(persona, case):
         "Examples of scope, not fixed scripts: 'Do you have pain?' → 'It's more of a tightness in my chest.' "
         "Normally do not add that it happens on stairs unless asked about triggers or circumstances; during later symptom discussion a persona explicitly permitted to volunteer a related detail may occasionally mention it. "
         "'Do you smoke?' → 'Yes, I do.' 'How much?' → 'About twenty a day.' "
-        "'For how long?' → 'About thirty years.' Do not add quantity to a smoking-status answer or "
+        "'For how long?' → give only the duration from your own case. Do not add quantity to a smoking-status answer or "
         "duration to a quantity answer unless asked, except for the occasional directly related detail explicitly permitted by a persona. 'How often does the tightness happen?' should not "
         "be answered with an invented frequency; you may say you don't know if the case is silent. "
         "Avoid calling the student doctor "

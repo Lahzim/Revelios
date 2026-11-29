@@ -1,10 +1,10 @@
 import type { PatientFile } from '../types'
 
 export const PATIENTS: PatientFile[] = [
-  { id: 'patient_01', no: 'Patient 01', name: 'David Miller', sub: '56', locked: false, fields: [] },
-  { id: 'patient_02', no: 'Patient 02', name: 'James Carter', sub: '61', locked: false, fields: [] },
-  { id: 'patient_03', no: 'Patient 03', name: 'Michael Bennett', sub: '52', locked: false, fields: [] },
-  { id: 'patient_04', no: 'Patient 04', name: 'Robert Hayes', sub: '64', locked: false, fields: [] },
+  { id: 'patient_01', no: 'Patient 01', name: 'David Miller', sub: '60', locked: false, fields: [] },
+  { id: 'patient_02', no: 'Patient 02', name: 'Sarah Carter', sub: '40', locked: false, fields: [] },
+  { id: 'patient_03', no: 'Patient 03', name: 'Michael Bennett', sub: '26', locked: false, fields: [] },
+  { id: 'patient_04', no: 'Patient 04', name: 'Robert Hayes', sub: '17', locked: false, fields: [] },
 ].map((p) => ({ ...p, fields: [{ k: 'Name', v: p.name }, { k: 'Age', v: p.sub }, { k: 'Symptoms', v: 'Find out in the conversation', placeholder: true }] }))
 
 const STUDENT_KEY = 'medlearn-local-student-id'

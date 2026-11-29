@@ -14,10 +14,10 @@ def test_students_receive_patient_identity_without_persona(tmp_path, monkeypatch
         assert result.status_code == 200
         sid = result.json()['session_id']
         record = store.get_session_record(sid)
-        assert record['patient_name'] == 'James Carter'
+        assert record['patient_name'] == 'Sarah Carter'
         assert record['persona_label'] == 'Anxious and talkative'
         conversation = client.get(f'/sessions/{sid}/conversation').json()
-        assert conversation['session']['patient'] == {'name': 'James Carter', 'age': 61}
+        assert conversation['session']['patient'] == {'name': 'Sarah Carter', 'age': 40}
         sessions = client.get('/students/learner/sessions').json()['sessions']
         assert 'persona_id' not in sessions[0] and 'persona_label' not in sessions[0]
         report = client.post(f'/sessions/{sid}/end', json={}).json()

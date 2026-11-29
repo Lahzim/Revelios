@@ -38,7 +38,7 @@ def test_text_patient_reaches_bedrock_and_saves_turns(tmp_path, monkeypatch):
         assert len(requests) == 1
         args, kwargs, body = requests[0]
         assert body['modelId'] == 'eu.anthropic.claude-haiku-5-5'
-        assert 'Your name is James Carter; you are 61.' in body['system'][0]['text']
+        assert 'Your name is Sarah Carter; you are 40.' in body['system'][0]['text']
         assert body['messages'] == [{'role': 'user', 'content': [{'text': 'Do you smoke?'}]}]
         assert body['additionalModelRequestFields']['thinking']['type'] == 'disabled'
         assert 'temperature' not in body['inferenceConfig']
