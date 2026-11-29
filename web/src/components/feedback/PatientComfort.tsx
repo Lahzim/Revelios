@@ -1,6 +1,7 @@
 import type { ComfortHistory } from '../../api/feedback'
 
 const reactions: Record<string, string> = {
+  strong_support: 'Offered specific support or repaired a misstep',
   acknowledged_concern: 'Acknowledged a concern',
   explained_or_reassured: 'Offered an explanation or reassurance',
   repaired_exchange: 'Repaired a difficult exchange',
@@ -9,6 +10,7 @@ const reactions: Record<string, string> = {
   pressured_patient: 'The patient felt pressured',
   hostile_language: 'The patient reacted to hostile language',
   dismissive_delivery: 'The patient reacted to a dismissive tone',
+  direct_abuse: 'The patient reacted to a personal insult or threat',
 }
 
 export default function PatientComfort({ comfort, turnLabels, onShowTurn }: {
