@@ -300,6 +300,10 @@ def main() -> None:
         os.environ["MOCK"] = "1"
         import tempfile
         os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "baseline_mock.sqlite")
+    elif not a.confirm and a.rejudge:
+        old = json.loads(Path(a.rejudge).read_text(encoding="utf-8"))
+        sys.exit(f"Re-judge needs --confirm. {len(old['results']) + len(old.get('consistency', []))} judge calls, "
+                 "no patient calls.")
     elif not a.confirm:
         sys.exit(f"Real run needs --confirm. {calls['patient']} patient answers + {calls['judge']} judge calls "
                  f"+ {calls['rater']} comfort rater calls ({len(a.personas)} personas x {len(asks)} questions + "
