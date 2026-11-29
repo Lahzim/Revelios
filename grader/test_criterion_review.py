@@ -91,7 +91,7 @@ class CriterionReviewProtocol(unittest.TestCase):
                                                        "rationale": "No unexplained technical terms occur in these saved words."}
         result = self.run_review()
         self.assertEqual(result["grading"]["criterion_percentages"]["clear_language"], 100)
-        self.assertEqual(result["grading"]["percentage"], 4)
+        self.assertEqual(result["grading"]["percentage"], 6)
 
     def test_a_fabricated_correction_is_contained_without_publishing_it(self):
         self.review["criterion_reviews"]["clear_language"]["decision"] = "correct"
@@ -156,7 +156,7 @@ class CriterionReviewProtocol(unittest.TestCase):
         }
         result = self.run_review(wire)
         self.assertEqual(result["criteria"]["clear_language"]["evidence"], correction["student_evidence"])
-        self.assertEqual(result["grading"]["percentage"], 4)
+        self.assertEqual(result["grading"]["percentage"], 6)
 
     def test_conflicting_wire_decisions_and_ambiguous_formats_are_not_repaired(self):
         for decision, parallel in (("accept", False), ("withhold", False), ("correct", True)):

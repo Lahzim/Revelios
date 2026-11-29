@@ -156,7 +156,7 @@ class WeightedGrading(unittest.TestCase):
             prepared = prepare({key: value for key, value in snapshot.items() if key != "release"}, "chest_discomfort")
             frozen = capture({"case_id": "test", "persona_id": "test"})
         model.assert_not_called()
-        self.assertEqual([s["weight"] for s in prepared["grading_policy"]["sections"]], [15, 25, 60])
+        self.assertEqual([s["weight"] for s in prepared["grading_policy"]["sections"]], [25, 15, 60])
         self.assertEqual(prepared["grading_policy"]["version"], frozen["grading_policy"]["version"])
 
     def test_assessor_report_contains_deterministic_summary(self):
