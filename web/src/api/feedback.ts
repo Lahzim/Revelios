@@ -36,6 +36,7 @@ export interface FeedbackView {
   session_id: string
   patient: { name: string | null; age: number | null }
   status: string
+  processing?: ProcessingStatus
   mock: boolean
   reason_codes: string[]
   transcript: Turn[]
@@ -51,6 +52,20 @@ export interface FeedbackView {
   excluded_turn_ids: number[]
   integrity_observations: { kind: string; reason: string }[]
   assessment_context: { profile: string | null; case_context_included: boolean; persona_context_included: boolean }
+}
+
+export interface ProcessingStatus {
+  state: 'not_started' | 'running' | 'completed' | 'stopped'
+  terminal: boolean
+  stage: string | null
+  completed_stages: string[]
+  title: string
+  message: string
+  reason_codes: string[]
+}
+
+export function loadAssessmentStatus(sessionId: string, token: string): Promise<ProcessingStatus> {
+  return api(`/sessions/${encodeURIComponent(sessionId)}/assessment-status`, token)
 }
 
 async function api<T>(path: string, token: string, body?: AssessmentSubmission): Promise<T> {

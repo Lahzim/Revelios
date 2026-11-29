@@ -15,6 +15,7 @@ from engine.router import authorize_session, authorize_student
 from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
 from grader.lab import router as lab_router
+from grader.status import processing_status
 
 _session_locks = [Lock() for _ in range(64)]
 
@@ -202,6 +203,18 @@ def session_debrief(session_id: str, request: Request) -> dict:
         "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
         "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
     })
+
+
+@router.get("/sessions/{session_id}/assessment-status")
+def session_assessment_status(session_id: str, request: Request) -> dict:
+    authorize_session(request, session_id)
+    snapshot = store.get_assessment_input(session_id)
+    report = store.get_report(session_id)
+    if snapshot is not None and report is not None:
+        return debrief(snapshot, report)["processing"]
+    completed = [stage["stage"] for stage in store.get_assessment_trace(session_id)
+                 if isinstance(stage["output"], dict) and not stage["output"].get("error_type")]
+    return processing_status(snapshot, report, completed, active=session_id in store.active_assessment_ids())
 
 
 @router.post("/sessions/{session_id}/reflection")

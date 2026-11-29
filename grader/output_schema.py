@@ -132,6 +132,11 @@ def output_schema(
         return closed(properties)
 
     if stage in {"grading", "review"}:
+        if stage == "review":
+            result["properties"]["reason_codes"]["items"] = {
+                "type": "string", "enum": ["unsupported_evidence", "rubric_misapplication",
+                                           "unresolved_contradiction", "incomplete_assessment"],
+            }
         # These automatic cards assess observable student inquiry/communication.
         # Missing patient answers do not make an omitted question unassessable.
         observable_complete = (conversation and release.rubric_version.startswith("automatic-flow-")

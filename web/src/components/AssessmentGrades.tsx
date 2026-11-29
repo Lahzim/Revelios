@@ -27,7 +27,7 @@ export default function AssessmentGrades({ grading, report, cards, sources, onSh
       <div className="criterion-body">
         <p>{card?.observable}</p>
         <h4>Why this score</h4>
-        <p>{available ? rating?.rationale : rating?.status === 'unable_to_assess' ? 'Reliable evidence is unavailable for this criterion.' : 'This criterion has no supported grade.'}</p>
+        <p>{available ? rating?.rationale : report?.reason_codes.includes('review_flagged') ? 'Automated review did not approve the proposed assessment. No validated score is available.' : rating?.status === 'unable_to_assess' ? 'Reliable evidence is unavailable for this criterion.' : 'This criterion has no supported grade.'}</p>
         {available && rating?.score != null && <p className="matched-anchor"><strong>Rubric anchor:</strong> {card?.anchors[rating.score]}</p>}
         {available && !!rating?.evidence.length && <><h4>Evidence from the interview</h4>{rating.evidence.map((ref, i) => <button className="quote" key={i} onClick={() => onShowTurn(ref.turn_id)}>“{ref.quote}”<small>Open transcript · Turn {turnLabels?.[ref.turn_id] ?? ref.turn_id}</small></button>)}</>}
         {available && report?.strengths.filter(item => item.criterion === id).map((item, i) => <div className="dive-feedback" key={`strength-${i}`}><h4>What went well</h4><p>{item.text}</p></div>)}

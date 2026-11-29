@@ -2,6 +2,7 @@
 
 from grader.assessment import Findings, Release, fingerprint, validate
 from grader.scoring import summarize
+from grader.status import processing_status
 
 
 def debrief(snapshot: dict, report: dict) -> dict:
@@ -43,6 +44,7 @@ def debrief(snapshot: dict, report: dict) -> dict:
                     "strengths": [a for a in report.get("strengths", []) if a["criterion"] == key] if valid else [],
                 }
             )
+    grading = summarize(snapshot, report)
     return {
         "session_id": snapshot["session_id"],
         "case_id": snapshot.get("case_id"),
@@ -58,7 +60,8 @@ def debrief(snapshot: dict, report: dict) -> dict:
         "assessment_scope": report.get("assessment_scope", "case"),
         "case_consistency": report.get("case_consistency", "unverified"),
         "diagnosis_claims": report.get("diagnosis_claims", []) if valid else [],
-        "grading": summarize(snapshot, report),
+        "grading": grading,
+        "processing": processing_status(snapshot, report, [stage["stage"] for stage in report.get("stages", [])], grading=grading),
         "rubric": {key: card.model_dump() for key, card in release.criteria.items()} if release else {},
         "sources": {
             **({key: item.resource.model_dump() for key, item in release.resource_pack.resources.items()}
