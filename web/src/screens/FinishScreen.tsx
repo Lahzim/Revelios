@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { openInterviewFeedback } from '../app/router'
-import { readSelection } from '../api/patients'
+import { PATIENTS, readSelection } from '../api/patients'
 import { FeedbackRequestError, loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
 import type { ProcessingStatus } from '../api/feedback'
 import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
@@ -8,16 +8,17 @@ import { DiagnosisForm, ReflectionForm } from '../components/feedback/FinishForm
 import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
 import Logo from '../components/ui/Logo'
-import MeshBackground, { MESH } from '../components/ui/MeshBackground'
+import StaticBackground from '../components/ui/StaticBackground'
+import Stepper from '../components/ui/Stepper'
+import TactileButton from '../components/ui/TactileButton'
 
-type Pending = { sessionId: string; patientName?: string; patientLeft?: boolean; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
+type Pending = { sessionId: string; patientName?: string; patientLeft?: boolean; durationSec?: number; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
 function readPending(): Pending | null {
   try { const p = JSON.parse(sessionStorage.getItem('medlearn-assessment-session') || 'null') as Pending | null; return p?.sessionId ? p : null } catch { return null }
 }
 
 export default function FinishScreen() {
   const [pending, setPending] = useState(readPending)
-  const [phase, setPhase] = useState<'diagnosis' | 'reflection'>(pending?.body ? 'reflection' : 'diagnosis')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [processing, setProcessing] = useState<ProcessingStatus | null>(null)
@@ -40,6 +41,11 @@ export default function FinishScreen() {
 
   const submit = async () => {
     if (submitting) return
+    if (!pending.body && !getAnswers().diagnosis.trim()) {
+      setError('Add your most likely diagnosis first.')
+      document.getElementById('finish-diagnosis')?.focus()
+      return
+    }
     setSubmitting(true); setError(''); setProcessing(null)
     let requestStarted = false
     try {
@@ -62,45 +68,38 @@ export default function FinishScreen() {
 
   if (submitting) return <AssessmentLoadingScreen submitting status={processing} patient={pending.patientName} />
 
-  const idx = phase === 'diagnosis' ? 0 : 1
+  const name = pending.patientName || 'your patient'
+  const photo = PATIENTS.find((p) => p.name === pending.patientName)?.photo
+  const s = pending.durationSec
+  const length = s == null ? '' : ` for ${s < 60 ? '' : `${Math.floor(s / 60)} min `}${s % 60} s`
 
-  return <div className="relative min-h-screen overflow-hidden leading-[normal]">
-    <MeshBackground {...MESH.finish} />
-    <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5">
+  return <div className="relative min-h-screen overflow-hidden bg-white leading-[normal]">
+    <StaticBackground />
+    <header className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-center justify-between gap-6 px-6 py-[18px]">
       <Logo />
-      <ol aria-label="Finish steps" className="glass m-0 flex list-none items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[14px] sm:px-3.5">
-        {['Diagnosis', 'Reflection', 'Feedback'].map((label, i) => (
-          <li
-            key={label}
-            aria-current={i === idx ? 'step' : undefined}
-            className={`flex items-center gap-2 ${i === idx ? 'font-normal text-ink' : 'font-light text-ink-mute'}`}
-          >
-            <span
-              className={`flex size-[22px] items-center justify-center rounded-full text-[12px] font-normal ${
-                i <= idx ? 'bg-primary text-white' : 'bg-hairline text-ink-mute'
-              }`}
-            >
-              {i < idx ? '✓' : i + 1}
-            </span>
-            {label}
-            {i < 2 && (
-              <span aria-hidden="true" className="hidden text-hairline-input sm:inline">
-                ···
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      <span className="text-[14px] text-ink-secondary">{pending.patientName || 'Patient'}</span>
+      <Stepper active={2} className="min-w-0 flex-[0_1_520px]" />
+      <span aria-hidden="true" className="hidden w-[120px] lg:block" />
     </header>
-    <main className="relative mx-auto flex max-w-[1040px] flex-col gap-4 px-6 py-10">
+    <main className="relative mx-auto box-border flex max-w-[1200px] flex-col gap-6 px-6 pt-7 pb-[72px]">
+      <div className="flex items-center gap-4">
+        {photo && <img src={photo} alt="" className="size-14 flex-none rounded-full bg-pale-soft object-cover shadow-[0_0_0_3px_#fff]" />}
+        <div className="flex flex-col gap-0.5">
+          <h1 className="m-0 text-[clamp(32px,4vw,44px)] leading-tight font-light tracking-[-0.023em]">Before your assessment</h1>
+          <p className="m-0 text-[17px] text-ink-secondary">You talked with {name}{length}. {!pending.body && 'Two short steps, side by side.'}</p>
+        </div>
+      </div>
       {pending.patientLeft && <p role="status" className="rounded-card bg-white/80 p-4">The patient ended the interview. You can still submit your assessment.</p>}
       {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}
       {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">Your answers are saved</h2><p>Continue with the same saved answers to retrieve a result or retry an unfinished assessment.</p><Button onClick={() => void submit()}>{error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
-        : phase === 'diagnosis' ? <DiagnosisForm finish className="[animation-duration:.5s]" onNext={() => setPhase('reflection')} />
-        : <><Button variant="secondary" className="self-start" onClick={() => setPhase('diagnosis')} disabled={submitting}>Edit diagnosis</Button><fieldset disabled={submitting} className="m-0 border-0 p-0"><ReflectionForm finish className="[animation-duration:.5s]" onNext={() => void submit()} /></fieldset></>}
+        : <>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2"><DiagnosisForm /><ReflectionForm /></div>
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            <span className="text-sm text-ink-secondary">Your answers are saved with your assessment.</span>
+            <TactileButton className="min-h-[58px]! px-[30px]! text-lg!" onClick={() => void submit()}>Get my assessment <span aria-hidden="true">→</span></TactileButton>
+          </div>
+        </>}
     </main>
   </div>
 }

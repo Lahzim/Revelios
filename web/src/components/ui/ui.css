@@ -68,3 +68,30 @@
   -webkit-backdrop-filter: blur(10px);
 }
 html:has(.modal[open]) { overflow: hidden; }
+
+.folder {
+  box-shadow: 0 20px 44px rgba(28, 30, 84, 0.16);
+  transition: translate 200ms var(--ease-smooth), box-shadow 200ms;
+}
+.folder:hover, .folder:focus-visible { translate: 0 -22px; box-shadow: 0 30px 60px rgba(28, 30, 84, 0.22); }
+
+.foil {
+  --fx: 0.5;
+  --fy: 0.5;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-brand-dark);
+  box-shadow: 0 14px 34px rgba(28, 30, 84, 0.22);
+}
+.foil::before, .foil::after { content: ''; position: absolute; pointer-events: none; }
+.foil::before {
+  inset: -20%;
+  opacity: 0.55;
+  mix-blend-mode: screen;
+  background: linear-gradient(calc(105deg + (var(--fx) - 0.5) * 60deg), #533afd 0%, #b9b9f9 18%, #9ee6d7 34%, #f5e9d4 50%, #f7a8c8 66%, #665efd 82%, #533afd 100%);
+  background-size: 200% 200%;
+  background-position: calc(var(--fx) * 100%) calc(var(--fy) * 100%);
+}
+.foil::after { inset: 0; background: radial-gradient(circle at calc(var(--fx) * 100%) calc(var(--fy) * 100%), rgba(255, 255, 255, 0.45), transparent 45%); }
+.foil > * { z-index: 1; }

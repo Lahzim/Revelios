@@ -1,13 +1,17 @@
 import { useState } from 'react'
+import { PATIENTS } from '../api/patients'
+import { navigate } from '../app/router'
+import HomeDialogs, { isSignedIn, type Dialog } from '../components/home/HomeDialogs'
 import Button from '../components/ui/Button'
 import GlassPanel from '../components/ui/GlassPanel'
+import IridescentFoil from '../components/ui/IridescentFoil'
 import Logo from '../components/ui/Logo'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
+import TactileButton from '../components/ui/TactileButton'
 import Waveform from '../components/ui/Waveform'
 import { KLAUS_LINE } from '../mock/patient'
-import { SECTIONS_TOTAL } from '../mock/supervisor'
 
-// Rebuilt from web/design-ref/D-Home.dc.html.
+// Built from web/design-ref/D2-Home.dc.html, with the texts of Saeb's review.
 
 type Tab = 'practise' | 'assess' | 'reflect'
 const TABS: [Tab, string][] = [
@@ -20,24 +24,25 @@ const TABS: [Tab, string][] = [
 const QUOTE = 'A tightness in my chest. Mostly when I climb stairs.”'.split(' ')
 const wordDelay = (i: number) => `${(0.2 + i * 0.12 + (i >= 5 ? 0.1 : 0)).toFixed(2)}s`
 
+const MIC = 'M9 3h6v11a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3'
 const STEPS = [
-  ['01', 'Practice', 'Hold a full consultation with an AI patient who behaves like a real person.'],
-  ['02', 'Assess', 'See what you covered and what you missed, quoted from your conversation.'],
-  ['03', 'Reflect', 'Track your progress and learn from what you missed.'],
+  ['01', 'Practice', 'Hold a full consultation with an AI patient who behaves like a real person.', MIC],
+  ['02', 'Assess', 'See what you covered and what you missed, quoted from your conversation.', 'M2 5c3-1 7-1 10 1 3-2 7-2 10-1v14c-3-1-7-1-10 1-3-2-7-2-10-1zM12 6v14'],
+  ['03', 'Reflect', 'Track your progress and learn from what you missed.', 'M9 21v-3a6 6 0 1 1 6 0v3zM9 18h6M10 9a2 2 0 0 1 4 0c0 1.5-2 2-2 3'],
 ]
 
 function PractisePanel() {
   return (
-    <div className="flex flex-col gap-[18px]">
-      <div className="flex justify-between text-[13px] text-ink-mute">
+    <div className="flex flex-col gap-5">
+      <div className="flex justify-between text-sm text-ink-secondary">
         <span>{KLAUS_LINE}</span>
         <span className="tabular-nums">00:19</span>
       </div>
-      <div className="flex items-center gap-4">
-        <div aria-hidden="true" className="size-16 flex-none rounded-full bg-linear-135 from-pale to-canvas-cream" />
-        <Waveform bars={[26, 16, 28, 12, 22, 18, 26, 10]} gap={3} />
+      <div className="flex items-center gap-5">
+        <img src="/patients/face-david.png" alt="David Miller, the patient avatar" className="size-[104px] flex-none rounded-full bg-pale-soft object-cover shadow-[0_0_0_4px_#fff,0_0_0_6px_#b9b9f9]" />
+        <Waveform bars={[26, 16, 30, 12, 24, 18, 28, 10, 22, 14]} height={40} />
       </div>
-      <p className="m-0 text-[22px] leading-[1.35] font-light tracking-[-0.22px]">
+      <p className="m-0 text-[25px] leading-[1.35] font-light tracking-[-0.25px]">
         “
         {QUOTE.map((w, i) => (
           <span key={i}>
@@ -48,106 +53,122 @@ function PractisePanel() {
           </span>
         ))}
       </p>
-      <div className="flex flex-col gap-2 border-t border-hairline pt-3.5 text-sm">
-        <div className="sweep -mx-2 flex justify-between rounded-input px-2 py-1.5">
-          <span className="font-normal">Presenting complaint</span>
-          <span className="font-normal text-primary-deep">filled · partial</span>
+      <div className="flex flex-wrap items-center gap-3.5 border-t border-hairline pt-4">
+        <div className="flex pr-2.5">
+          {PATIENTS.map((p) => (
+            <img key={p.id} src={p.photo} alt={`${p.name}, ${p.age}`} className="-mr-2.5 size-11 rounded-full bg-pale-soft object-cover shadow-[0_0_0_3px_#fff]" />
+          ))}
         </div>
-        <div className="flex justify-between text-ink-mute">
-          <span>Past medical history</span>
-          <span>not asked yet</span>
-        </div>
+        <span className="text-[15px] text-ink-secondary">Four patients, four personalities</span>
       </div>
+    </div>
+  )
+}
+
+function Card({ title, sub, className }: { title: string; sub: string; className: string }) {
+  return (
+    <div className={`flex flex-col gap-1 rounded-card p-3.5 ${className}`}>
+      <span className="text-[15px] font-normal">{title}</span>
+      <span className="text-sm text-ink-secondary">{sub}</span>
     </div>
   )
 }
 
 function AssessPanel() {
   return (
-    <div className="flex flex-col gap-4">
-      <span className="text-[13px] text-ink-mute">Graded feedback · with quotes</span>
-      <div className="flex animate-rise flex-col gap-1 rounded-card bg-canvas-soft p-3.5">
-        <span className="text-[15px] font-normal">Covered · presenting complaint</span>
-        <span className="text-sm text-ink-secondary">“A tightness in my chest…” · turn 4</span>
-      </div>
-      <div className="flex animate-rise flex-col gap-1 rounded-card bg-canvas-cream p-3.5 [animation-delay:.1s]">
-        <span className="text-[15px] font-normal">How to improve · smoking</span>
-        <span className="text-sm text-ink-secondary">Next time, ask how much he smokes</span>
-      </div>
-      <p className="m-0 animate-rise text-sm text-ink-secondary [animation-delay:.2s]">
-        After the session: a grade for each section, what went well, and your next steps.
-      </p>
+    <div className="flex flex-col gap-3.5">
+      <IridescentFoil className="min-h-32">
+        <div className="flex min-h-32 items-center justify-between gap-4 px-[22px] py-[18px] text-white">
+          <span className="flex flex-col gap-1">
+            <span className="text-[13px]">Assessment agent · example</span>
+            <span className="text-xl font-light">Good opening. One topic missed.</span>
+          </span>
+          <span className="flex items-baseline gap-1.5">
+            <span className="text-[60px] leading-none font-light tracking-[-1.5px] tabular-nums">74</span>
+            <span className="text-[15px]">/100</span>
+          </span>
+        </div>
+      </IridescentFoil>
+      <Card title="Covered · presenting complaint" sub="“A tightness in my chest…” · turn 4" className="bg-canvas-soft" />
+      <Card title="How to improve · smoking" sub="Next time, ask how much he smokes" className="bg-[#fdf3e3]" />
+      <Card title="Missed · past medical history" sub="You never asked. Try: “Have you had any health problems before?”" className="border-[1.5px] border-primary bg-white" />
+      <p className="m-0 text-sm text-ink-secondary">After the session: a grade for each section, what went well, and your next steps.</p>
     </div>
   )
 }
 
 function ReflectPanel() {
   return (
-    <div className="flex flex-col gap-[18px]">
-      <span className="text-[13px] text-ink-mute">Progress with David</span>
-      <div className="flex items-baseline gap-2">
-        <span className="text-[56px] font-light tracking-[-1.4px] tabular-nums">2</span>
-        <span className="text-xl font-light text-ink-mute">of {SECTIONS_TOTAL} history sections covered</span>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline gap-2.5">
+        <span className="text-[52px] leading-tight font-light tracking-[-1.3px] tabular-nums">+18</span>
+        <span className="text-[17px] text-ink-secondary">points over your last 3 sessions · example</span>
       </div>
-      <svg viewBox="0 0 480 60" role="img" aria-label="Sections explored over sessions" className="h-[60px] w-full">
-        <path
-          className="draw"
-          d="M0 52 C 80 50, 120 44, 160 40 S 260 30, 320 22 S 420 10, 480 6"
-          fill="none"
-          stroke="var(--color-primary)"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
+      <svg viewBox="0 0 480 50" role="img" aria-label="Example: score rising over sessions" className="h-[50px] w-full">
+        <path className="draw" d="M0 46C80 44 120 38 160 34S260 24 320 18 420 8 480 4" fill="none" stroke="var(--color-primary)" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
-      <span className="text-sm text-ink-secondary">After each patient, note your diagnosis and what you'd ask differently, then compare it with your feedback.</span>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <Card title="Learn from what you missed" sub="Each missed topic comes with a better question." className="bg-canvas-soft" />
+        <Card title="Get advice" sub="After each patient, note your diagnosis and what you'd ask differently, then compare it with your feedback." className="bg-canvas-soft" />
+      </div>
+      <div className="flex flex-col gap-2 rounded-card border border-hairline bg-white p-3.5 text-sm">
+        <span className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary">
+          Ask your supervisor
+          <span className="rounded-full bg-canvas-soft px-2.5 py-0.5 text-xs">Coming soon</span>
+        </span>
+        <span className="self-start rounded-[12px_12px_12px_4px] bg-pale-soft px-3 py-2">How do I ask about smoking without sounding judgmental?</span>
+        <span className="self-end rounded-[12px_12px_4px_12px] bg-brand-dark px-3 py-2 text-white">Ask it like any routine question, then ask how much.</span>
+      </div>
     </div>
   )
 }
 
 export default function HomeScreen() {
   const [tab, setTab] = useState<Tab>('practise')
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const start = () => (isSignedIn() ? navigate('choose') : setDialog('quick'))
   return (
-    <div className="relative min-h-screen overflow-hidden bg-canvas">
-      <MeshBackground {...MESH.home} />
-      <header className="relative mx-auto box-border flex max-w-[1200px] items-center justify-between gap-4 px-6 py-5">
+    <div className="relative min-h-screen overflow-hidden bg-white">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[900px] bg-linear-to-b from-[#efe9ff] to-white" />
+      <MeshBackground {...MESH.home} viewH={900} fade={undefined} />
+      <header className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-[18px]">
         <Logo />
-        <nav className="flex items-center gap-2">
-          <a href="#login" className="flex min-h-11 items-center px-4 text-[15px] font-normal text-ink no-underline">
-            Sign in
-          </a>
-          <Button variant="dark" to="login" className="px-[18px]!">
-            Get started
-          </Button>
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setDialog('road')} className="min-h-11 cursor-pointer border-0 bg-transparent px-2 text-[17px] font-normal text-ink sm:px-4">Get started</button>
+          <button type="button" onClick={() => setDialog('signin')} className="min-h-11 cursor-pointer rounded-full border border-primary bg-white/80 px-3.5 text-[17px] font-normal text-primary sm:px-5">Sign in</button>
+          <Button variant="dark" size="lg" className="px-4! text-[17px]! sm:px-[22px]!" onClick={() => setDialog('create')}>Create account</Button>
         </nav>
       </header>
 
-      <main className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-center gap-12 px-6 pt-10 pb-12">
-        <section className="flex min-w-0 flex-[1_1_440px] flex-col gap-6">
-          <span className="animate-rise self-start rounded-full bg-white/70 px-2.5 py-1 text-[13px] font-normal text-primary-deep">
-            History-taking practice · voice patients
+      <section aria-label="How it works" className="relative mx-auto box-border max-w-[1200px] px-6 pt-3">
+        <ol className="m-0 grid list-none grid-cols-1 gap-3.5 p-0 md:grid-cols-3">
+          {STEPS.map(([n, title, sub, icon]) => (
+            <li key={n} className="glass flex items-center gap-4 rounded-panel px-5 py-[18px] [--glass-alpha:.72]">
+              <span aria-hidden="true" className="flex size-[54px] flex-none items-center justify-center rounded-full bg-primary">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-xl tracking-[-0.3px]"><span className="text-primary tabular-nums">{n}</span> {title}</span>
+                <span className="text-[15px] leading-[1.4] text-ink-secondary">{sub}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <main className="relative mx-auto box-border flex max-w-[1200px] flex-wrap items-center gap-12 px-6 pt-12 pb-24">
+        <section className="flex min-w-0 flex-[1_1_min(460px,100%)] flex-col items-start gap-[26px]">
+          <span className="inline-flex items-center gap-2.5 rounded-full bg-white/85 px-[18px] py-2.5 text-lg font-normal text-primary-deep shadow-[0_6px_20px_rgba(28,30,84,.08)]">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" strokeWidth="2" strokeLinecap="round" className="flex-none"><path d={MIC} /></svg>
+            History-taking practice · Voice agent
           </span>
-          <h1 className="m-0 animate-rise text-[56px] leading-[1.03] font-light tracking-[-1.4px] [animation-delay:.08s]">
-            Practice the conversation before the real one.
-          </h1>
-          <p className="m-0 max-w-[480px] animate-rise text-lg leading-normal text-ink-secondary [animation-delay:.16s]">
-            An AI tool that gets you ready for real patients.
-          </p>
-          <div className="flex animate-rise flex-wrap gap-3 [animation-delay:.24s]">
-            <Button size="lg" to="login">
-              Start practicing <span aria-hidden="true">→</span>
-            </Button>
-            <Button size="lg" variant="secondary" to="practise">
-              See a session
-            </Button>
-          </div>
+          <h1 className="m-0 text-[clamp(44px,5.6vw,72px)] leading-[1.02] font-light tracking-[-0.026em]">Practice the conversation before the real one.</h1>
+          <p className="m-0 max-w-[540px] text-[21px] leading-normal text-ink-secondary">An AI tool that gets you ready for real patients.</p>
+          <TactileButton className="min-h-[58px]! px-[30px]! text-[19px]!" onClick={start}>Start practicing <span aria-hidden="true">→</span></TactileButton>
         </section>
 
-        <section aria-label="Product tour" className="min-w-0 flex-[1_1_520px] animate-rise [animation-delay:.2s]">
-          <div
-            role="tablist"
-            aria-label="Tour steps"
-            className="mb-3.5 inline-flex gap-1 rounded-full bg-white/72 p-1 shadow-soft backdrop-blur-[16px]"
-          >
+        <section aria-label="Product tour" className="min-w-0 flex-[1_1_min(520px,100%)]">
+          <div role="tablist" aria-label="Tour steps" className="mb-3.5 inline-flex gap-1 rounded-full bg-white/80 p-[5px] shadow-[0_6px_20px_rgba(28,30,84,.08)]">
             {TABS.map(([id, label]) => (
               <button
                 key={id}
@@ -157,36 +178,20 @@ export default function HomeScreen() {
                 aria-selected={tab === id}
                 aria-controls="tour-panel"
                 onClick={() => setTab(id)}
-                className={`min-h-10 cursor-pointer rounded-full border-0 px-4 text-sm font-normal transition-[color,background-color,box-shadow] duration-200 ${tab === id ? 'bg-primary text-white' : 'bg-transparent text-ink-secondary'}`}
+                className={`min-h-11 cursor-pointer rounded-full border-0 px-[22px] text-base font-normal transition-[color,background-color] duration-200 ${tab === id ? 'bg-primary text-white' : 'bg-transparent text-ink-secondary'}`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <GlassPanel
-            id="tour-panel"
-            role="tabpanel"
-            aria-labelledby={`tour-tab-${tab}`}
-            className="box-border min-h-[340px] p-6 transition-[translate,box-shadow] duration-250 ease-smooth [--glass-alpha:.78] hover:-translate-y-[3px] hover:shadow-lift"
-          >
+          <GlassPanel id="tour-panel" role="tabpanel" aria-labelledby={`tour-tab-${tab}`} className="box-border min-h-[400px] p-5 [--glass-alpha:.82] sm:p-7">
             {tab === 'practise' && <PractisePanel />}
             {tab === 'assess' && <AssessPanel />}
             {tab === 'reflect' && <ReflectPanel />}
           </GlassPanel>
         </section>
       </main>
-
-      <section className="relative mx-auto box-border max-w-[1200px] px-6 pt-2 pb-10">
-        <ol className="m-0 flex list-none flex-wrap border-t border-hairline p-0">
-          {STEPS.map(([n, title, sub]) => (
-            <li key={n} className="flex flex-[1_1_260px] flex-col gap-1 pt-5 pr-6">
-              <span className="text-[13px] text-primary tabular-nums">{n}</span>
-              <span className="text-lg">{title}</span>
-              <span className="text-[15px] text-ink-mute">{sub}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <HomeDialogs dialog={dialog} go={setDialog} start={start} onClose={() => setDialog(null)} />
     </div>
   )
 }

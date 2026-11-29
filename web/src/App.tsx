@@ -7,11 +7,9 @@ import FinishScreen from './screens/FinishScreen'
 import HomeScreen from './screens/HomeScreen'
 import Logo from './components/ui/Logo'
 import KitScreen from './screens/KitScreen'
-import LoginScreen from './screens/LoginScreen'
 import PractiseScreen from './screens/PractiseScreen'
 import BedrockTextScreen from './screens/BedrockTextScreen'
 import { readSelection } from './api/patients'
-import ProfileScreen from './screens/ProfileScreen'
 import ProgressScreen from './screens/ProgressScreen'
 
 function TeacherUnavailable() {
@@ -23,8 +21,6 @@ function PractiseRoute() { return readSelection()?.mode === 'text' ? <BedrockTex
 const SCREENS: Record<Route, () => JSX.Element> = {
   home: HomeScreen,
   assessment: AssessmentLab,
-  login: LoginScreen,
-  profile: ProfileScreen,
   choose: ChooseScreen,
   practise: PractiseRoute,
   finish: FinishScreen,
