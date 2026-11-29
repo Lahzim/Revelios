@@ -32,6 +32,37 @@ export interface FeedbackCriterion {
   actions: Feedback[]
 }
 
+export interface ComfortHistory {
+  start: number
+  end: number
+  patient_left: boolean
+  changes: { turn_id: number; before: number; after: number; reaction: string }[]
+  unrated_turns: number
+}
+
+export type PracticeSection = 'communication' | 'history' | 'closure'
+export type PracticeStatus = 'available' | 'provisional' | 'unavailable' | 'processing' | 'demo' | 'partial' | 'not_applicable'
+
+export interface PracticeScore {
+  percentage: number | null
+  status: PracticeStatus
+}
+
+export interface PracticeAttempt extends PracticeScore {
+  session_id: string
+  patient_name: string | null
+  mode?: 'voice' | 'text'
+  finished_at: string
+  has_feedback: boolean
+  sections: (PracticeScore & { id: PracticeSection })[]
+  comfort: Pick<ComfortHistory, 'start' | 'end' | 'patient_left'> | null
+}
+
+export interface PracticeProgress {
+  total: number
+  attempts: PracticeAttempt[]
+}
+
 export interface FeedbackView {
   session_id: string
   patient: { name: string | null; age: number | null }
@@ -46,6 +77,7 @@ export interface FeedbackView {
   rubric: Record<string, Card>
   sources: Record<string, Resource>
   grading: Grading
+  comfort?: ComfortHistory | null
   diagnosis_given: string
   reflection: Record<string, string>
   case_consistency?: string
@@ -75,6 +107,57 @@ export class FeedbackRequestError extends Error {
 
 export function loadAssessmentStatus(sessionId: string, token: string): Promise<ProcessingStatus> {
   return api(`/sessions/${encodeURIComponent(sessionId)}/assessment-status`, token)
+}
+
+export async function loadPracticeProgress(studentId: string, token: string): Promise<PracticeProgress> {
+  const studentPath = `/students/${encodeURIComponent(studentId)}`
+  let view: PracticeProgress
+  try {
+    view = await api<PracticeProgress>(`${studentPath}/practice-progress`, token)
+  } catch (error) {
+    if (error instanceof FeedbackRequestError && error.status === 404) return loadProgressFromSavedFeedback(studentPath, token)
+    throw error
+  }
+  if (!Number.isInteger(view.total) || !Array.isArray(view.attempts)) {
+    throw Error('The saved practice history could not be read.')
+  }
+  return view
+}
+
+function scoreStatus(status: string): PracticeStatus {
+  switch (status) {
+    case 'available': case 'provisional': case 'partial': case 'not_applicable': return status
+    default: return 'unavailable'
+  }
+}
+
+async function loadProgressFromSavedFeedback(studentPath: string, token: string): Promise<PracticeProgress> {
+  const { sessions } = await api<{ sessions: { id: string; patient_name: string | null; ended_at: string | null }[] }>(`${studentPath}/sessions`, token)
+  const completed = sessions.flatMap(({ id, patient_name, ended_at }) => ended_at
+    ? [{ session_id: id, patient_name, finished_at: ended_at.replace(' ', 'T') + (ended_at.includes('T') ? '' : 'Z') }] : [])
+    .sort((a, b) => b.finished_at.localeCompare(a.finished_at))
+  const recent = completed.slice(0, 50)
+  const attempts: PracticeAttempt[] = []
+  for (let index = 0; index < recent.length; index += 6) {
+    attempts.push(...await Promise.all(recent.slice(index, index + 6).map(async session => {
+      try {
+        const feedback = await loadFeedback(session.session_id, token)
+        const comfort = feedback.comfort
+        return {
+          ...session, has_feedback: true, status: feedback.mock ? 'demo' : scoreStatus(feedback.grading.status),
+          percentage: feedback.mock ? null : feedback.grading.percentage,
+          sections: feedback.grading.sections.flatMap(({ id, status, percentage }) => id === 'communication' || id === 'history' || id === 'closure'
+            ? [{ id, status: scoreStatus(status), percentage }] : []),
+          comfort: comfort ? { start: comfort.start, end: comfort.end, patient_left: comfort.patient_left } : null,
+        } satisfies PracticeAttempt
+      } catch (error) {
+        if (!(error instanceof FeedbackRequestError) || (error.status !== 409 && error.status !== 404)) throw error
+        const processing = error.status === 409 && (await loadAssessmentStatus(session.session_id, token)).state === 'running'
+        return { ...session, has_feedback: processing, status: processing ? 'processing' : 'unavailable', percentage: null, sections: [], comfort: null } satisfies PracticeAttempt
+      }
+    })))
+  }
+  return { total: completed.length, attempts }
 }
 
 async function api<T>(path: string, token: string, body?: AssessmentSubmission): Promise<T> {

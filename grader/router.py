@@ -15,6 +15,7 @@ from engine.router import authorize_session, authorize_student
 from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
 from grader.lab import router as lab_router
+from grader.scoring import summarize
 from grader.status import processing_status
 
 _session_locks = [Lock() for _ in range(64)]
@@ -115,6 +116,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                 coverage_status="partial_uncertain" if unlocks else "unavailable",
                 transcript_complete=False if incomplete else snapshot.get("transcript_complete"),
                 voice_cleanup=session.get("voice_cleanup", cleanup) if session is not None else cleanup,
+                comfort=store.get_comfort_history(session_id, record.get("comfort_start")),
                 stub=snapshot["mock"],
                 feedback=(
                     "Demo session. No measured scores."
@@ -157,6 +159,37 @@ def progress(student_id: str, request: Request) -> dict:
             entry.update(status=report["status"], mock=report["mock"], covered=None)
         history.append(entry)
     return {"student_id": student_id, "sessions": len(reports), "history": history}
+
+
+@router.get("/students/{student_id}/practice-progress")
+def practice_progress(student_id: str, request: Request) -> dict:
+    authorize_student(request, student_id)
+    total, rows = store.get_practice_attempts(student_id, limit=50)
+    return {"student_id": student_id, "total": total, "attempts": [_practice_attempt(row) for row in rows]}
+
+
+def _practice_attempt(row: dict) -> dict:
+    snapshot, report = row["snapshot"], row["report"]
+    processing = bool(row["processing"] and report is None)
+    demo = bool((snapshot or {}).get("mock") or (report or {}).get("mock") or (report or {}).get("stub"))
+    grading = None
+    if snapshot is not None and row["ended_at"] and not processing and not demo:
+        grading = summarize(snapshot, report if report is not None else _interrupted_feedback(snapshot), practice_grade=True)
+    status = ("processing" if processing else "demo" if demo else
+              grading["status"] if grading is not None else "unavailable")
+    comfort = None
+    if row["comfort_start"] is not None:
+        end = row["comfort_end"] if row["comfort_end"] is not None else row["comfort_start"]
+        comfort = {"start": row["comfort_start"], "end": end, "patient_left": end == 1}
+    return {
+        "session_id": row["id"], "patient_name": row["patient_name"], "mode": row["mode"],
+        "finished_at": row["finished_at"],
+        "has_feedback": bool(snapshot is not None and row["ended_at"]), "status": status,
+        "percentage": grading["percentage"] if grading else None,
+        "sections": [{key: section[key] for key in ("id", "percentage", "status")}
+                     for section in grading["sections"]] if grading else [],
+        "comfort": comfort,
+    }
 
 
 def _completed(session_id: str, request: Request) -> tuple[dict, dict]:
@@ -210,6 +243,7 @@ def session_debrief(session_id: str, request: Request) -> dict:
     return _student_report({
         **debrief(snapshot, report, practice_grade=True),
         "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
+        "comfort": store.get_comfort_history(session_id, record.get("comfort_start")),
         "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
     })
 

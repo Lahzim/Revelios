@@ -11,6 +11,7 @@ import PractiseScreen from './screens/PractiseScreen'
 import BedrockTextScreen from './screens/BedrockTextScreen'
 import { readSelection } from './api/patients'
 import ProfileScreen from './screens/ProfileScreen'
+import ProgressScreen from './screens/ProgressScreen'
 
 function TeacherUnavailable() {
   return <main className="p-8"><h1>Teacher tools are not available yet</h1><p>Teacher sign-in and patient creation are not configured.</p><button onClick={() => navigate('home')}>Return home</button></main>
@@ -27,6 +28,7 @@ const SCREENS: Record<Route, () => JSX.Element> = {
   practise: PractiseRoute,
   finish: FinishScreen,
   feedback: FeedbackScreen,
+  progress: ProgressScreen,
   supervisor: TeacherUnavailable,
   create: TeacherUnavailable,
   kit: KitScreen,

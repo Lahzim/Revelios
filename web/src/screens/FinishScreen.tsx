@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { navigate } from '../app/router'
+import { openInterviewFeedback } from '../app/router'
 import { readSelection } from '../api/patients'
 import { FeedbackRequestError, loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
 import type { ProcessingStatus } from '../api/feedback'
@@ -9,16 +9,9 @@ import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 
-type Pending = { sessionId: string; patientName?: string; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
+type Pending = { sessionId: string; patientName?: string; patientLeft?: boolean; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
 function readPending(): Pending | null {
   try { const p = JSON.parse(sessionStorage.getItem('medlearn-assessment-session') || 'null') as Pending | null; return p?.sessionId ? p : null } catch { return null }
-}
-
-function openFeedback(sessionId: string) {
-  const url = new URL(window.location.href)
-  url.searchParams.set('session', sessionId)
-  history.replaceState(null, '', url)
-  navigate('feedback')
 }
 
 export default function FinishScreen() {
@@ -58,9 +51,9 @@ export default function FinishScreen() {
       const report = await submitAssessment(pending.sessionId, body, readSelection()?.accessToken || '')
       sessionStorage.setItem('medlearn-assessment-report', JSON.stringify({ sessionId: pending.sessionId, patientName: pending.patientName, report }))
       sessionStorage.removeItem('medlearn-assessment-session')
-      openFeedback(pending.sessionId)
+      openInterviewFeedback(pending.sessionId)
     } catch (e) {
-      if (requestStarted && e instanceof FeedbackRequestError && e.status === 503) openFeedback(pending.sessionId)
+      if (requestStarted && e instanceof FeedbackRequestError && e.status === 503) openInterviewFeedback(pending.sessionId)
       else setError(`Could not finish the assessment: ${e instanceof Error ? e.message : 'Unknown error'}. You can retry.`)
     }
     finally { setSubmitting(false) }
@@ -72,6 +65,7 @@ export default function FinishScreen() {
     <MeshBackground {...MESH.finish} />
     <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5"><span className="text-xl font-medium">Revelios</span><span className="text-sm text-ink-secondary">{pending.patientName || 'Patient'} · {phase === 'diagnosis' ? 'Diagnosis' : 'Reflection'}</span></header>
     <main className="relative mx-auto flex max-w-[1040px] flex-col gap-4 px-6 py-10">
+      {pending.patientLeft && <p role="status" className="rounded-card bg-white/80 p-4">The patient ended the interview. You can still submit your assessment.</p>}
       {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}

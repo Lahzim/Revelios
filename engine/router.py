@@ -27,6 +27,7 @@ class CreateSessionIn(BaseModel):  # PROVISIONAL
     case_id: str = "chest_pain_01"
     persona_id: str = "klaus_downplayer"
     mode: str = "voice"  # voice | text | eval
+    track_comfort: bool = False
 
 
 class CreateSessionOut(BaseModel):  # PROVISIONAL
@@ -63,6 +64,10 @@ class TextIn(BaseModel):  # PROVISIONAL
 
 class TranscriptFragmentIn(TextIn):
     role: Literal["student", "patient"]
+
+
+class StudentTurnIn(TextIn):
+    vocal_delivery: Literal["warm", "dismissive"] | None = None
 
 
 def _require(session_id: str) -> None:
@@ -110,7 +115,8 @@ def authorize_session(request: Request, session_id: str) -> dict:
 def create_session(body: CreateSessionIn, request: Request) -> CreateSessionOut:
     authorize_student(request, body.student_id)
     try:
-        s = core.create_session(body.student_id, body.case_id, body.persona_id, body.mode)
+        s = core.create_session(body.student_id, body.case_id, body.persona_id, body.mode,
+                                track_comfort=body.track_comfort)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     # Keep the provisional field for compatibility, but never send hidden case facts to the learner.
@@ -129,15 +135,17 @@ def recall(session_id: str, body: RecallIn, request: Request) -> dict:
 
 
 @router.post("/sessions/{session_id}/turn")
-def student_turn(session_id: str, body: TextIn, request: Request) -> dict:
-    """Voice mode: P1 forwards the student's transcript here (trust rating happens here later)."""
+def student_turn(session_id: str, body: StudentTurnIn, request: Request) -> dict:
+    """Save the student's transcript and return the current patient delivery direction."""
     authorize_session(request, session_id)
     _require(session_id)
     try:
-        core.record_student(session_id, body.text, body.turn_idx, **body.metadata())
+        state = core.record_student(session_id, body.text, body.turn_idx,
+                                    vocal_delivery=body.vocal_delivery if body.source == "voice" else None,
+                                    **body.metadata())
     except (ValueError, core.SessionClosedError) as exc:
         raise HTTPException(409, str(exc)) from exc
-    return {"ok": True}
+    return {"ok": True, **state}
 
 
 @router.post("/sessions/{session_id}/patient_turn")

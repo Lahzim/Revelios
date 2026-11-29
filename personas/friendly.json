@@ -6,6 +6,7 @@
   },
   "version": 4,
   "label": "Friendly and sociable",
+  "comfort": {"start": 7, "distress": "angry"},
   "description": "An approachable, warm person who enjoys friendly conversation and wants to cooperate with the appointment.",
   "axes": {
     "personality": "friendly, open and good-natured; not constantly joking or performing for the student",
