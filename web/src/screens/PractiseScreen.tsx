@@ -9,6 +9,10 @@ import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import type { TranscriptLine } from '../types'
 
+// Pitch demo case: Robert Hayes (patient_04) has a visible bruise on his left cheekbone. His case
+// must explain it (fact 'visible_bruise', P2), otherwise the patient would have to improvise.
+const BRUISED_PATIENT = 'patient_04'
+
 // Reuse the existing voice client inside a same-origin frame. Its established lifecycle,
 // transcript outbox, recovery and session cleanup remain the source of truth.
 export default function PractiseScreen() {
@@ -116,7 +120,7 @@ export default function PractiseScreen() {
           <div className="relative size-[200px] overflow-hidden rounded-full border border-white/90 bg-[linear-gradient(135deg,#ffffff,#e9e6ff)]">
             {/* 3D patient (web/src/avatar, owner p5-avatar). Age from the patient list; all four patients are
                 men, the case file has no sex field yet. */}
-            <Avatar className="absolute inset-0" patient={{ age: Number(patient.sub) || null, sex: 'M' }} persona={patient.id} stream={voiceStream} />
+            <Avatar className="absolute inset-0" patient={{ age: Number(patient.sub) || null, sex: 'M' }} persona={patient.id} stream={voiceStream} bruise={patient.id === BRUISED_PATIENT} />
           </div>
           {last && <p aria-live="polite" className="glass m-0 max-w-[600px] rounded-panel px-6 py-4 text-xl">{`${last.role === 'patient' ? patient.name : 'You'}: ${last.text}`}</p>}
           <p role="status" className="m-0 text-sm text-ink-secondary">{status}</p>

@@ -537,8 +537,33 @@ export class AvatarEngine {
     this.camera.updateProjectionMatrix()
   }
 
+
+  // ---- Visible sign: a few-days-old bruise on the cheekbone (one demo case) -----------------------
+  // Painted into a copy of the skin texture, so it follows skinning and every expression and costs
+  // nothing per frame. Placement is found on the model itself (below the patient's left eye), so it
+  // works for all six models. setBruise(false) restores the original texture.
+  private bruise: { mat: THREE.Material & { map: THREE.Texture | null }; original: THREE.Texture; tex: THREE.Texture } | null = null
+
+  setBruise(on: boolean): void {
+    if (this.disposed || on === !!this.bruise) return
+    if (!on) {
+      const b = this.bruise!
+      b.mat.map = b.original
+      b.mat.needsUpdate = true
+      b.tex.dispose()
+      this.bruise = null
+      return
+    }
+    try {
+      this.bruise = paintBruise(this.vrm)
+    } catch (err) {
+      console.warn('[avatar] bruise not painted:', err)
+    }
+  }
+
   dispose(): void {
     if (this.disposed) return
+    if (this.bruise) this.setBruise(false)
     this.detachStream()
     this.disposed = true
     this.onSpeaking = null
@@ -675,4 +700,98 @@ function smoothDamp(current: number, target: number, velocity: number, smoothTim
   const temp = (velocity + omega * change) * dt
   const v = (velocity - omega * temp) * exp
   return [target + (change + temp) * exp, v]
+}
+
+function paintBruise(vrm: VRM) {
+  vrm.scene.updateMatrixWorld(true)
+  let body: THREE.SkinnedMesh | null = null
+  vrm.scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh
+    const mat = m.material as THREE.MeshStandardMaterial | undefined
+    if (!body && m.isMesh && /body/i.test(m.name) && mat && !Array.isArray(mat) && mat.map) body = m
+  })
+  if (!body) throw new Error('no skin mesh')
+  const mesh = body as THREE.SkinnedMesh
+  const mat = mesh.material as THREE.Material & { map: THREE.Texture | null }
+  const original = mat.map!
+  const img = original.image as CanvasImageSource & { width: number; height: number }
+
+  // Target: on the cheekbone, below and slightly outside the patient's left eye.
+  const eye = vrm.humanoid.getNormalizedBoneNode('leftEye') ?? vrm.humanoid.getNormalizedBoneNode('head')
+  if (!eye) throw new Error('no eye/head bone')
+  const e = eye.getWorldPosition(new THREE.Vector3())
+  const head = vrm.humanoid.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
+  const out = Math.sign(e.x - head.x) || 1 // away from the nose, towards the ear
+  const target = new THREE.Vector3(e.x + out * 0.016, e.y - 0.024, e.z)
+
+  const geo = mesh.geometry
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute
+  const n = geo.getAttribute('position').count
+  const p = new THREE.Vector3()
+  const world: THREE.Vector3[] = new Array(n)
+  let best = -1
+  let bestZ = -Infinity
+  for (let i = 0; i < n; i++) {
+    mesh.getVertexPosition(i, p)
+    const w = mesh.localToWorld(p.clone())
+    world[i] = w
+    if (Math.abs(w.x - target.x) < 0.012 && Math.abs(w.y - target.y) < 0.012 && w.z > bestZ) {
+      bestZ = w.z
+      best = i
+    }
+  }
+  if (best < 0) throw new Error('cheek not found')
+  const c = world[best]
+  const cu = uv.getX(best)
+  const cv = uv.getY(best)
+  // texture pixels per metre around the cheek (median over nearby vertices)
+  const ratios: number[] = []
+  for (let i = 0; i < n; i++) {
+    const d = world[i].distanceTo(c)
+    if (d > 0.005 && d < 0.03 && world[i].z > c.z - 0.02) {
+      ratios.push(Math.hypot(uv.getX(i) - cu, uv.getY(i) - cv) / d)
+    }
+  }
+  if (ratios.length < 3) throw new Error('too few neighbours')
+  ratios.sort((a, b) => a - b)
+  const uvPerMetre = ratios[Math.floor(ratios.length / 2)]
+
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width
+  canvas.height = img.height
+  const g = canvas.getContext('2d')!
+  g.drawImage(img, 0, 0)
+  const x = cu * canvas.width
+  const y = cv * canvas.height // glTF textures are not flipped: uv (0,0) = top-left
+  const r = 0.02 * uvPerMetre * canvas.width // ~2 cm radius on the face
+  const blot = (dx: number, dy: number, rx: number, ry: number, stops: [number, string][]) => {
+    g.save()
+    g.translate(x + dx * r, y + dy * r)
+    g.scale(rx, ry)
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, r)
+    for (const [o, col] of stops) grad.addColorStop(o, col)
+    g.fillStyle = grad
+    g.beginPath()
+    g.arc(0, 0, r, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+  }
+  g.globalCompositeOperation = 'multiply'
+  // yellow-green rim (healing edge), then purple body, then a darker blue-violet core
+  blot(0, 0, 1.35, 1.0, [[0, 'rgba(205,190,120,0.55)'], [0.7, 'rgba(215,205,150,0.35)'], [1, 'rgba(255,255,255,0)']])
+  blot(-0.05, 0.02, 1.05, 0.78, [[0, 'rgba(120,70,125,0.75)'], [0.6, 'rgba(150,95,140,0.45)'], [1, 'rgba(255,255,255,0)']])
+  blot(0.12, -0.05, 0.55, 0.42, [[0, 'rgba(75,50,105,0.65)'], [1, 'rgba(255,255,255,0)']])
+  blot(-0.35, 0.12, 0.35, 0.3, [[0, 'rgba(95,60,115,0.5)'], [1, 'rgba(255,255,255,0)']])
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.flipY = original.flipY
+  tex.colorSpace = original.colorSpace
+  tex.wrapS = original.wrapS
+  tex.wrapT = original.wrapT
+  tex.channel = original.channel
+  tex.anisotropy = original.anisotropy
+  tex.needsUpdate = true
+  mat.map = tex
+  mat.needsUpdate = true
+  return { mat, original, tex }
 }

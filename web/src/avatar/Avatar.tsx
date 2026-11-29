@@ -35,6 +35,8 @@ export interface AvatarProps {
   stream?: MediaStream | null
   /** P1 audioLevel 0–1. Used for the mouth when no stream is given, and by the 2D face. */
   audioLevel?: number
+  /** Demo case only: a few-days-old bruise on the cheekbone (3D view). The case must explain it. */
+  bruise?: boolean
   /** "auto" (default): 3D, with the 2D face only if 3D can't run. "2d" forces the 2D face. */
   mode?: 'auto' | '2d'
   className?: string
@@ -52,7 +54,7 @@ function hasWebGL(): boolean {
   }
 }
 
-export function Avatar({ patient, persona, mood, moodIntensity: intensityProp, stream, audioLevel = 0, mode = 'auto', className, onStatus, onSpeakingChange }: AvatarProps) {
+export function Avatar({ patient, persona, mood, moodIntensity: intensityProp, stream, audioLevel = 0, bruise = false, mode = 'auto', className, onStatus, onSpeakingChange }: AvatarProps) {
   const p = getPersona(persona)
   const sex = normSex(patient?.sex) ?? p.defaultSex
   const band = ageBand(patient?.age)
@@ -138,6 +140,10 @@ export function Avatar({ patient, persona, mood, moodIntensity: intensityProp, s
   useEffect(() => {
     if (status === '3d') engineRef.current?.setAudioLevel(audioLevel)
   }, [audioLevel, status])
+
+  useEffect(() => {
+    if (status === '3d') engineRef.current?.setBruise(bruise)
+  }, [bruise, status])
 
   return (
     <div className={`relative h-full w-full overflow-hidden ${className ?? ''}`} data-avatar-status={status} data-avatar-speaking={speaking} data-avatar-model={key}>
