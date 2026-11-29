@@ -64,7 +64,7 @@ class CompletionRecovery(unittest.TestCase):
         stack.enter_context(patch.object(store, "_conn", connection))
         stack.enter_context(patch.dict("os.environ", MOCK="0"))
         stack.enter_context(patch.object(llm, "text_model", return_value=("openai", "gpt-4o-mini")))
-        self.client = stack.enter_context(TestClient(app))
+        self.client = stack.enter_context(TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)))
         raw = station()
         raw.pop("release")
         self.preview = self.client.post("/assessment-lab/preview", json={"snapshot": raw, "profile": "general"}).json()

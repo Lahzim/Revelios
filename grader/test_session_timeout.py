@@ -16,7 +16,7 @@ class SessionTimeout(unittest.TestCase):
         connection.row_factory = sqlite3.Row
         self.addCleanup(connection.close)
         with patch.object(store, "_conn", connection), patch.dict("os.environ", MOCK="1"), \
-             TestClient(app) as client:
+             TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)) as client:
             session_id = client.post("/sessions", json={"mode": "text"}).json()["session_id"]
             timeout = {"status": "unable_to_assess", "mock": False, "reason_codes": ["provider_timeout"],
                        "criteria": {}, "strengths": [], "actions": []}

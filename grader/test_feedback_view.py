@@ -86,7 +86,9 @@ class FeedbackIntegration(unittest.TestCase):
         with patch.object(llm, "complete_json", side_effect=AssertionError("Reading feedback must not regrade")):
             view = self.client.get(f"/sessions/{self.sid}/debrief").json()
             self.assertEqual(self.client.post(f"/sessions/{self.sid}/end", json=body).status_code, 200)
-        self.assertEqual(view["patient"], {"name": "James Carter", "age": 61})
+        # The patient comes from the persona (personas/anxious.json, now Sarah Carter 40; was James Carter 61).
+        identity = self.persona["identity"]
+        self.assertEqual(view["patient"], {"name": identity["name"], "age": identity["age"]})
         self.assertEqual(view["transcript"], snapshot["turns"])
         self.assertEqual(view["diagnosis_given"], body["diagnosis"])
         self.assertEqual(view["reflection"], body["reflection"])
