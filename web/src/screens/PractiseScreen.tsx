@@ -22,8 +22,8 @@ const BRUISED_PATIENT = new URLSearchParams(window.location.search).get('demo') 
 
 // The voice client's own twenty-minute cutoff submits an empty diagnosis and never opens Finish, so End is
 // pressed before it. Seconds since the call connected.
-const WARN_AT = 1160
-const END_AT = 1190
+const END_AT = 20 * 60 - 10
+const WARN_AT = END_AT - 30
 
 const CALM_ERROR = 'Voice isn’t available right now. Please try again.'
 const clockText = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
