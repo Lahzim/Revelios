@@ -106,7 +106,10 @@ export default function FeedbackScreen() {
     <div className="feedback-assessment">
       <header className="feedback-header">
         <span className="feedback-wordmark">Revelios</span>
-        <Button variant="secondary" className="feedback-new-patient" to="choose">Choose another patient <span aria-hidden="true">↗</span></Button>
+        <nav aria-label="Practice" className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" className="feedback-new-patient" to="progress">My progress</Button>
+          <Button variant="secondary" className="feedback-new-patient" to="choose">Choose another patient <span aria-hidden="true">↗</span></Button>
+        </nav>
       </header>
       <div className="feedback-heading">
         <div><h1>Interview feedback</h1><p>{view ? `${patient}${view.patient.age == null ? '' : ` · ${view.patient.age} years`}` : 'Feedback from your saved interview'}</p></div>

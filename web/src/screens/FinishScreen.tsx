@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { navigate } from '../app/router'
+import { openInterviewFeedback } from '../app/router'
 import { readSelection } from '../api/patients'
 import { FeedbackRequestError, loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
 import type { ProcessingStatus } from '../api/feedback'
@@ -12,13 +12,6 @@ import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 type Pending = { sessionId: string; patientName?: string; patientLeft?: boolean; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
 function readPending(): Pending | null {
   try { const p = JSON.parse(sessionStorage.getItem('medlearn-assessment-session') || 'null') as Pending | null; return p?.sessionId ? p : null } catch { return null }
-}
-
-function openFeedback(sessionId: string) {
-  const url = new URL(window.location.href)
-  url.searchParams.set('session', sessionId)
-  history.replaceState(null, '', url)
-  navigate('feedback')
 }
 
 export default function FinishScreen() {
@@ -58,9 +51,9 @@ export default function FinishScreen() {
       const report = await submitAssessment(pending.sessionId, body, readSelection()?.accessToken || '')
       sessionStorage.setItem('medlearn-assessment-report', JSON.stringify({ sessionId: pending.sessionId, patientName: pending.patientName, report }))
       sessionStorage.removeItem('medlearn-assessment-session')
-      openFeedback(pending.sessionId)
+      openInterviewFeedback(pending.sessionId)
     } catch (e) {
-      if (requestStarted && e instanceof FeedbackRequestError && e.status === 503) openFeedback(pending.sessionId)
+      if (requestStarted && e instanceof FeedbackRequestError && e.status === 503) openInterviewFeedback(pending.sessionId)
       else setError(`Could not finish the assessment: ${e instanceof Error ? e.message : 'Unknown error'}. You can retry.`)
     }
     finally { setSubmitting(false) }

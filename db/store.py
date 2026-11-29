@@ -314,6 +314,33 @@ def get_student_reports(student_id: str) -> list[dict]:
     return [_report_view(r) for r in rows]
 
 
+def get_practice_attempts(student_id: str, *, limit: int) -> tuple[int, list[dict]]:
+    rows = _query(
+        """
+        SELECT s.id, s.patient_name, s.mode, s.ended_at, s.assessment_stale, s.comfort_start,
+               COALESCE(s.ended_at, r.t, s.started_at) AS finished_at,
+               (SELECT e.after FROM comfort_events e WHERE e.session_id = s.id ORDER BY e.rowid DESC LIMIT 1) AS comfort_end,
+               a.snapshot, r.json, COALESCE(l.expires_at > ?, 0) AS processing,
+               COUNT(*) OVER () AS total
+        FROM sessions s
+        LEFT JOIN assessment_inputs a ON a.session_id = s.id
+        LEFT JOIN reports r ON r.session_id = s.id
+        LEFT JOIN assessment_leases l ON l.session_id = s.id
+        WHERE s.student_id = ? AND s.mode IN ('voice', 'text')
+          AND (a.session_id IS NOT NULL OR r.session_id IS NOT NULL)
+        ORDER BY finished_at DESC, s.started_at DESC, s.id DESC
+        LIMIT ?
+        """,
+        (time.time(), student_id, limit),
+    )
+    total = rows[0]["total"] if rows else 0
+    for row in rows:
+        row["report"] = _report_view(row) if row["json"] is not None else None
+        raw_snapshot = row["snapshot"]
+        row["snapshot"] = json.loads(raw_snapshot) if raw_snapshot is not None else None
+    return total, rows
+
+
 def usage_summary() -> list[dict]:
     """Token use per provider/model/purpose: check this to watch the key budget."""
     return _query(
