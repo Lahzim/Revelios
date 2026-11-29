@@ -9,9 +9,9 @@ import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import type { TranscriptLine } from '../types'
 
-// Pitch demo case: David Miller (patient_01, 60, reserved downplayer) has a visible bruise on his left
-// cheekbone. His case must explain it (P2 facts), otherwise the patient would have to improvise.
-const BRUISED_PATIENT = 'patient_01'
+// Pitch demo case: Robert Hayes (patient_04, 17) has a visible bruise on his left cheekbone from a fall
+// while playing football. His case must explain it (P2 facts), otherwise the patient would improvise.
+const BRUISED_PATIENT = 'patient_04'
 
 // Reuse the existing voice client inside a same-origin frame. Its established lifecycle,
 // transcript outbox, recovery and session cleanup remain the source of truth.
