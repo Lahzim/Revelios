@@ -12,6 +12,9 @@ def processing_status(snapshot, report, completed=(), *, active=False, grading=N
         result.update(state="completed", terminal=True, reason_codes=reasons)
         if report.get("mock"):
             return {**result, "title": "Demonstration complete", "message": "No measured grades are supplied in demonstration mode."}
+        if "provider_request_rejected" in reasons:
+            return {**result, "title": "Assessment request rejected",
+                    "message": "The assessment service rejected the request before it produced reviewed scores. You can retry the saved interview."}
         if grading and grading.get("status") == "provisional":
             return {**result, "title": "Provisional practice grade", "message": grading["reason"]}
         if "review_flagged" in reasons:

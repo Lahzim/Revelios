@@ -54,7 +54,7 @@ def create_session(student_id: str, case_id: str, persona_id: str, mode: str, *,
                "case": case, "persona": persona, "voice": voice,
                "lock": threading.RLock(), "closed": False, "call_id": None}
     if track_comfort:
-        session.update(comfort=comfort_profile["start"], distress_style=comfort_profile["distress"])
+        session["comfort"] = comfort_profile["start"]
     identity = case.get("identity", {})
     store.start_session(sid, student_id, case_id, persona_id, mode,
                         identity.get("name"), identity.get("age"), persona.get("label"),
@@ -86,24 +86,13 @@ def cleanup_call(session: dict) -> str:
 
 def patient_instructions(session_id: str) -> str:
     session = get_session(session_id)
-    instructions = engine.instructions(session["persona"], session["case"])
-    state = comfort_state(session)
-    if state:
-        instructions += ("\nUse the latest system delivery direction for tone. Stay in your persona and react naturally "
-                         "to the student's wording and audible delivery in context. Keep all case facts and disclosure "
-                         "rules. Do not say stage directions or mention your comfort level. If the latest direction "
-                         "says you are leaving, say the farewell instead of answering. Current delivery direction: "
-                         + state["delivery_direction"])
-    return instructions
+    return engine.instructions(session["persona"], session["case"])
 
 
-def comfort_state(session: dict) -> dict:
-    if "comfort" not in session:
-        return {}
-    value = session["comfort"]
-    return {"comfort": value, "patient_left": value == comfort.DEPARTURE,
-            "delivery_direction": comfort.direction(value, session["distress_style"],
-                                                     change=session.get("comfort_change", 0))}
+def is_departure_reply(text: str) -> bool:
+    # Speech transcription may vary spacing, casing, or the apostrophe.
+    spoken = " ".join(text.split()).casefold().replace("’", "'").rstrip(".")
+    return spoken == engine.DEPARTURE_FAREWELL.casefold().rstrip(".")
 
 
 def recall(session_id: str, topic: str) -> dict:
@@ -132,29 +121,36 @@ def record_student(session_id: str, text: str, turn_idx: int | None = None, *,
         if idx is not None:
             session["turn_idx"] = max(session["turn_idx"], idx)
         turn_id = store.log_turn(session_id, idx, "student", text, **metadata)
-        value = session.get("comfort")
-        if (value is not None and value > comfort.DEPARTURE and not session.get("voice_stopped")
-                and idx is not None and metadata.get("delivery_status") == "final" and text.strip()
-                and store.comfort_for_turn(session_id, turn_id) is None):
-            recent = [turn for turn in store.get_turns(session_id) if turn["id"] < turn_id][-4:]
-            reaction = comfort.rate(value, session["persona"], recent, text, session_id,
-                                    vocal_delivery=vocal_delivery if session["mode"] == "voice" else None)
-            updated = comfort.next_value(value, reaction)
-            store.log_comfort(session_id, turn_id, value, updated, reaction)
-            session.update(comfort=updated, comfort_change=updated - value)
-        state = comfort_state(session)
+        score = None
+        if ("comfort" in session and idx is not None and metadata.get("delivery_status") == "final" and text.strip()):
+            saved = store.comfort_for_turn(session_id, turn_id)
+            if saved is not None:
+                score = saved["after"]
+            elif not session.get("voice_stopped"):
+                value = session["comfort"]
+                recent = [turn for turn in store.get_turns(session_id) if turn["id"] < turn_id][-4:]
+                reaction = comfort.rate(value, session["persona"], recent, text, session_id,
+                                        vocal_delivery=vocal_delivery if session["mode"] == "voice" else None)
+                score = comfort.next_value(value, reaction)
+                store.log_comfort(session_id, turn_id, value, score, reaction)
+                session["comfort"] = score
     emit(session_id, {"type": "transcript", "role": "student", "text": text})
-    return state
+    return {"comfort": score} if score is not None else {}
 
 
-def record_patient(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> None:
+def record_patient(session_id: str, text: str, turn_idx: int | None = None, **metadata: Any) -> bool:
     session = get_session(session_id)
     with session["lock"]:
         if session["closed"]:
             raise SessionClosedError("session is closed; use transcript recovery for unsaved records")
         idx = None if metadata.get("association_status") == "unmatched" else (turn_idx if turn_idx is not None else session["turn_idx"])
-        store.log_turn(session_id, idx, "patient", text, **metadata)
+        departing = (idx is not None and metadata.get("delivery_status") in {"final", "generated_unverified"}
+                     and is_departure_reply(text))
+        store.log_turn(session_id, idx, "patient", text, patient_left=departing, **metadata)
+        if departing:
+            session["patient_left"] = True
     emit(session_id, {"type": "transcript", "role": "patient", "text": text})
+    return departing
 
 
 def text_turn(session_id: str, student_text: str, event_id: str | None = None) -> dict:
@@ -169,9 +165,11 @@ def text_turn(session_id: str, student_text: str, event_id: str | None = None) -
             raise ValueError("event_id already belongs to a different message")
         previous_reply = store.get_turn_by_event_id(session_id, reply_id) if reply_id else None
         if previous_reply:
+            saved_score = store.comfort_for_turn(session_id, existing["id"]) if existing and "comfort" in session else None
             return {"patient_text": previous_reply["text"], "unlocked": None, "stage": "none", "trust": session["trust"],
-                    "turn_idx": previous_reply["idx"], **comfort_state(session)}
-        if session.get("comfort") == comfort.DEPARTURE and not existing:
+                    "turn_idx": previous_reply["idx"], "patient_left": is_departure_reply(previous_reply["text"]),
+                    **({"comfort": saved_score["after"]} if saved_score is not None else {})}
+        if session.get("patient_left"):
             raise SessionClosedError("The patient has left this interview.")
         if existing and any(turn["id"] > existing["id"] for turn in store.get_turns(session_id)):
             raise ValueError("Cannot retry an earlier question after later turns; submit it as a new question")
@@ -182,18 +180,16 @@ def text_turn(session_id: str, student_text: str, event_id: str | None = None) -
             # The transcript may have committed before the comfort write failed.
             record_student(session_id, student_text, existing["idx"], source="typed", delivery_status="final",
                            association_status="matched", event_id=event_id)
-        state = comfort_state(session)
-        if state.get("patient_left"):
-            answer = comfort.FAREWELL
-        else:
-            messages = [{"role": "system", "content": patient_instructions(session_id)}]
-            messages.extend({"role": "user" if turn["role"] == "student" else "assistant", "content": turn["text"]}
-                            for turn in store.get_turns(session_id))
-            answer = llm.complete(messages, purpose="patient", session_id=session_id)
+        messages = [{"role": "system", "content": patient_instructions(session_id)}]
+        messages.extend({"role": "user" if turn["role"] == "student" else "assistant", "content": turn["text"]}
+                        for turn in store.get_turns(session_id))
+        answer = llm.complete(messages, purpose="patient", session_id=session_id)
         turn_idx = existing["idx"] if existing else session["turn_idx"]
-        record_patient(session_id, answer, turn_idx=turn_idx, source="typed", delivery_status="final", association_status="matched", event_id=reply_id)
+        departing = record_patient(session_id, answer, turn_idx=turn_idx, source="typed", delivery_status="final",
+                                   association_status="matched", event_id=reply_id)
         return {"patient_text": answer, "unlocked": None, "stage": "none", "trust": session["trust"],
-                "turn_idx": turn_idx, **state}
+                "turn_idx": turn_idx, "patient_left": departing,
+                **({"comfort": session["comfort"]} if "comfort" in session else {})}
 
 
 def subscribe(session_id: str) -> asyncio.Queue:

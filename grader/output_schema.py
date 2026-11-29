@@ -2,11 +2,40 @@
 
 from copy import deepcopy
 
-from grader.evidence import INQUIRY_CRITERIA, OMISSION_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
+from grader.evidence import INQUIRY_CRITERIA, OMISSION_CRITERIA, REVIEW_OMISSION_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
 
 
 def closed(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+
+
+def supports_strict_output(schema: dict) -> bool:
+    """Check the object unions used by the bound-citation and review schemas."""
+    definitions = schema.get("$defs", {})
+
+    def compatible(node):
+        if isinstance(node, list):
+            return all(compatible(child) for child in node)
+        if not isinstance(node, dict):
+            return True
+        if node.get("enum") == []:
+            return False
+        if "anyOf" in node:
+            # Strict generation cannot disambiguate object alternatives with the
+            # same first field, such as citations for two different turns.
+            if node.get("type") == "object":
+                return False
+            first_keys = []
+            for option in node["anyOf"]:
+                if "$ref" in option:
+                    option = definitions.get(option["$ref"].rsplit("/", 1)[-1], option)
+                if option.get("type") == "object":
+                    first_keys.append(next(iter(option.get("properties", {})), None))
+            if len(first_keys) != len(set(first_keys)):
+                return False
+        return all(compatible(value) for value in node.values())
+
+    return compatible(schema)
 
 
 def quotation_choices(text: str, limit: int = 120) -> list[str]:
@@ -203,11 +232,10 @@ def output_schema(
                         "rationale": {"type": "string", "minLength": 1, "maxLength": 160},
                         "correction": value,
                     })
-                    decision_type = "AcceptedCriterionDecision" if current_scope and release.criteria[key].allow_na else "CriterionDecision"
                     decisions[key] = {"anyOf": [
-                        {"$ref": "#/$defs/" + decision_type}, {"$ref": "#/$defs/" + name},
+                        {"$ref": "#/$defs/CriterionDecision"}, {"$ref": "#/$defs/" + name},
                     ]}
-                    if explicit_omissions and observable_complete and key in OMISSION_CRITERIA and key not in compromised:
+                    if explicit_omissions and observable_complete and key in REVIEW_OMISSION_CRITERIA and key not in compromised:
                         decisions[key]["anyOf"].append({"$ref": "#/$defs/OmittedCriterionDecision"})
                 result["properties"]["criterion_reviews"] = closed(decisions)
             else:

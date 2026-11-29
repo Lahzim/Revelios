@@ -32,7 +32,8 @@ def init_db() -> None:
         # Existing databases are upgraded in place; legacy values remain unknown.
         additions = {
             "sessions": {"patient_name": "TEXT", "patient_age": "INTEGER", "persona_label": "TEXT",
-                         "assessment_stale": "INTEGER NOT NULL DEFAULT 0", "comfort_start": "INTEGER"},
+                         "assessment_stale": "INTEGER NOT NULL DEFAULT 0", "comfort_start": "INTEGER",
+                         "patient_left": "INTEGER NOT NULL DEFAULT 0"},
             "turns": {"occurred_at": "TEXT", "recorded_at": "TEXT", "source": "TEXT",
                       "delivery_status": "TEXT", "association_status": "TEXT", "event_id": "TEXT"},
         }
@@ -77,7 +78,7 @@ def end_session(session_id: str) -> None:
 def log_turn(session_id: str, idx: int | None, role: str, text: str, *, occurred_at: str | None = None,
              source: str | None = None, delivery_status: str | None = None,
              association_status: str | None = None, event_id: str | None = None,
-             recovered: bool = False) -> int:
+             recovered: bool = False, patient_left: bool = False) -> int:
     with _lock:
         changed = False
         previous = _db().execute("SELECT * FROM turns WHERE session_id = ? AND event_id = ?", (session_id, event_id)).fetchone() if event_id else None
@@ -106,6 +107,8 @@ def log_turn(session_id: str, idx: int | None, role: str, text: str, *, occurred
         if recovered and changed:
             _db().execute("UPDATE sessions SET assessment_stale = 1 WHERE id = ? AND EXISTS "
                           "(SELECT 1 FROM assessment_inputs WHERE session_id = ?)", (session_id, session_id))
+        if patient_left:
+            _db().execute("UPDATE sessions SET patient_left = 1 WHERE id = ?", (session_id,))
         _db().commit()
         return previous["id"] if previous else inserted.lastrowid
 
@@ -258,7 +261,8 @@ def get_comfort_history(session_id: str, start: int | None) -> dict | None:
     rows = _query("SELECT student_turn_id AS turn_id, before, after, reaction FROM comfort_events "
                   "WHERE session_id = ? ORDER BY rowid", (session_id,))
     end = rows[-1]["after"] if rows else start
-    return {"start": start, "end": end, "patient_left": end == 1,
+    record = get_session_record(session_id)
+    return {"start": start, "end": end, "patient_left": bool(record and record["patient_left"]),
             "changes": [row for row in rows if row["before"] != row["after"]],
             "unrated_turns": sum(row["reaction"] == "rating_unavailable" for row in rows)}
 
@@ -317,7 +321,7 @@ def get_student_reports(student_id: str) -> list[dict]:
 def get_practice_attempts(student_id: str, *, limit: int) -> tuple[int, list[dict]]:
     rows = _query(
         """
-        SELECT s.id, s.patient_name, s.mode, s.ended_at, s.assessment_stale, s.comfort_start,
+        SELECT s.id, s.patient_name, s.mode, s.ended_at, s.assessment_stale, s.comfort_start, s.patient_left,
                COALESCE(s.ended_at, r.t, s.started_at) AS finished_at,
                (SELECT e.after FROM comfort_events e WHERE e.session_id = s.id ORDER BY e.rowid DESC LIMIT 1) AS comfort_end,
                a.snapshot, r.json, COALESCE(l.expires_at > ?, 0) AS processing,
@@ -377,9 +381,16 @@ def freeze_assessment(session_id: str, context: dict) -> dict:
         return snapshot
 
 
-def publish_assessment(session_id: str, report: dict) -> dict:
+def publish_assessment(session_id: str, report: dict, *, replace_rejected_request: bool = False) -> dict:
     with _lock, _db() as conn:
-        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
+        payload = json.dumps(report)
+        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, payload))
+        if replace_rejected_request:
+            conn.execute(
+                "UPDATE reports SET json = ? WHERE session_id = ? AND EXISTS "
+                "(SELECT 1 FROM json_each(reports.json, '$.reason_codes') WHERE value = 'provider_request_rejected')",
+                (payload, session_id),
+            )
         row = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
         return _report_view(dict(row))
 

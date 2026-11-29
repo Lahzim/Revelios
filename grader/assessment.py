@@ -15,6 +15,8 @@ from db import store
 from grader.evidence import (
     INQUIRY_CRITERIA,
     OMISSION_CRITERIA,
+    REVIEW_OMISSION_CRITERIA,
+    explicit_acknowledgment,
     bare_opening_turn_ids,
     excluded_turn_ids,
     grading_transcript,
@@ -23,7 +25,7 @@ from grader.evidence import (
     separate_unsupported_contradictions,
 )
 from grader.knowledge import Resource, ResourcePack
-from grader.output_schema import decode_output, output_schema
+from grader.output_schema import decode_output, output_schema, supports_strict_output
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
@@ -481,8 +483,16 @@ Patient speech alone cannot earn student inquiry/empathy credit. Credit inquiry 
 topic; volunteered symptoms or general greetings cannot establish specific history-taking.
 Use not_applicable only when the card's triggering condition does not occur. An ignored concern
 is not an absent concern. Gaps/interruptions do not block literal as_recorded text assessment.
-For clear_language, judge understandable words and jargon barriers only: brevity, an odd greeting,
-missing questions or lack of closure do not themselves show unexplained technical language.
+Review communication independently of history, closure and comfort:
+- opening: greeting or starting with a focused history question is not an invitation to share an agenda.
+  If the start is saved and no invitation was made, use omitted or correct to zero.
+- clarification: accept a proposed not_applicable if there was no unclear patient statement. If the
+  proposal needs changing, use correct with a not_applicable rating. Do not use not_applicable as a decision.
+- patient_perspective: when the patient clearly expresses a fear or concern and the student ignores,
+  dismisses or mocks it, correct to zero. Quote the patient's concern and a student turn in scope.
+  Use correct, not omitted, for this criterion because a patient cue is required.
+- clear_language: give full credit for understandable words in context. Rude but plain wording does not
+  establish an unexplained-jargon barrier. Quote representative student wording.
 Closure needs an interview summary and invitation to correct it. Post-interview forms are not speech.
 Recording limitations, unknown patient facts and a low student score are not assessment failures.
 Recheck integrity findings; do not restore compromised criteria. Never infer voice/tone/nonverbal skills.
@@ -570,8 +580,28 @@ def omission_rating(turn: dict, rationale: str) -> Rating:
 
 def resolve_criterion_review(
     raw: dict, release: Release, *, turns: list[dict] | None = None, compromised: frozenset[str] = frozenset(),
+    proposed: dict[str, Rating] | None = None,
 ) -> tuple[Review, CriterionReview]:
     """Turn explicit per-criterion decisions into validated replacements, never a global veto."""
+    omissions = REVIEW_OMISSION_CRITERIA if proposed is not None else OMISSION_CRITERIA
+    if release.prompt_version == "automatic-flow-16" and release.transcript_policy == "as_recorded":
+        decisions = raw.get("criterion_reviews")
+        if isinstance(decisions, dict) and decisions.keys() == release.criteria.keys():
+            # An unsupported decision must not be treated as approval or erase
+            # the other explicit, independently reviewed decisions.
+            decisions = decisions.copy()
+            for key, item in decisions.items():
+                if not isinstance(item, dict):
+                    continue
+                decision = item.get("decision")
+                original = (proposed or {}).get(key)
+                if (decision == "not_applicable" and release.criteria[key].allow_na
+                        and key not in compromised and original and original.status == "not_applicable"):
+                    decisions[key] = {**item, "decision": "accept"}
+                elif decision == "not_applicable" or (decision == "omitted" and key not in omissions):
+                    decisions[key] = {"decision": "withhold",
+                                      "rationale": "The reviewer did not return a valid decision for this criterion."}
+            raw = {**raw, "criterion_reviews": decisions}
     audit = CriterionReview.model_validate(raw)
     if audit.criterion_reviews.keys() != release.criteria.keys():
         raise ValueError("Review must explicitly inspect every criterion")
@@ -579,14 +609,25 @@ def resolve_criterion_review(
     if set(audit.corrections) != corrected:
         raise ValueError("Review corrections must match the criteria marked correct")
     corrections = dict(audit.corrections)
+    clarity = corrections.get("clear_language")
+    if release.prompt_version == "automatic-flow-16" and clarity and clarity.score == 0:
+        rationale = f"{clarity.rationale} {audit.criterion_reviews['clear_language'].rationale}".casefold()
+        if any(term in rationale for term in ("unprofessional", "not professional", "inappropriate language")) and not any(
+            term in rationale for term in ("jargon", "technical term", "unfamiliar term", "unexplained term")
+        ):
+            corrections["clear_language"] = Rating(
+                status="unable_to_assess", score=None, question_turn_id=None, evidence=[],
+                rationale="The correction addressed professionalism. This criterion measures understandable language.",
+            )
     for key, decision in audit.criterion_reviews.items():
         if decision.decision == "withhold":
             corrections[key] = Rating(status="unable_to_assess", score=None,
                                       rationale=decision.rationale, question_turn_id=None, evidence=[])
         elif decision.decision == "omitted":
-            student = next((turn for turn in reversed(turns or []) if turn["role"] == "student"), None)
+            candidates = (turns or []) if key == "opening" else reversed(turns or [])
+            student = next((turn for turn in candidates if turn["role"] == "student" and turn["text"].strip()), None)
             if (release.prompt_version != "automatic-flow-16" or release.transcript_policy != "as_recorded"
-                    or key not in OMISSION_CRITERIA or key in compromised or student is None):
+                    or key not in omissions or key in compromised or student is None):
                 raise ValueError("Omission decision is outside the saved-record grading scope")
             corrections[key] = omission_rating(student, decision.rationale)
     return Review(verdict="supported", corrections=corrections), audit
@@ -822,6 +863,10 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             + data.get("findings", {}).get("integrity_flags", []),
             graded_criteria=data.get("findings", {}).get("criteria"),
         )
+        # Keep the exact schema in the prompt. Complex unions can be rejected by
+        # the strict decoder before it reads the interview, so send JSON mode for
+        # those requests and retain the same local citation and rubric checks.
+        response_schema = schema if structured and supports_strict_output(schema) else None
         def user_message(payload):
             return json.dumps({**payload, "output_schema": schema}, ensure_ascii=False, separators=(",", ":"))
 
@@ -875,7 +920,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 max_tokens=STAGE_OUTPUT_TOKENS[stage],
                 request_timeout=STAGE_TIMEOUTS[stage],
                 stream_guard=True,
-                **({"response_schema": schema} if structured else {}),
+                **({"response_schema": response_schema} if response_schema is not None else {}),
             )
         except Exception as error:
             store.log_assessment_stage(
@@ -1006,7 +1051,33 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         # Compatibility callers may still supply that independently reviewed format.
         if scoped_review and "criterion_reviews" in review_output:
             compromised = frozenset(key for flag in findings.integrity_flags for key in flag.affected)
-            review, audit = resolve_criterion_review(review_output, release, turns=turns, compromised=compromised)
+            review, audit = resolve_criterion_review(
+                review_output, release, turns=turns, compromised=compromised, proposed=findings.criteria,
+            )
+            # A review of a later ignored cue cannot erase an earlier, explicit
+            # acknowledgment. Recover only the scorer's already proposed partial
+            # credit, and replace its mismatched citations with the literal pair.
+            perspective = raw_findings.get("criteria", {}).get("patient_perspective", {})
+            perspective_review = review_output["criterion_reviews"].get("patient_perspective", {})
+            if (as_recorded and "patient_perspective" not in compromised
+                    and perspective_review.get("decision") == "omitted"
+                    and isinstance(perspective, dict) and perspective.get("status") == "rated"
+                    and type(perspective.get("score")) is int
+                    and perspective["score"] == 1):
+                pair = explicit_acknowledgment(turns)
+                if pair:
+                    credit = Rating.model_validate({
+                        "status": "rated", "score": 1, "question_turn_id": None, "evidence": pair,
+                        "rationale": "The student acknowledged an expressed concern. Further exploration was not established.",
+                    })
+                    review.corrections["patient_perspective"] = credit
+                    audit.criterion_reviews["patient_perspective"] = CriterionDecision(
+                        decision="correct", rationale=credit.rationale,
+                    )
+                    report["validation_adjustments"].append({
+                        "kind": "criterion", "criterion": "patient_perspective",
+                        "reason": "partial_credit_supported_by_literal_concern_and_acknowledgment",
+                    })
             report["criterion_reviews"] = {key: item.model_dump() for key, item in audit.criterion_reviews.items()}
             report["content_review"] = audit.content_review.model_dump()
             if audit.content_review.feedback == "withhold":

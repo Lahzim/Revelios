@@ -41,12 +41,16 @@ def _mark_incomplete(session_id: str, report: dict, body: EndIn) -> dict:
     return report
 
 
+def _can_retry_rejected_request(report: dict | None) -> bool:
+    return bool(report and "provider_request_rejected" in report.get("reason_codes", []))
+
+
 @router.post("/sessions/{session_id}/end")
-def end_session(session_id: str, body: EndIn, request: Request) -> dict:
+def end_session(session_id: str, body: EndIn, request: Request, retry_provider_failure: bool = False) -> dict:
     record = authorize_session(request, session_id)
     with _session_locks[hash(session_id) % len(_session_locks)]:
         previous = store.get_report(session_id)
-        if previous is not None:
+        if previous is not None and not (retry_provider_failure and _can_retry_rejected_request(previous)):
             try:
                 session = core.get_session(session_id)
             except KeyError:
@@ -74,7 +78,8 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
             raise HTTPException(409, "Assessment is already running for this session.")
         try:
             previous = store.get_report(session_id)
-            if previous is not None:
+            retrying = retry_provider_failure and _can_retry_rejected_request(previous)
+            if previous is not None and not retrying:
                 return _student_report(_mark_incomplete(session_id, previous, body))
             snapshot = store.get_assessment_input(session_id)
             if snapshot is None and session is not None:
@@ -128,7 +133,11 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
             )
             if {"provider_unavailable", "provider_timeout", "provider_output_limit", "provider_incomplete_response"} & set(report["reason_codes"]):
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
-            published = store.publish_assessment(session_id, report)
+            if retrying:
+                scores = summarize(snapshot, report, practice_grade=True)["criterion_percentages"]
+                if not any(score is not None for score in scores.values()):
+                    raise HTTPException(503, "The retry did not produce any validated criterion scores. The provisional result is still saved.")
+            published = store.publish_assessment(session_id, report, replace_rejected_request=retrying)
             # A call can finish its delayed setup between building and publishing the report.
             if session is not None:
                 with session["lock"]:
@@ -180,7 +189,7 @@ def _practice_attempt(row: dict) -> dict:
     comfort = None
     if row["comfort_start"] is not None:
         end = row["comfort_end"] if row["comfort_end"] is not None else row["comfort_start"]
-        comfort = {"start": row["comfort_start"], "end": end, "patient_left": end == 1}
+        comfort = {"start": row["comfort_start"], "end": end, "patient_left": bool(row["patient_left"])}
     return {
         "session_id": row["id"], "patient_name": row["patient_name"], "mode": row["mode"],
         "finished_at": row["finished_at"],
