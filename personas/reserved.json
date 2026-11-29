@@ -6,6 +6,7 @@
   },
   "version": 4,
   "label": "Reserved, downplays concerns",
+  "comfort": {"start": 5, "distress": "angry"},
   "description": "A practical, private person who initially minimizes the disruption and uses occasional dry humor.",
   "axes": {
     "personality": "reserved and good-humored; initially downplays concerns",

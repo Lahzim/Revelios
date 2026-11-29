@@ -80,8 +80,12 @@ export default function PractiseScreen() {
       return
     }
     d.body.dataset.assessmentFlow = 'true'
+    d.addEventListener('medlearn:patient-comfort', (event) => {
+      const detail = (event as CustomEvent<{ turn: number; comfort: number }>).detail
+      console.log('[Patient comfort]', detail)
+    })
     d.addEventListener('medlearn:assessment-ready', (event) => {
-      const detail = (event as CustomEvent<{ sessionId: string; transcriptComplete: boolean | null; voiceCleanup: string }>).detail
+      const detail = (event as CustomEvent<{ sessionId: string; transcriptComplete: boolean | null; voiceCleanup: string; patientLeft?: boolean }>).detail
       if (!detail?.sessionId) return
       resetAnswers()
       sessionStorage.setItem('medlearn-assessment-session', JSON.stringify({ ...detail, patientName: patient?.name }))

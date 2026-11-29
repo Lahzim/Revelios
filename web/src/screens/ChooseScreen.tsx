@@ -44,9 +44,7 @@ export default function ChooseScreen() {
       <header className="relative mx-auto box-border flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-6 px-6 py-5">
         <span className="text-xl font-medium tracking-[-0.4px]">Revelios</span>
         <Stepper active={1} className="max-w-[560px] flex-[1_1_480px]" />
-        <span className="text-sm text-ink-secondary">
-          Practice session
-        </span>
+        <Button variant="secondary" to="progress">My progress</Button>
       </header>
       <div className="relative mx-auto box-border flex w-full max-w-[1200px] flex-col gap-2 px-6 pt-6">
         <h1 className="m-0 text-[48px] font-light tracking-[-0.96px]">Who will you see today?</h1>

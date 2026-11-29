@@ -5,6 +5,7 @@ from fractions import Fraction
 LEGACY_VERSION = "bedside-weighted-closure-60-v1"
 PREVIOUS_VERSION = "bedside-weighted-closure-60-v2"
 CURRENT_VERSION = "bedside-weighted-closure-60-v3"
+UNAVAILABLE_PRACTICE_PERCENTAGE = 70
 WEIGHTS = {
     LEGACY_VERSION: {"communication": 15, "history": 25, "closure": 60},
     PREVIOUS_VERSION: {"communication": 25, "history": 15, "closure": 60},
@@ -164,32 +165,52 @@ def summarize(snapshot: dict, report: dict | None, *, practice_grade: bool = Fal
         overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
     provisional = (practice_grade and overall is None and report is not None
                    and not (snapshot.get("mock") or report.get("mock")))
+    criterion_defaults = {}
+    used_default = False
     if provisional:
         for section in sections:
             section_id = section["id"]
-            if section_id not in exact:
-                keys = section["criterion_ids"]
-                counted = len(keys) if count_na_as_zero else section["applicable_count"]
-                earned = sum(percentages.get(key) or 0 for key in keys)
-                exact[section_id] = Fraction(earned, counted) if counted else Fraction()
-                section.update(
-                    status="provisional",
-                    percentage=rounded(exact[section_id]),
-                    contribution=rounded(exact[section_id] * section["weight"]) / 100,
-                    reason=("Criteria without a supported score contribute zero to this provisional section grade."
-                            if keys else "The rubric provides no criteria for this section. It contributes zero to the provisional grade."),
-                )
+            if section_id in exact:
+                continue
+            counted = [key for key in section["criterion_ids"]
+                       if count_na_as_zero or ratings.get(key, {}).get("status") != "not_applicable"]
+            missing = {key: UNAVAILABLE_PRACTICE_PERCENTAGE for key in counted if percentages.get(key) is None}
+            criterion_defaults.update(missing)
+            if counted:
+                points = sum(missing[key] if key in missing else percentages[key] for key in counted)
+                exact[section_id] = Fraction(points, len(counted))
+                used_default |= bool(missing)
+                section_reason = (f"Unavailable criteria use the {UNAVAILABLE_PRACTICE_PERCENTAGE}% default."
+                                  if missing else "This provisional section uses the available criterion scores.")
+            elif cards:
+                exact[section_id] = Fraction()
+                section_reason = "This section is not applicable and contributes zero to the practice grade."
+            else:
+                exact[section_id] = Fraction(UNAVAILABLE_PRACTICE_PERCENTAGE)
+                used_default = True
+                section_reason = f"No rubric scores were available. This section uses the {UNAVAILABLE_PRACTICE_PERCENTAGE}% default."
+            section.update(
+                status="provisional",
+                percentage=rounded(exact[section_id]),
+                contribution=rounded(exact[section_id] * section["weight"]) / 100,
+                reason=section_reason,
+            )
         overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
+    if provisional:
+        grade_reason = (f"Unavailable grades use a {UNAVAILABLE_PRACTICE_PERCENTAGE}% default."
+                        if used_default else "This provisional grade uses the available section scores.")
+    else:
+        grade_reason = "Weighted from section scores before rounding." if overall is not None else " ".join(reasons)
     weights = WEIGHTS[policy["version"]]
     return {
         "policy_version": policy["version"], "policy_sha256": fingerprint(policy),
         "status": "provisional" if provisional else "available" if overall is not None else "unavailable",
         "percentage": overall, "sections": sections, "criterion_percentages": percentages,
+        "criterion_defaults": criterion_defaults,
         "criterion_statuses": {key: rating["status"] for key, rating in ratings.items()},
         "not_applicable_counts_as_zero": count_na_as_zero,
         "unweighted_criteria": policy["unweighted_criteria"], "unmapped_criteria": policy["unmapped_criteria"],
-        "reason": ("Only supported scores earned credit. Criteria without a supported score contribute zero."
-                   if provisional else "Weighted from section scores before rounding." if overall is not None else " ".join(reasons)),
+        "reason": grade_reason,
         "formula": f'Closure × {weights["closure"]}% + communication × {weights["communication"]}% '
                    f'+ history-taking × {weights["history"]}%',
         "formative": True,

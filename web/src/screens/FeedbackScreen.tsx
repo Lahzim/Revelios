@@ -5,6 +5,7 @@ import { readSelection } from '../api/patients'
 import AssessmentGrades from '../components/AssessmentGrades'
 import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import FeedbackOverview from '../components/feedback/FeedbackOverview'
+import PatientComfort from '../components/feedback/PatientComfort'
 import Button from '../components/ui/Button'
 import './feedback.css'
 
@@ -105,7 +106,10 @@ export default function FeedbackScreen() {
     <div className="feedback-assessment">
       <header className="feedback-header">
         <span className="feedback-wordmark">Revelios</span>
-        <Button variant="secondary" className="feedback-new-patient" to="choose">Choose another patient <span aria-hidden="true">↗</span></Button>
+        <nav aria-label="Practice" className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" className="feedback-new-patient" to="progress">My progress</Button>
+          <Button variant="secondary" className="feedback-new-patient" to="choose">Choose another patient <span aria-hidden="true">↗</span></Button>
+        </nav>
       </header>
       <div className="feedback-heading">
         <div><h1>Interview feedback</h1><p>{view ? `${patient}${view.patient.age == null ? '' : ` · ${view.patient.age} years`}` : 'Feedback from your saved interview'}</p></div>
@@ -120,6 +124,7 @@ export default function FeedbackScreen() {
           {canRetrySession(sessionId) && <Button variant="secondary" to="finish">Retry this assessment</Button>}
         </div>}
         {view.transcript_complete !== true && <p className="feedback-recording-note">{view.transcript_policy === 'as_recorded' ? 'Some speech may be missing. The grades reflect the words saved in the transcript.' : 'Interview completeness could not be confirmed.'}</p>}
+        {view.comfort && <PatientComfort comfort={view.comfort} onShowTurn={showTurn} turnLabels={turnLabels} />}
         <AssessmentGrades key={sessionId} presentation="feedback" grading={view.grading} report={report} cards={view.rubric} sources={view.sources} onShowTurn={showTurn} turnLabels={turnLabels} />
         <details className="feedback-panel feedback-transcript" open={transcriptOpen} onToggle={event => setTranscriptOpen(event.currentTarget.open)}>
           <summary>Interview transcript <span>{view.transcript.length} {view.transcript.length === 1 ? 'turn' : 'turns'}</span></summary>

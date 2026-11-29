@@ -36,7 +36,7 @@ def init_db() -> None:
         # Existing databases are upgraded in place; legacy values remain unknown.
         additions = {
             "sessions": {"patient_name": "TEXT", "patient_age": "INTEGER", "persona_label": "TEXT",
-                         "assessment_stale": "INTEGER NOT NULL DEFAULT 0"},
+                         "assessment_stale": "INTEGER NOT NULL DEFAULT 0", "comfort_start": "INTEGER"},
             "turns": {"occurred_at": "TEXT", "recorded_at": "TEXT", "source": "TEXT",
                       "delivery_status": "TEXT", "association_status": "TEXT", "event_id": "TEXT"},
         }
@@ -72,10 +72,10 @@ def _query(sql: str, args: tuple = ()) -> list[dict[str, Any]]:
 # --- sessions -----------------------------------------------------------------
 def start_session(session_id: str, student_id: str, case_id: str, persona_id: str, mode: str,
                   patient_name: str | None = None, patient_age: int | None = None,
-                  persona_label: str | None = None) -> None:
+                  persona_label: str | None = None, *, comfort_start: int | None = None) -> None:
     _exec("INSERT OR IGNORE INTO students (id) VALUES (?)", (student_id,))
-    _exec("INSERT INTO sessions (id, student_id, case_id, persona_id, mode, started_at, patient_name, patient_age, persona_label) VALUES (?,?,?,?,?,?,?,?,?)",
-          (session_id, student_id, case_id, persona_id, mode, _now(), patient_name, patient_age, persona_label))
+    _exec("INSERT INTO sessions (id, student_id, case_id, persona_id, mode, started_at, patient_name, patient_age, persona_label, comfort_start) VALUES (?,?,?,?,?,?,?,?,?,?)",
+          (session_id, student_id, case_id, persona_id, mode, _now(), patient_name, patient_age, persona_label, comfort_start))
 
 
 def end_session(session_id: str) -> None:
@@ -86,7 +86,7 @@ def end_session(session_id: str) -> None:
 def log_turn(session_id: str, idx: int | None, role: str, text: str, *, occurred_at: str | None = None,
              source: str | None = None, delivery_status: str | None = None,
              association_status: str | None = None, event_id: str | None = None,
-             recovered: bool = False) -> None:
+             recovered: bool = False) -> int:
     with _lock:
         changed = False
         previous = _db().execute("SELECT * FROM turns WHERE session_id = ? AND event_id = ?", (session_id, event_id)).fetchone() if event_id else None
@@ -110,12 +110,13 @@ def log_turn(session_id: str, idx: int | None, role: str, text: str, *, occurred
             # An identical retry or a stale shorter draft must not replace a finalized record.
         else:
             changed = True
-            _db().execute("INSERT INTO turns (session_id, idx, role, text, occurred_at, recorded_at, source, delivery_status, association_status, event_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                          (session_id, idx, role, text, occurred_at, _now(), source, delivery_status, association_status, event_id))
+            inserted = _db().execute("INSERT INTO turns (session_id, idx, role, text, occurred_at, recorded_at, source, delivery_status, association_status, event_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                     (session_id, idx, role, text, occurred_at, _now(), source, delivery_status, association_status, event_id))
         if recovered and changed:
             _db().execute("UPDATE sessions SET assessment_stale = 1 WHERE id = ? AND EXISTS "
                           "(SELECT 1 FROM assessment_inputs WHERE session_id = ?)", (session_id, session_id))
         _db().commit()
+        return previous["id"] if previous else inserted.lastrowid
 
 
 def log_unlock(session_id: str, turn_idx: int, topic: str, fact_id: str | None, stage: str) -> None:
@@ -252,6 +253,27 @@ def get_trust_events(session_id: str) -> list[dict]:
     return _query("SELECT * FROM trust_events WHERE session_id = ? ORDER BY id", (session_id,))
 
 
+def log_comfort(session_id: str, turn_id: int, before: int, after: int, reaction: str) -> None:
+    _exec("INSERT INTO comfort_events (session_id, student_turn_id, before, after, reaction) VALUES (?,?,?,?,?)",
+          (session_id, turn_id, before, after, reaction))
+
+
+def comfort_for_turn(session_id: str, turn_id: int) -> dict | None:
+    rows = _query("SELECT after FROM comfort_events WHERE session_id = ? AND student_turn_id = ?", (session_id, turn_id))
+    return rows[0] if rows else None
+
+
+def get_comfort_history(session_id: str, start: int | None) -> dict | None:
+    if start is None:
+        return None
+    rows = _query("SELECT student_turn_id AS turn_id, before, after, reaction FROM comfort_events "
+                  "WHERE session_id = ? ORDER BY rowid", (session_id,))
+    end = rows[-1]["after"] if rows else start
+    return {"start": start, "end": end, "patient_left": end == 1,
+            "changes": [row for row in rows if row["before"] != row["after"]],
+            "unrated_turns": sum(row["reaction"] == "rating_unavailable" for row in rows)}
+
+
 def assessment_turns_unreliable(turns: list[dict], *, transcript_only: bool = False) -> bool:
     return any(
         turn.get("association_status") != "matched"
@@ -310,6 +332,33 @@ def save_eval_run(run_id: str, prompt_version: str, config: dict, results: dict)
 
 def get_flags(session_id: str) -> list[dict]:
     return _query("SELECT * FROM flags WHERE session_id = ? ORDER BY id", (session_id,))
+
+
+def get_practice_attempts(student_id: str, *, limit: int) -> tuple[int, list[dict]]:
+    rows = _query(
+        """
+        SELECT s.id, s.patient_name, s.mode, s.ended_at, s.assessment_stale, s.comfort_start,
+               COALESCE(s.ended_at, r.t, s.started_at) AS finished_at,
+               (SELECT e.after FROM comfort_events e WHERE e.session_id = s.id ORDER BY e.rowid DESC LIMIT 1) AS comfort_end,
+               a.snapshot, r.json, COALESCE(l.expires_at > ?, 0) AS processing,
+               COUNT(*) OVER () AS total
+        FROM sessions s
+        LEFT JOIN assessment_inputs a ON a.session_id = s.id
+        LEFT JOIN reports r ON r.session_id = s.id
+        LEFT JOIN assessment_leases l ON l.session_id = s.id
+        WHERE s.student_id = ? AND s.mode IN ('voice', 'text')
+          AND (a.session_id IS NOT NULL OR r.session_id IS NOT NULL)
+        ORDER BY finished_at DESC, s.started_at DESC, s.id DESC
+        LIMIT ?
+        """,
+        (time.time(), student_id, limit),
+    )
+    total = rows[0]["total"] if rows else 0
+    for row in rows:
+        row["report"] = _report_view(row) if row["json"] is not None else None
+        raw_snapshot = row["snapshot"]
+        row["snapshot"] = json.loads(raw_snapshot) if raw_snapshot is not None else None
+    return total, rows
 
 
 def usage_summary() -> list[dict]:
