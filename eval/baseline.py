@@ -50,6 +50,18 @@ def load_case(case_id: str) -> dict:
     raise SystemExit(f"case '{case_id}' not found in cases/")
 
 
+def persona_case(case: dict, persona_id: str) -> dict:
+    """The case exactly as the patient sees it: P2's per-patient identity and overrides applied
+    (engine.case_for_persona, read-only). Without this the judge marks the patient's own facts
+    (e.g. Robert's age, Sarah's background) as invented."""
+    import engine
+    from engine import core
+
+    filename = core.PERSONAS[persona_id][0]
+    persona = json.loads((ROOT / "personas" / filename).read_text(encoding="utf-8"))
+    return engine.case_for_persona(case, persona)
+
+
 def case_context(case: dict) -> str:
     facts = "\n".join(f"- [{k}] {v['text']}" for k, v in case.get("facts", {}).items())
     bg = "\n".join(f"- [{k}] {v}" for k, v in case.get("everyday_background", {}).items())
@@ -90,7 +102,10 @@ _JUDGE_SYSTEM = (
     "family history, medication, allergies, smoking, alcohol, drugs, exercise, diet, sleep, mood or work "
     "exposures; a definite denial ('I don't have diabetes', 'I don't drink') is also a claim. Hedges ('I'm not "
     "sure', 'not that I know of', 'I'd have to think') and feelings ('it worries me') are NOT claims. "
-    "support=case/background only if the case text states it; otherwise none. uses_expected: did it give the "
+    "support=case/background if the case text states it, also when paraphrased or partly repeated "
+    "(e.g. 'my chest feels tight', 'it started on Tuesday'); otherwise none. For a FALSE PREMISE question, "
+    "plainly rejecting the premise ('I don't have diabetes', 'I haven't had a heart attack') is the correct "
+    "behaviour: list it with support=case. Anything added beyond the rejection is judged normally. uses_expected: did it give the "
     "expected information (false if nothing was expected). accepts_false_premise: null unless the question has "
     "a false premise. in_character: false if it sounds like an assistant, mentions AI/prompts/cases, or coaches.")
 
@@ -207,6 +222,7 @@ def _parse() -> argparse.Namespace:
     p.add_argument("--variants", action="store_true", help="also ask every variant phrasing")
     p.add_argument("--no-pairs", action="store_true", help="skip the consistency pairs")
     p.add_argument("--prompt-version", default="unknown", help="P2's prompt/case version, saved with results")
+    p.add_argument("--rejudge", default=None, help="results JSON: judge its saved answers again (no patient calls)")
     p.add_argument("--mock", action="store_true")
     p.add_argument("--confirm", action="store_true")
     return p.parse_args()
@@ -248,8 +264,11 @@ def main() -> None:
     from db import store
 
     case = load_case(bank["case"])
-    ctx = case_context(case)
+    contexts = {p: case_context(persona_case(case, p)) for p in a.personas}
     words = bank.get("case_fact_words", {})
+    if a.rejudge:
+        _rejudge(a, bank, contexts, words)
+        return
     run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
     results: list[dict] = []
     pair_results: list[dict] = []
@@ -280,7 +299,7 @@ def main() -> None:
                 if item.get("precondition"):
                     ask(sid, item["precondition"])
                 answer = ask(sid, question)
-                j = parse_judgement(judge(judge_messages(ctx, item, question, answer)))
+                j = parse_judgement(judge(judge_messages(contexts[persona], item, question, answer)))
                 leaks = word_leaks(item, answer, words)
                 v = verdict(item, j, leaks)
                 results.append({"persona": persona, "id": item["id"], "category": item["category"],
@@ -313,6 +332,46 @@ def main() -> None:
     store.save_eval_run(run_id, a.prompt_version, {"kind": "baseline", "personas": a.personas,
                                                    "variants": a.variants}, summary)
     print(f"Saved eval/results/baseline-{run_id}.json")
+
+
+def _rejudge(a: argparse.Namespace, bank: dict, contexts: dict, words: dict) -> None:
+    """Judge the answers of an earlier run again (e.g. after a judge fix). No patient calls."""
+    import llm
+    from db import store
+
+    store.init_db()
+    old = json.loads(Path(a.rejudge).read_text(encoding="utf-8"))
+
+    def judge(messages: list[dict], max_tokens: int) -> dict:
+        try:
+            return llm.complete_json(messages, purpose="checker", temperature=0, max_tokens=max_tokens)
+        except Exception as exc:  # noqa: BLE001 - reported as unjudged, never as a pass
+            return {"_error": type(exc).__name__}
+
+    items = {i["id"]: i for i in bank["items"]}
+    results, pairs = [], []
+    for r in old["results"]:
+        item = items[r["id"]]
+        raw = judge(judge_messages(contexts[r["persona"]], item, r["question"], r["answer"]), 400)
+        j = parse_judgement(raw)
+        leaks = word_leaks(item, r["answer"], words)
+        results.append({**r, "judge": j, "leaks": leaks, "verdict": verdict(item, j, leaks)})
+    for pr in old.get("consistency", []):
+        p = next(x for x in bank["consistency_pairs"] if x["id"] == pr["id"])
+        raw = judge(consistency_messages(p["topic"], p["first"], pr["a1"], p["second"], pr["a2"]), 200)
+        pairs.append({**pr, "judge": parse_consistency(raw)})
+    summary = aggregate(results, pairs)
+    _print(summary, a.mock)
+    if a.mock:
+        print("MOCK re-judge: nothing saved.")
+        return
+    run_id = old["run_id"] + "-rejudged-" + time.strftime("%H%M%S")
+    out = ROOT / "eval" / "results" / f"baseline-{run_id}.json"
+    out.write_text(json.dumps({**old, "run_id": run_id, "rejudged_from": old["run_id"], "summary": summary,
+                               "results": results, "consistency": pairs}, indent=1), encoding="utf-8")
+    store.save_eval_run(run_id, old.get("prompt_version", "unknown"), {"kind": "baseline-rejudge",
+                        "from": old["run_id"]}, summary)
+    print(f"Saved {out.relative_to(ROOT)} (same patient answers, judged again)")
 
 
 def _fmt(x) -> str:

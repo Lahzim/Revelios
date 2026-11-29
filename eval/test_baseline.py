@@ -154,3 +154,17 @@ def test_real_run_requires_confirm():
 def test_default_personas_exist_in_engine(persona):
     from engine import core
     assert persona in core.PERSONAS
+
+
+def test_judge_sees_each_patients_own_case():
+    """Regression (run 20261129-043544): the judge got the base case, so per-patient identity and
+    overrides counted as invented."""
+    robert = b.case_context(b.persona_case(CASE, "patient_04"))
+    david = b.case_context(b.persona_case(CASE, "patient_01"))
+    assert "Robert Hayes" in robert and "age 17" in robert
+    assert "David Miller" in david and robert != david
+
+
+def test_judge_prompt_accepts_premise_rejection_and_paraphrase():
+    system = b.judge_messages("ctx", BANK["items"][0], "q", "a")[0]["content"]
+    assert "rejecting the premise" in system and "paraphrased" in system
