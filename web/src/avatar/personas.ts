@@ -8,17 +8,19 @@ import type { Sex } from './models'
 export interface AvatarPersona {
   restingMood: AvatarMood
   defaultSex: Sex
+  /** How the patient shows distress when comfort is very low (personas/*.json "comfort.distress"). */
+  distress: 'tearful' | 'angry'
 }
 
 // Keys are P2's persona ids (personas/*.json "id").
 export const PERSONAS: Record<string, AvatarPersona> = {
   // Anxious and talkative → worried resting face.
-  anxious_talker: { restingMood: 'worried', defaultSex: 'F' }, // Sarah Carter (main 1d60a33: identity gender woman)
+  anxious_talker: { restingMood: 'worried', defaultSex: 'F', distress: 'tearful' }, // Sarah Carter (main 1d60a33: identity gender woman)
   // Reserved downplayer with dry humour → calm resting face (amusement comes from P2's tags).
-  reserved_downplayer: { restingMood: 'neutral', defaultSex: 'M' },
+  reserved_downplayer: { restingMood: 'neutral', defaultSex: 'M', distress: 'angry' },
   // Added on main by Hazem (PR #3). Both rest on a calm face; reactions come from P2's tags.
-  friendly_sociable: { restingMood: 'neutral', defaultSex: 'M' },
-  skeptical_questioning: { restingMood: 'neutral', defaultSex: 'M' },
+  friendly_sociable: { restingMood: 'neutral', defaultSex: 'M', distress: 'angry' },
+  skeptical_questioning: { restingMood: 'neutral', defaultSex: 'M', distress: 'tearful' },
 }
 
 // Short aliases so P4 can also pass the persona file names ('anxious', 'reserved', ...).
