@@ -5,7 +5,7 @@
     "age": 40,
     "gender": "woman"
   },
-  "version": 7,
+  "version": 8,
   "label": "Anxious and talkative",
   "comfort": {"start": 3, "distress": "tearful"},
   "description": "An expressive person who is uneasy about the appointment and what the chest tightness could mean, and appreciates a clear, calm explanation.",
@@ -47,6 +47,7 @@
       "nationality": "Sarah is American. Her birthplace and ancestry are not specified."
     },
     "facts": {
+      "smoking": "I smoke twenty cigarettes a day, and have for twenty years.",
       "reason_for_visit": "My husband encouraged me to come and get checked."
     }
   }

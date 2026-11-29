@@ -59,7 +59,9 @@ def prepare(conversation):
                        'started_at': session.get('started_at'), 'mode': session.get('mode'),
                        'transcript_complete': session.get('transcript_complete'),
                        'persona_id': None, 'persona_version': None, 'case_version': None,
-                       'model': None, 'prompt_version': None},
+                       'model': None, 'prompt_version': None,
+                       # How the patient's comfort moved in this conversation (export field, None if off).
+                       'comfort': conversation.get('comfort')},
         'reviewer': None,
         'review_notes': None,
         'reviews': [

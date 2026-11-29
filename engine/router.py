@@ -217,6 +217,9 @@ def conversation(session_id: str, request: Request) -> dict:
                         "case_id": session["case_id"], "mode": session["mode"],
                         "started_at": _utc(session["started_at"]), "ended_at": _utc(session["ended_at"]),
                         "transcript_complete": report.get("transcript_complete")},
+            # Comfort trajectory (None when comfort was off). The persona is deliberately NOT exported:
+            # students may download this, and tests/test_persona_privacy.py keeps the persona hidden from them.
+            "comfort": store.get_comfort_history(session_id, session.get("comfort_start")),
             "timestamp_note": "occurred_at is when the transcript event was received, not necessarily when speech occurred; unmatched fragment placement is approximate",
             "messages": [{"id": t["id"], "event_id": t["event_id"], "turn_index": t["idx"], "speaker": t["role"], "text": t["text"],
                           "occurred_at": _utc(t["occurred_at"]), "recorded_at": _utc(t["recorded_at"] or t["t"]),

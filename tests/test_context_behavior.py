@@ -32,8 +32,10 @@ def test_selected_context_reactions_reach_voice_prompt(tmp_path, monkeypatch):
                 assert 'do not independently assert an unconfirmed diagnosis as established fact' in prompt
                 assert profile['conversation_behavior'][2] in prompt
                 assert profile['identity']['name'] in prompt
+                # agent_tuning (42efeba) replaced "occasionally volunteer one related detail" for the anxious
+                # persona with strict selective disclosure for every persona: one detail never licenses another.
+                assert 'Occasionally volunteer one known, directly related clinical detail' not in prompt
+                assert 'Previously disclosing one detail does not authorize volunteering another' in prompt
                 if persona == 'anxious':
-                    assert 'Occasionally volunteer one known, directly related clinical detail' in prompt
-                else:
-                    assert 'Occasionally volunteer one known, directly related clinical detail' not in prompt
+                    assert 'do not volunteer additional clinical details even if they are related' in prompt
     store._conn.close()
