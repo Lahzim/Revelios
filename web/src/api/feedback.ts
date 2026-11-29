@@ -64,6 +64,15 @@ export interface ProcessingStatus {
   reason_codes: string[]
 }
 
+export class FeedbackRequestError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export function loadAssessmentStatus(sessionId: string, token: string): Promise<ProcessingStatus> {
   return api(`/sessions/${encodeURIComponent(sessionId)}/assessment-status`, token)
 }
@@ -78,7 +87,7 @@ async function api<T>(path: string, token: string, body?: AssessmentSubmission):
   let data
   try { data = await response.json() }
   catch { throw Error('The assessment service returned an unreadable response. Please retry.') }
-  if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : `Request failed (HTTP ${response.status})`)
+  if (!response.ok) throw new FeedbackRequestError(response.status, typeof data.detail === 'string' ? data.detail : `Request failed (HTTP ${response.status})`)
   return data as T
 }
 

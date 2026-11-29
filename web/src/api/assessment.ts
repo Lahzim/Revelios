@@ -24,6 +24,7 @@ export interface Grading {
   policy_version: string; policy_sha256: string; status: string; percentage: number | null;
   sections: GradeSection[]; criterion_percentages: Record<string, number | null>;
   criterion_statuses: Record<string, string>;
+  not_applicable_counts_as_zero?: boolean;
   unweighted_criteria: string[]; unmapped_criteria: string[]; reason: string; formula: string; formative: boolean
 }
 export interface Report {

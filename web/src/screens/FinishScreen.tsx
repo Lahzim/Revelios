@@ -3,6 +3,7 @@ import { navigate } from '../app/router'
 import { readSelection } from '../api/patients'
 import { loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
 import type { ProcessingStatus } from '../api/feedback'
+import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import { DiagnosisForm, ReflectionForm } from '../components/feedback/FinishForms'
 import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
@@ -56,6 +57,8 @@ export default function FinishScreen() {
     finally { setSubmitting(false) }
   }
 
+  if (submitting) return <AssessmentLoadingScreen submitting status={processing} patient={pending.patientName} />
+
   return <div className="relative min-h-screen overflow-hidden">
     <MeshBackground {...MESH.finish} />
     <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5"><span className="text-xl font-medium">Revelios</span><span className="text-sm text-ink-secondary">{pending.patientName || 'Patient'} · {phase === 'diagnosis' ? 'Diagnosis' : 'Reflection'}</span></header>
@@ -63,10 +66,9 @@ export default function FinishScreen() {
       {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}
-      {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">{submitting ? processing?.title || 'Assessment request in progress' : 'Your answers are saved'}</h2><p>{submitting ? processing?.message || 'Waiting for the server to assess your saved transcript. Your answers are saved for this request.' : 'No request is running in this page. Continue with the same saved answers to retrieve a result or retry an unfinished assessment.'}</p>{processing?.completed_stages.length ? <p className="text-sm text-ink-secondary">Finished: {processing.completed_stages.join(' → ')}</p> : null}<Button onClick={() => void submit()} disabled={submitting}>{submitting ? 'Waiting for result…' : error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
+      {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">Your answers are saved</h2><p>Continue with the same saved answers to retrieve a result or retry an unfinished assessment.</p><Button onClick={() => void submit()}>{error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
         : phase === 'diagnosis' ? <DiagnosisForm finish onNext={() => setPhase('reflection')} />
         : <><Button variant="secondary" className="self-start" onClick={() => setPhase('diagnosis')} disabled={submitting}>Edit diagnosis</Button><fieldset disabled={submitting} className="m-0 border-0 p-0"><ReflectionForm finish onNext={() => void submit()} /></fieldset></>}
-      {submitting && <p role="status">{processing?.terminal ? 'Opening the saved assessment result…' : 'Please wait for the server result. Each assessment stage can take up to five minutes.'}</p>}
     </main>
   </div>
 }

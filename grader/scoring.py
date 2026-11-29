@@ -3,9 +3,11 @@
 from fractions import Fraction
 
 LEGACY_VERSION = "bedside-weighted-closure-60-v1"
-CURRENT_VERSION = "bedside-weighted-closure-60-v2"
+PREVIOUS_VERSION = "bedside-weighted-closure-60-v2"
+CURRENT_VERSION = "bedside-weighted-closure-60-v3"
 WEIGHTS = {
     LEGACY_VERSION: {"communication": 15, "history": 25, "closure": 60},
+    PREVIOUS_VERSION: {"communication": 25, "history": 15, "closure": 60},
     CURRENT_VERSION: {"communication": 25, "history": 15, "closure": 60},
 }
 SECTIONS = (
@@ -57,6 +59,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
     if not isinstance(version, str) or version not in WEIGHTS:
         version = CURRENT_VERSION
     policy = grading_policy(cards, version=version)
+    count_na_as_zero = version == CURRENT_VERSION
     reasons = []
     publishable = False
     as_recorded = release_data.get("transcript_policy") == "as_recorded"
@@ -99,39 +102,47 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
             reasons.append("The report did not pass rubric and transcript evidence checks.")
 
     ratings = findings.model_dump()["criteria"] if publishable else {}
-    percentages = {
-        key: rating["score"] * 50 if rating.get("status") == "rated" else None
-        for key, rating in ratings.items()
-    }
+    percentages = {}
+    for key, rating in ratings.items():
+        status = rating["status"]
+        if status == "rated":
+            percentages[key] = rating["score"] * 50
+        else:
+            percentages[key] = 0 if count_na_as_zero and status == "not_applicable" else None
     complete = as_recorded or snapshot.get("transcript_complete") is True
     sections = []
     exact = {}
     for section in policy["sections"]:
         keys = section["criterion_ids"]
-        excluded = [key for key in keys if ratings.get(key, {}).get("status") == "not_applicable"]
-        applicable = [key for key in keys if key not in excluded]
+        not_applicable = [key for key in keys if ratings.get(key, {}).get("status") == "not_applicable"]
+        applicable = [key for key in keys if key not in not_applicable]
         rated = [key for key in applicable if percentages.get(key) is not None]
+        counted = keys if count_na_as_zero else applicable
+        scored = [key for key in counted if percentages.get(key) is not None]
         percentage = None
         if not keys:
             status, reason = "not_applicable", "Outside this rubric. Its weight is not redistributed."
-        elif publishable and not applicable:
+        elif publishable and not counted:
             status, reason = "not_applicable", "No applicable criteria. Its weight is not redistributed."
         elif not publishable:
             status, reason = "unavailable", reasons[0]
         elif not complete:
             status, reason = "partial", "Interview completeness is unverified; section grade withheld."
-        elif len(rated) != len(applicable):
+        elif len(scored) != len(counted):
             status, reason = "partial", "Some criteria lack reliable evidence; section grade withheld."
         else:
-            exact[section["id"]] = Fraction(100 * sum(ratings[key]["score"] for key in rated), 2 * len(rated))
+            exact[section["id"]] = Fraction(sum(percentages[key] for key in scored), len(scored))
             percentage = rounded(exact[section["id"]])
-            status, reason = "available", (
-                "Based on what the saved transcript demonstrates, including interrupted fragments."
-                if as_recorded else "Based on equally weighted applicable criteria in this section."
-            )
+            status = "available"
+            if count_na_as_zero and not_applicable:
+                reason = "All criteria in this section count equally. Criteria marked not applicable contribute zero."
+            elif as_recorded:
+                reason = "Based on what the saved transcript demonstrates, including interrupted fragments."
+            else:
+                reason = "Based on equally weighted applicable criteria in this section."
         sections.append({
             **section, "status": status, "percentage": percentage, "reason": reason,
-            "rated_count": len(rated), "applicable_count": len(applicable), "not_applicable_count": len(excluded),
+            "rated_count": len(rated), "applicable_count": len(applicable), "not_applicable_count": len(not_applicable),
             "contribution": rounded(exact[section["id"]] * section["weight"]) / 100
             if section["id"] in exact else None,
         })
@@ -157,6 +168,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         "status": "available" if overall is not None else "unavailable",
         "percentage": overall, "sections": sections, "criterion_percentages": percentages,
         "criterion_statuses": {key: rating["status"] for key, rating in ratings.items()},
+        "not_applicable_counts_as_zero": count_na_as_zero,
         "unweighted_criteria": policy["unweighted_criteria"], "unmapped_criteria": policy["unmapped_criteria"],
         "reason": "Weighted from section scores before rounding." if overall is not None else " ".join(reasons),
         "formula": f'Closure × {weights["closure"]}% + communication × {weights["communication"]}% '
