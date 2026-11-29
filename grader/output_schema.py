@@ -9,6 +9,35 @@ def closed(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
+def supports_strict_output(schema: dict) -> bool:
+    """Check the object unions used by the bound-citation and review schemas."""
+    definitions = schema.get("$defs", {})
+
+    def compatible(node):
+        if isinstance(node, list):
+            return all(compatible(child) for child in node)
+        if not isinstance(node, dict):
+            return True
+        if node.get("enum") == []:
+            return False
+        if "anyOf" in node:
+            # Strict generation cannot disambiguate object alternatives with the
+            # same first field, such as citations for two different turns.
+            if node.get("type") == "object":
+                return False
+            first_keys = []
+            for option in node["anyOf"]:
+                if "$ref" in option:
+                    option = definitions.get(option["$ref"].rsplit("/", 1)[-1], option)
+                if option.get("type") == "object":
+                    first_keys.append(next(iter(option.get("properties", {})), None))
+            if len(first_keys) != len(set(first_keys)):
+                return False
+        return all(compatible(value) for value in node.values())
+
+    return compatible(schema)
+
+
 def quotation_choices(text: str, limit: int = 120) -> list[str]:
     """Deterministic, verbatim source spans. No model-generated quotation text."""
     if limit < 1:

@@ -381,9 +381,16 @@ def freeze_assessment(session_id: str, context: dict) -> dict:
         return snapshot
 
 
-def publish_assessment(session_id: str, report: dict) -> dict:
+def publish_assessment(session_id: str, report: dict, *, replace_rejected_request: bool = False) -> dict:
     with _lock, _db() as conn:
-        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, json.dumps(report)))
+        payload = json.dumps(report)
+        conn.execute("INSERT OR IGNORE INTO reports(session_id,json) VALUES (?,?)", (session_id, payload))
+        if replace_rejected_request:
+            conn.execute(
+                "UPDATE reports SET json = ? WHERE session_id = ? AND EXISTS "
+                "(SELECT 1 FROM json_each(reports.json, '$.reason_codes') WHERE value = 'provider_request_rejected')",
+                (payload, session_id),
+            )
         row = conn.execute("SELECT r.json, s.assessment_stale, a.snapshot FROM reports r JOIN sessions s ON s.id = r.session_id LEFT JOIN assessment_inputs a ON a.session_id = r.session_id WHERE r.session_id = ?", (session_id,)).fetchone()
         return _report_view(dict(row))
 

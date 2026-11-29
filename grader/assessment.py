@@ -23,7 +23,7 @@ from grader.evidence import (
     separate_unsupported_contradictions,
 )
 from grader.knowledge import Resource, ResourcePack
-from grader.output_schema import decode_output, output_schema
+from grader.output_schema import decode_output, output_schema, supports_strict_output
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
@@ -572,6 +572,20 @@ def resolve_criterion_review(
     raw: dict, release: Release, *, turns: list[dict] | None = None, compromised: frozenset[str] = frozenset(),
 ) -> tuple[Review, CriterionReview]:
     """Turn explicit per-criterion decisions into validated replacements, never a global veto."""
+    if release.prompt_version == "automatic-flow-16" and release.transcript_policy == "as_recorded":
+        decisions = raw.get("criterion_reviews")
+        if isinstance(decisions, dict) and decisions.keys() == release.criteria.keys():
+            # An unsupported decision must not be treated as approval or erase
+            # the other explicit, independently reviewed decisions.
+            decisions = decisions.copy()
+            for key, item in decisions.items():
+                if not isinstance(item, dict):
+                    continue
+                decision = item.get("decision")
+                if decision == "not_applicable" or (decision == "omitted" and key not in OMISSION_CRITERIA):
+                    decisions[key] = {"decision": "withhold",
+                                      "rationale": "The reviewer did not return a valid decision for this criterion."}
+            raw = {**raw, "criterion_reviews": decisions}
     audit = CriterionReview.model_validate(raw)
     if audit.criterion_reviews.keys() != release.criteria.keys():
         raise ValueError("Review must explicitly inspect every criterion")
@@ -579,6 +593,16 @@ def resolve_criterion_review(
     if set(audit.corrections) != corrected:
         raise ValueError("Review corrections must match the criteria marked correct")
     corrections = dict(audit.corrections)
+    clarity = corrections.get("clear_language")
+    if release.prompt_version == "automatic-flow-16" and clarity and clarity.score == 0:
+        rationale = f"{clarity.rationale} {audit.criterion_reviews['clear_language'].rationale}".casefold()
+        if any(term in rationale for term in ("unprofessional", "not professional", "inappropriate language")) and not any(
+            term in rationale for term in ("jargon", "technical term", "unfamiliar term", "unexplained term")
+        ):
+            corrections["clear_language"] = Rating(
+                status="unable_to_assess", score=None, question_turn_id=None, evidence=[],
+                rationale="The correction addressed professionalism. This criterion measures understandable language.",
+            )
     for key, decision in audit.criterion_reviews.items():
         if decision.decision == "withhold":
             corrections[key] = Rating(status="unable_to_assess", score=None,
@@ -822,6 +846,10 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             + data.get("findings", {}).get("integrity_flags", []),
             graded_criteria=data.get("findings", {}).get("criteria"),
         )
+        # Keep the exact schema in the prompt. Complex unions can be rejected by
+        # the strict decoder before it reads the interview, so send JSON mode for
+        # those requests and retain the same local citation and rubric checks.
+        response_schema = schema if structured and supports_strict_output(schema) else None
         def user_message(payload):
             return json.dumps({**payload, "output_schema": schema}, ensure_ascii=False, separators=(",", ":"))
 
@@ -875,7 +903,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
                 max_tokens=STAGE_OUTPUT_TOKENS[stage],
                 request_timeout=STAGE_TIMEOUTS[stage],
                 stream_guard=True,
-                **({"response_schema": schema} if structured else {}),
+                **({"response_schema": response_schema} if response_schema is not None else {}),
             )
         except Exception as error:
             store.log_assessment_stage(
