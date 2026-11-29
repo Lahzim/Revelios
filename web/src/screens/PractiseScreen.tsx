@@ -9,9 +9,10 @@ import Button from '../components/ui/Button'
 import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 import type { TranscriptLine } from '../types'
 
-// Pitch demo case: Robert Hayes (patient_04, 17) has a visible bruise on his left cheekbone from a fall
-// while playing football. His case must explain it (P2 facts), otherwise the patient would improvise.
-const BRUISED_PATIENT = 'patient_04'
+// Hidden pitch demo: Robert Hayes (patient_04, 17) shows a bruise on his left cheekbone (football fall) ONLY
+// when the app is opened with ?demo=bruise (e.g. http://localhost:5173/?demo=bruise#choose). Normal runs and
+// the eval never see it. The story is in the pitch script; P2 facts explain it when asked.
+const BRUISED_PATIENT = new URLSearchParams(window.location.search).get('demo') === 'bruise' ? 'patient_04' : null
 
 // Reuse the existing voice client inside a same-origin frame. Its established lifecycle,
 // transcript outbox, recovery and session cleanup remain the source of truth.
