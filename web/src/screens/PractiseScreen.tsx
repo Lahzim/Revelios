@@ -147,7 +147,7 @@ export default function PractiseScreen() {
               <option value="">Select a saved session</option>{savedSessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </div>
-          <p className="m-0 text-xs text-ink-mute">Voice sessions have a five-minute limit. Transcripts are saved locally; audio is not recorded.</p>
+          <p className="m-0 text-xs text-ink-mute">Voice sessions have a twenty-minute limit. Transcripts are saved locally; audio is not recorded.</p>
           <details className="w-full max-w-[600px] rounded-card bg-white/70 p-3 text-left text-sm"><summary className="cursor-pointer">Activity and errors</summary><div className="mt-2 max-h-40 overflow-auto font-mono text-xs">{logs.map((line, i) => <div key={i}>{line}</div>)}</div><button className="mt-2 underline" type="button" onClick={() => button('recover')?.click()}>Retry unsaved transcripts</button></details>
         </section>
         <Conversation lines={messages} patientName={patient.name} />

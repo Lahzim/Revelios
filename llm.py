@@ -400,7 +400,7 @@ def text_model() -> tuple[str, str]:
 
 # --- Realtime voice (added on main by Hazem, kept verbatim) ---------------------------------------
 LOG = logging.getLogger("medlearn.llm")
-MODEL = os.getenv("OPENAI_REALTIME_MODEL") or "gpt-realtime-2.1-mini"
+MODEL = os.getenv("OPENAI_REALTIME_MODEL") or "gpt-realtime-2.1"
 
 
 class RealtimeBenchmark:

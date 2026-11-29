@@ -20,6 +20,11 @@ def test_personas_share_case_background_without_exposing_private_prompt(tmp_path
             assert patient_case['everyday_background']['basketball'] in prompt
             assert patient_case['everyday_background']['leisure'] in prompt
             assert patient_case['facts']['smoking']['text'] in prompt
+            if persona == 'anxious':
+                assert patient_case['everyday_background']['nationality'] in prompt
+                assert 'Sarah is American.' in prompt
+            assert 'Never tell the student to work it out' in prompt
+            assert 'Never narrate how you would respond' in prompt
             assert 'alcohol or drug use' in prompt
             assert 'basketball' not in str(response)
             # Older cases without everyday background still produce a usable prompt.
