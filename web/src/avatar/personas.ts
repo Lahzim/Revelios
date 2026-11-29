@@ -13,7 +13,7 @@ export interface AvatarPersona {
 // Keys are P2's persona ids (personas/*.json "id").
 export const PERSONAS: Record<string, AvatarPersona> = {
   // Anxious and talkative → worried resting face.
-  anxious_talker: { restingMood: 'worried', defaultSex: 'M' }, // all 4 patients on main are men (Hazem, 22:56)
+  anxious_talker: { restingMood: 'worried', defaultSex: 'F' }, // Sarah Carter (main 1d60a33: identity gender woman)
   // Reserved downplayer with dry humour → calm resting face (amusement comes from P2's tags).
   reserved_downplayer: { restingMood: 'neutral', defaultSex: 'M' },
   // Added on main by Hazem (PR #3). Both rest on a calm face; reactions come from P2's tags.

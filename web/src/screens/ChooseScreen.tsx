@@ -11,7 +11,7 @@ export default function ChooseScreen() {
   const [selected, setSelected] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   // Download the 3D patients while the student picks one, so Practise opens with the face ready.
-  useEffect(() => PILE.forEach((p) => preloadAvatar({ age: Number(p.sub) || null, sex: 'M' }, p.id)), [])
+  useEffect(() => PILE.forEach((p) => preloadAvatar({ age: Number(p.sub) || null }, p.id)), [])
   const n = PILE.length
   const si = PILE.findIndex((p) => p.id === selected)
   const chosen = PILE[si]
