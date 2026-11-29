@@ -10,6 +10,11 @@ export type Dialog = 'road' | 'signin' | 'create' | 'quick'
 // The only thing "signing in" does. Separate from localStudentId(), which progress is keyed on.
 const SIGNED_IN = 'revelios-mock-signed-in'
 export const isSignedIn = () => sessionStorage.getItem(SIGNED_IN) === '1'
+export const isTeacher = () => sessionStorage.getItem(SIGNED_IN) === 'teacher'
+function signInAsTeacher() {
+  sessionStorage.setItem(SIGNED_IN, 'teacher')
+  navigate('supervisor')
+}
 function signInAsStudent() {
   sessionStorage.setItem(SIGNED_IN, '1')
   navigate('choose')
@@ -19,7 +24,6 @@ const TITLE_ID = 'home-dialog-title'
 const FIELD = 'box-border min-h-11 w-full rounded-input border border-hairline-input bg-white px-3 text-[15px] text-ink'
 const LABEL = 'flex min-w-0 flex-col gap-1.5 text-sm font-normal'
 const LINK = 'inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-sm text-primary'
-const DEMO_NOTE = "Demo version: sign-in isn't connected yet, so you can continue without an account."
 
 function Title({ children }: { children: ReactNode }) {
   return <h2 id={TITLE_ID} tabIndex={-1} className="m-0 pr-10 text-[30px] leading-tight font-light tracking-[-0.6px] outline-none">{children}</h2>
@@ -58,16 +62,15 @@ function Quick({ go }: { go: (d: Dialog) => void }) {
   return (
     <Form onSubmit={signInAsStudent}>
       <div className="flex flex-col gap-1.5">
-        <Title>Sign in to start practicing</Title>
+        <Title>Welcome, Doctor</Title>
         <p className="m-0 text-[15px] text-ink-secondary">One step, then you pick your patient.</p>
       </div>
       <Email label="Email" />
       <Password />
-      <TactileButton type="submit" className="min-h-[52px]! text-[17px]!">Sign in and start <span aria-hidden="true">→</span></TactileButton>
+      <TactileButton type="submit" className="min-h-[52px]! text-[17px]!">Sign in</TactileButton>
       <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 text-sm text-ink-secondary">
         No account yet? <button type="button" className={LINK} onClick={() => go('create')}>Create one</button>
       </p>
-      <p className="m-0 text-[13px] text-ink-secondary">{DEMO_NOTE}</p>
     </Form>
   )
 }
@@ -76,11 +79,11 @@ function SignIn({ go }: { go: (d: Dialog) => void }) {
   const [role, setRole] = useState<'student' | 'supervisor'>('student')
   const student = role === 'student'
   return (
-    <Form onSubmit={() => (student ? signInAsStudent() : navigate('supervisor'))}>
-      <Title>{student ? 'Welcome, future Doctor' : 'Welcome, Doctor'}</Title>
+    <Form onSubmit={() => (student ? signInAsStudent() : signInAsTeacher())}>
+      <Title>Welcome, Doctor</Title>
       <fieldset className="m-0 grid grid-cols-2 gap-2 border-0 p-0">
         <legend className="mb-2 p-0 text-sm">You're signing in as:</legend>
-        {([['student', 'Medical student'], ['supervisor', 'Supervising doctor']] as const).map(([id, label]) => (
+        {([['student', 'Student'], ['supervisor', 'Teacher']] as const).map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -95,8 +98,7 @@ function SignIn({ go }: { go: (d: Dialog) => void }) {
       <Email label="University or personal email" />
       <Password />
       <button type="button" className={`${LINK} self-end`} onClick={() => go('create')}>Create account</button>
-      <TactileButton type="submit" className="min-h-[52px]! text-[17px]!">{student ? 'Sign in as student' : 'Sign in as supervisor'} <span aria-hidden="true">→</span></TactileButton>
-      <p className="m-0 text-[13px] text-ink-secondary">{DEMO_NOTE}</p>
+      <TactileButton type="submit" className="min-h-[52px]! text-[17px]!">Sign in</TactileButton>
     </Form>
   )
 }
@@ -114,7 +116,7 @@ function CreateAccount() {
         <Password />
         <Password label="Confirm password" />
         <label className={`${LABEL} sm:col-span-2`}>
-          Supervising doctor
+          Teacher
           <select className={FIELD}><option>Dr. Anna Weber · Internal medicine</option><option>No supervisor yet</option></select>
         </label>
       </div>
@@ -132,12 +134,10 @@ function CreateAccount() {
         </span>
       </label>
       <TactileButton type="submit" className="min-h-[52px]! text-[17px]!">Create account and pick a patient <span aria-hidden="true">→</span></TactileButton>
-      <p className="m-0 text-[13px] text-ink-secondary">{DEMO_NOTE}</p>
     </Form>
   )
 }
 
-const MOCK = 'Mock in demo'
 const ROADS = {
   student: [
     ['Create your account', 'Name, university, email. Thirty seconds.', 'Once'],
@@ -146,10 +146,10 @@ const ROADS = {
     ['Score and reflect', 'See what you covered and missed, then ask your supervisor.', 'After each session'],
   ],
   supervisor: [
-    ['Create your account', 'Sign up as a supervising doctor.', MOCK],
-    ['Follow your students', 'See each session’s score and the exact quotes.', MOCK],
-    ['Answer questions', 'Students ask after a session; you reply.', MOCK],
-    ['Create patients', 'Build new cases with a personality and hidden facts.', MOCK],
+    ['Open your workspace', 'Choose Teacher when signing in.', 'Sign in'],
+    ['Invite students', 'Share your class code so students can join.', 'Students'],
+    ['Review practice', 'Open a student to see their sessions and assessment feedback.', 'Students'],
+    ['Create patients', 'Choose a personality and add symptoms for your class to explore.', 'Patients'],
   ],
 }
 
@@ -163,7 +163,7 @@ function Roadmap({ go, start }: { go: (d: Dialog) => void; start: () => void }) 
           <p className="m-0 text-base text-ink-secondary">A short roadmap, so you know what happens at each step.</p>
         </div>
         <div role="group" aria-label="Who are you" className="inline-flex flex-wrap gap-1 rounded-full bg-pale-soft p-1">
-          {([['student', 'Medical student'], ['supervisor', 'Senior doctor']] as const).map(([id, label]) => (
+          {([['student', 'Student'], ['supervisor', 'Teacher']] as const).map(([id, label]) => (
             <Choice key={id} on={track === id} onClick={() => setTrack(id)} className={track === id ? '' : 'border-transparent! bg-transparent!'}>{label}</Choice>
           ))}
         </div>

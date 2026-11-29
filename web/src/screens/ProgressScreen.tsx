@@ -91,7 +91,7 @@ function InterviewDetails({ attempt }: { attempt: PracticeAttempt }) {
       <div><span>Patient comfort</span><strong>{attempt.comfort.start}/10 <span aria-hidden="true">→</span><span className="sr-only"> to </span> {attempt.comfort.end}/10</strong></div>
       <p>{attempt.comfort.patient_left ? 'The patient ended the interview.' : 'Simulated patient reaction, separate from the score.'}</p>
     </div>}
-    {attempt.has_feedback && <Button variant="secondary" className="progress-detail-link" onClick={() => openInterviewFeedback(attempt.session_id)}>Open interview feedback</Button>}
+    {attempt.has_feedback && <Button variant="secondary" className="progress-detail-link" onClick={() => openInterviewFeedback(attempt.session_id)}>Open Practice Feedback</Button>}
   </section>
 }
 

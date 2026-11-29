@@ -6,7 +6,9 @@ import Modal from '../components/ui/Modal'
 import StaticBackground from '../components/ui/StaticBackground'
 import Stepper from '../components/ui/Stepper'
 import TactileButton from '../components/ui/TactileButton'
-import { PATIENTS, localStudentId, saveSelection } from '../api/patients'
+import ClassAccess from '../components/practise/ClassAccess'
+import type { Classroom } from '../api/classroom'
+import { PATIENTS, classFile, localStudentId, saveSelection } from '../api/patients'
 
 // Built from web/design-ref/D2-Choose.dc.html. The pile needs 1200px; below that the folders sit in a grid.
 const POSE = ['xl:mt-11 xl:-rotate-8', 'xl:mt-4 xl:-ml-[50px] xl:-rotate-3', 'xl:mt-2 xl:-ml-[50px] xl:rotate-2', 'xl:mt-[30px] xl:-ml-[50px] xl:rotate-7']
@@ -31,7 +33,10 @@ export default function ChooseScreen() {
   const [selected, setSelected] = useState<string | null>(null)
   // Download the 3D patients while the student picks one, so Practise opens with the face ready.
   useEffect(() => PATIENTS.forEach((p) => preloadAvatar({ age: p.age ?? null }, p.id)), [])
-  const chosen = PATIENTS.find((p) => p.id === selected)
+  const [classOpen, setClassOpen] = useState(false)
+  const [classroom, setClassroom] = useState<Classroom | null>(null)
+  const assigned = classroom?.patients.find((p) => p.id === selected)
+  const chosen = assigned ? classFile(assigned) : PATIENTS.find((p) => p.id === selected)
   const field = (k: string) => chosen?.fields.find((f) => f.k === k)?.v
 
   return (
@@ -41,7 +46,8 @@ export default function ChooseScreen() {
       <header className="relative mx-auto box-border flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-6 px-6 py-[18px]">
         <Logo />
         <Stepper active={0} className="order-last min-w-0 flex-[1_0_100%] md:order-none md:flex-[0_1_520px]" />
-        <Button variant="secondary" to="progress">My progress</Button>
+        <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setClassOpen(true)}>My class</Button>
+          <Button variant="secondary" to="progress">My progress</Button></div>
       </header>
 
       <main className="relative mx-auto box-border flex w-full max-w-[1200px] flex-1 flex-col items-center gap-2.5 px-6 pt-8 pb-16 text-center">
@@ -75,7 +81,16 @@ export default function ChooseScreen() {
             </li>
           ))}
         </ul>
+        {!!classroom?.patients.length && <section className="mt-8 w-full max-w-[900px] text-left">
+          <h2 className="text-2xl font-light">Class patients</h2>
+          <div className="grid gap-4 sm:grid-cols-2">{classroom.patients.map((p) =>
+            <button key={p.id} type="button" aria-haspopup="dialog" onClick={() => setSelected(p.id)}
+              className="flex min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 rounded-folder border border-paper-line bg-folder px-5 py-4 text-left shadow-paper">
+              <span className="break-words font-hand text-3xl">{p.name}</span><span>{p.age} years</span>
+            </button>)}</div>
+        </section>}
       </main>
+      <ClassAccess open={classOpen} onClose={() => setClassOpen(false)} onLoad={setClassroom} />
 
       <Modal open={!!chosen} onClose={() => setSelected(null)} labelledBy="fiche-title" className="max-w-[980px] bg-folder!">
         {chosen && (
@@ -83,7 +98,7 @@ export default function ChooseScreen() {
             <div className="relative flex flex-wrap gap-x-9 gap-y-6 rounded-lg bg-paper px-5 pt-12 pb-6 shadow-paper sm:px-11 sm:pt-10 sm:pb-[34px]">
               <Clip className="-top-4 right-[90px]" />
               <div className="flex flex-[1_0_220px] flex-col items-center gap-3.5 md:flex-[0_0_220px]">
-                <img src={chosen.photo} alt={`${chosen.name}, patient avatar`} className="box-border h-[250px] w-[220px] border-8 border-white bg-[#efe3cc] object-cover object-[center_30%] shadow-[0_6px_16px_rgba(28,30,84,.14)]" />
+                {chosen.photo && <img src={chosen.photo} alt={`${chosen.name}, patient avatar`} className="box-border h-[250px] w-[220px] border-8 border-white bg-[#efe3cc] object-cover object-[center_30%] shadow-[0_6px_16px_rgba(28,30,84,.14)]" />}
                 <span className="text-[13px] tracking-[2px] text-ink-secondary uppercase">{chosen.no}</span>
               </div>
               <div className="flex min-w-0 flex-[1_1_min(420px,100%)] flex-col gap-3.5">
@@ -92,12 +107,13 @@ export default function ChooseScreen() {
                   <Row label="Name">{chosen.name}</Row>
                   <Row label="Age">{chosen.age}</Row>
                 </div>
+                {!assigned && <>
                 <Row label="Reason for visit · in the patient’s words">{field('Reason for visit')}</Row>
                 {/* Same opening fact as the reason for visit: every other symptom stays gated behind a question. */}
                 <Row label="Symptoms noted at the desk" note="Everything else: find out in the conversation.">Chest tightness</Row>
-                <Row label="Past appointments">{field('Past appointments')}</Row>
+                <Row label="Past appointments">{field('Past appointments')}</Row></>}
                 <div className="flex justify-end pt-2.5 pb-1">
-                  <TactileButton to="practise" className="min-h-14! px-7! text-lg!" onClick={() => saveSelection({ persona: chosen.id, studentId: localStudentId(), accessToken: '', mode: 'voice' })}>
+                  <TactileButton to="practise" className="min-h-14! px-7! text-lg!" onClick={() => saveSelection({ persona: chosen.id, studentId: localStudentId(), accessToken: '', mode: 'voice', patient: assigned })}>
                     Start practice session <span aria-hidden="true">→</span>
                   </TactileButton>
                 </div>

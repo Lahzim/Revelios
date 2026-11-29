@@ -1,20 +1,18 @@
 import AssessmentLab from './AssessmentLab'
-import type { JSX } from 'react'
+import { useEffect, type JSX } from 'react'
 import { DEV_NAV, navigate, ROUTES, useRoute, type Route } from './app/router'
 import ChooseScreen from './screens/ChooseScreen'
 import FeedbackScreen from './screens/FeedbackScreen'
 import FinishScreen from './screens/FinishScreen'
+import { isTeacher } from './components/home/HomeDialogs'
 import HomeScreen from './screens/HomeScreen'
-import Logo from './components/ui/Logo'
+import SupervisorScreen from './screens/SupervisorScreen'
+import CreateScreen from './screens/CreateScreen'
 import KitScreen from './screens/KitScreen'
 import PractiseScreen from './screens/PractiseScreen'
 import BedrockTextScreen from './screens/BedrockTextScreen'
 import { readSelection } from './api/patients'
 import ProgressScreen from './screens/ProgressScreen'
-
-function TeacherUnavailable() {
-  return <main className="p-8"><Logo /><h1>Teacher tools are not available yet</h1><p>Teacher sign-in and patient creation are not configured.</p><button onClick={() => navigate('home')}>Return home</button></main>
-}
 
 function PractiseRoute() { return readSelection()?.mode === 'text' ? <BedrockTextScreen /> : <PractiseScreen /> }
 
@@ -26,8 +24,9 @@ const SCREENS: Record<Route, () => JSX.Element> = {
   finish: FinishScreen,
   feedback: FeedbackScreen,
   progress: ProgressScreen,
-  supervisor: TeacherUnavailable,
-  create: TeacherUnavailable,
+  supervisor: SupervisorScreen,
+  'teacher-patients': SupervisorScreen,
+  create: CreateScreen,
   kit: KitScreen,
 }
 
@@ -55,8 +54,13 @@ function DevNav({ current }: { current: Route }) {
 
 export default function App() {
   const route = useRoute()
+  const teacherRoute = route === 'supervisor' || route === 'teacher-patients' || route === 'create'
+  const needsTeacher = teacherRoute && !isTeacher()
+  useEffect(() => {
+    if (needsTeacher) navigate('home')
+  }, [needsTeacher])
   if (window.location.pathname === "/assessment-lab" || new URLSearchParams(window.location.search).has("run")) return <AssessmentLab />
-  const Screen = SCREENS[route]
+  const Screen = needsTeacher ? HomeScreen : SCREENS[route]
   return (
     <>
       <Screen />

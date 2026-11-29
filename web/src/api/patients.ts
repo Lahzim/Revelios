@@ -1,3 +1,4 @@
+import type { PublishedPatient } from './classroom'
 import type { PatientFile } from '../types'
 
 export const PATIENTS: PatientFile[] = [
@@ -28,14 +29,26 @@ export function localStudentId(): string {
 
 export const SELECTION_KEY = 'medlearn-practice-selection'
 let accessToken = ''
+export const studentToken = () => accessToken
 export function saveSelection(selection: Selection) {
   accessToken = selection.accessToken
-  sessionStorage.setItem(SELECTION_KEY, JSON.stringify({ persona: selection.persona, studentId: selection.studentId, mode: selection.mode }))
+  sessionStorage.setItem(SELECTION_KEY, JSON.stringify({ persona: selection.persona, studentId: selection.studentId, mode: selection.mode, patient: selection.patient }))
 }
-export type Selection = { persona: string; studentId: string; accessToken: string; mode: 'voice' | 'text' }
+export type Selection = { persona: string; studentId: string; accessToken: string; mode: 'voice' | 'text'; patient?: PublishedPatient }
 export function readSelection(): Selection | null {
   try {
     const s = JSON.parse(sessionStorage.getItem(SELECTION_KEY) || 'null') as Selection | null
-    return s && PATIENTS.some((p) => p.id === s.persona) && !!s.studentId?.trim() ? { ...s, mode: s.mode === 'text' ? 'text' : 'voice', accessToken } : null
+    return s && selectedPatient(s) && !!s.studentId?.trim() ? { ...s, mode: s.mode === 'text' ? 'text' : 'voice', accessToken } : null
   } catch { return null }
+}
+
+export function classFile(p: PublishedPatient): PatientFile {
+  return { id: p.id, name: p.name, age: p.age, presentation: p.presentation, no: 'Class patient',
+    sub: p.age + ' years', locked: false, fields: [{ k: 'Name', v: p.name }, { k: 'Age', v: String(p.age) }] }
+}
+
+export function selectedPatient(s: Selection | null) {
+  const builtIn = PATIENTS.find((p) => p.id === s?.persona)
+  if (builtIn) return builtIn
+  if (s?.patient && s.patient.id === s.persona && /^custom_[a-f0-9]{32}$/.test(s.persona)) return classFile(s.patient)
 }

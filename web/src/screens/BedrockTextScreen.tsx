@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { navigate } from '../app/router'
-import { PATIENTS, readSelection } from '../api/patients'
+import { selectedPatient, readSelection } from '../api/patients'
 import { resetAnswers } from '../components/feedback/answers'
 import Conversation from '../components/practise/Conversation'
 import PatientFile from '../components/practise/PatientFile'
@@ -12,7 +12,7 @@ import type { TranscriptLine } from '../types'
 type Pending = { text: string; eventId: string }
 export default function BedrockTextScreen() {
   const [selection] = useState(readSelection)
-  const patient = PATIENTS.find((p) => p.id === selection?.persona)
+  const patient = selectedPatient(selection)
   const [sessionId, setSessionId] = useState('')
   const [lines, setLines] = useState<TranscriptLine[]>([])
   const [message, setMessage] = useState('')

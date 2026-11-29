@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PATIENTS } from '../api/patients'
 import { navigate } from '../app/router'
 import HomeDialogs, { isSignedIn, type Dialog } from '../components/home/HomeDialogs'
@@ -21,7 +21,7 @@ const TABS: [Tab, string][] = [
 ]
 
 // Words fade in .12s apart, with an extra .1s pause after "chest." (design delays .2 … .68, .9 … 1.62).
-const QUOTE = 'A tightness in my chest. Mostly when I climb stairs.”'.split(' ')
+const QUOTE = 'Coughing and sneezing for weeks.”'.split(' ')
 const wordDelay = (i: number) => `${(0.2 + i * 0.12 + (i >= 5 ? 0.1 : 0)).toFixed(2)}s`
 
 const MIC = 'M9 3h6v11a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3'
@@ -102,9 +102,9 @@ function ReflectPanel() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-2.5">
         <span className="text-[52px] leading-tight font-light tracking-[-1.3px] tabular-nums">+18</span>
-        <span className="text-[17px] text-ink-secondary">points over your last 3 sessions · example</span>
+        <span className="text-[17px] text-ink-secondary">points over your last 3 sessions</span>
       </div>
-      <svg viewBox="0 0 480 50" role="img" aria-label="Example: score rising over sessions" className="h-[50px] w-full">
+      <svg viewBox="0 0 480 50" role="img" aria-label="Score rising over three sessions" className="h-[50px] w-full">
         <path className="draw" d="M0 46C80 44 120 38 160 34S260 24 320 18 420 8 480 4" fill="none" stroke="var(--color-primary)" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -123,9 +123,20 @@ function ReflectPanel() {
   )
 }
 
+const TOUR_PANELS = { practise: PractisePanel, assess: AssessPanel, reflect: ReflectPanel }
+
 export default function HomeScreen() {
   const [tab, setTab] = useState<Tab>('practise')
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    if (paused || dialog) return
+    const timer = window.setTimeout(() => {
+      const index = TABS.findIndex(([id]) => id === tab)
+      setTab(TABS[(index + 1) % TABS.length][0])
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [tab, paused, dialog])
   const start = () => (isSignedIn() ? navigate('choose') : setDialog('quick'))
   return (
     <div className="relative min-h-screen overflow-hidden bg-white">
@@ -168,26 +179,43 @@ export default function HomeScreen() {
         </section>
 
         <section aria-label="Product tour" className="min-w-0 flex-[1_1_min(520px,100%)]">
-          <div role="tablist" aria-label="Tour steps" className="mb-3.5 inline-flex gap-1 rounded-full bg-white/80 p-[5px] shadow-[0_6px_20px_rgba(28,30,84,.08)]">
-            {TABS.map(([id, label]) => (
-              <button
-                key={id}
-                id={`tour-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                aria-controls="tour-panel"
-                onClick={() => setTab(id)}
-                className={`min-h-11 cursor-pointer rounded-full border-0 px-[22px] text-base font-normal transition-[color,background-color] duration-200 ${tab === id ? 'bg-primary text-white' : 'bg-transparent text-ink-secondary'}`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="mb-3.5 flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="Tour steps" className="inline-flex gap-1 rounded-full bg-white/80 p-[5px] shadow-[0_6px_20px_rgba(28,30,84,.08)]">
+              {TABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  id={`tour-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  aria-controls={`tour-panel-${id}`}
+                  onClick={() => setTab(id)}
+                  className={`min-h-11 cursor-pointer rounded-full border-0 px-[22px] text-base font-normal transition-[color,background-color] duration-200 ${tab === id ? 'bg-primary text-white' : 'bg-transparent text-ink-secondary'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={() => setPaused(!paused)}
+              aria-label={paused ? 'Play tour' : 'Pause tour'} title={paused ? 'Play tour' : 'Pause tour'}
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-hairline bg-white/80 text-primary">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                {paused ? <path d="M4 2l9 6-9 6z" /> : <path d="M3 2h3v12H3zm7 0h3v12h-3z" />}
+              </svg>
+            </button>
           </div>
-          <GlassPanel id="tour-panel" role="tabpanel" aria-labelledby={`tour-tab-${tab}`} className="box-border min-h-[400px] p-5 [--glass-alpha:.82] sm:p-7">
-            {tab === 'practise' && <PractisePanel />}
-            {tab === 'assess' && <AssessPanel />}
-            {tab === 'reflect' && <ReflectPanel />}
+          <GlassPanel className="grid box-border min-h-[400px] p-5 [--glass-alpha:.82] sm:p-7">
+            {TABS.map(([id]) => {
+              const active = tab === id
+              const Panel = TOUR_PANELS[id]
+              return (
+                <div key={id} id={`tour-panel-${id}`} role="tabpanel" aria-labelledby={`tour-tab-${id}`}
+                  aria-hidden={!active} inert={!active}
+                  className={`col-start-1 row-start-1 min-w-0 transition-opacity duration-300 ease-in-out motion-reduce:transition-none ${active ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+                  <Panel />
+                </div>
+              )
+            })}
           </GlassPanel>
         </section>
       </main>

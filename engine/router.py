@@ -16,10 +16,12 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from engine import core
+from engine.teachers import Name, router as teacher_router
 import llm
 from db import store
 
 router = APIRouter(tags=["engine (P2)"])
+router.include_router(teacher_router)
 
 
 class CreateSessionIn(BaseModel):  # PROVISIONAL
@@ -255,3 +257,28 @@ async def events(session_id: str, request: Request) -> StreamingResponse:
             core.unsubscribe(session_id, q)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+class EnrollmentIn(BaseModel):
+    display_name: Name
+    class_code: str = Field(min_length=1, max_length=32)
+
+
+@router.get("/students/{student_id}/class")
+def student_class(student_id: str, request: Request) -> dict:
+    authorize_student(request, student_id)
+    return {"enrollment": store.enrollment(student_id), "patients": store.class_patients(student_id)}
+
+
+@router.put("/students/{student_id}/class")
+def join_class(student_id: str, body: EnrollmentIn, request: Request) -> dict:
+    authorize_student(request, student_id)
+    if not store.enroll(student_id, body.display_name, body.class_code.strip().upper()):
+        raise HTTPException(404, "That class code was not found.")
+    return {"enrollment": store.enrollment(student_id)}
+
+
+@router.delete("/students/{student_id}/class")
+def leave_class(student_id: str, request: Request) -> dict:
+    authorize_student(request, student_id)
+    store.leave_class(student_id)
+    return {"enrollment": None}

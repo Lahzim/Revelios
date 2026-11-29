@@ -509,3 +509,92 @@ def save_reflection(session_id: str, reflection: dict[str, str]) -> None:
 def get_reflection(session_id: str) -> dict | None:
     rows = _query("SELECT reflection_json FROM coaching_reflections WHERE session_id = ?", (session_id,))
     return json.loads(rows[0]["reflection_json"]) if rows else None
+
+def add_teacher(name: str, key_hash: str, class_code: str) -> None:
+    _exec("INSERT INTO teachers VALUES (?, ?, ?, ?)", (uuid.uuid4().hex, name, key_hash, class_code))
+
+
+def teacher_by_key(key_hash: str) -> dict | None:
+    rows = _query("SELECT id, name, class_code FROM teachers WHERE key_hash = ?", (key_hash,))
+    return rows[0] if rows else None
+
+
+def enrollment(student_id: str) -> dict | None:
+    rows = _query("SELECT t.name AS teacher, e.display_name FROM enrollments e "
+                  "JOIN teachers t ON t.id=e.teacher_id WHERE student_id=?", (student_id,))
+    return rows[0] if rows else None
+
+
+def enroll(student_id: str, name: str, class_code: str) -> bool:
+    with _lock, _db() as conn:
+        teacher = conn.execute("SELECT id FROM teachers WHERE class_code=?", (class_code,)).fetchone()
+        if not teacher:
+            return False
+        conn.execute(
+            "INSERT INTO enrollments VALUES (?, ?, ?, ?) ON CONFLICT(student_id) DO UPDATE SET "
+            "teacher_id=excluded.teacher_id, display_name=excluded.display_name, joined_at=CASE "
+            "WHEN teacher_id=excluded.teacher_id THEN joined_at ELSE excluded.joined_at END",
+            (student_id, teacher["id"], name, _now()))
+        return True
+
+
+def leave_class(student_id: str) -> None:
+    _exec("DELETE FROM enrollments WHERE student_id=?", (student_id,))
+
+
+def teacher_roster(teacher_id: str) -> list[dict]:
+    return _query("SELECT e.student_id AS id, e.display_name, COUNT(s.id) AS sessions, COUNT(s.ended_at) AS completed, "
+                  "MAX(s.started_at) AS last_practice FROM enrollments e LEFT JOIN sessions s ON "
+                  "s.student_id=e.student_id AND s.started_at>=e.joined_at AND s.mode IN ('voice','text') "
+                  "WHERE e.teacher_id=? GROUP BY e.student_id ORDER BY e.display_name COLLATE NOCASE, e.student_id",
+                  (teacher_id,))
+
+
+def publish_patient(teacher_id: str, name: str, age: int, presentation: str, personality: str, symptoms: str) -> str:
+    patient_id = "custom_" + uuid.uuid4().hex
+    _exec("INSERT INTO teacher_patients VALUES (?, ?, ?, ?, ?, ?, ?)",
+          (patient_id, teacher_id, name, age, presentation, personality, symptoms))
+    return patient_id
+
+
+def teacher_patients(teacher_id: str) -> list[dict]:
+    return _query("SELECT id, name, age, presentation, personality, symptoms FROM teacher_patients "
+                  "WHERE teacher_id=? ORDER BY rowid DESC", (teacher_id,))
+
+
+def class_patients(student_id: str) -> list[dict]:
+    return _query("SELECT p.id, p.name, p.age, p.presentation FROM teacher_patients p JOIN enrollments e "
+                  "ON p.teacher_id=e.teacher_id WHERE e.student_id=? ORDER BY p.rowid DESC", (student_id,))
+
+
+def assigned_patient(student_id: str, patient_id: str) -> dict | None:
+    rows = _query("SELECT p.* FROM teacher_patients p JOIN enrollments e ON p.teacher_id=e.teacher_id "
+                  "WHERE e.student_id=? AND p.id=?", (student_id, patient_id))
+    return rows[0] if rows else None
+
+
+def local_teacher() -> dict:
+    import secrets
+
+    with _lock, _db() as conn:
+        teacher = conn.execute("SELECT id, name, class_code FROM teachers WHERE id=?", ("local-teacher",)).fetchone()
+        if not teacher:
+            conn.execute("INSERT INTO teachers VALUES (?, ?, ?, ?)",
+                         ("local-teacher", "Teacher", secrets.token_hex(32), secrets.token_hex(5).upper()))
+            teacher = conn.execute("SELECT id, name, class_code FROM teachers WHERE id=?", ("local-teacher",)).fetchone()
+        return dict(teacher)
+
+
+def teacher_student_progress(teacher_id: str, student_id: str) -> dict | None:
+    with _lock:
+        conn = _db()
+        student = conn.execute("SELECT student_id AS id, display_name, joined_at FROM enrollments "
+                               "WHERE teacher_id=? AND student_id=?", (teacher_id, student_id)).fetchone()
+        if not student:
+            return None
+        rows = conn.execute(
+            "SELECT s.id, s.patient_name, s.patient_age, s.started_at, s.ended_at, r.json AS report "
+            "FROM sessions s LEFT JOIN reports r ON r.session_id=s.id "
+            "WHERE s.student_id=? AND s.started_at>=? AND s.mode IN ('voice','text') "
+            "ORDER BY s.started_at DESC, s.id DESC", (student_id, student["joined_at"])).fetchall()
+        return {**dict(student), "sessions": [dict(row) for row in rows]}
