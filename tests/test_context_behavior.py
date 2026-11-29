@@ -27,6 +27,10 @@ def test_selected_context_reactions_reach_voice_prompt(tmp_path, monkeypatch):
                 for situation, behavior in profile['context_behavior'].items():
                     assert f'- {situation}: {behavior}' in prompt
                 assert 'not a script' in prompt
+                assert 'it does not need to be visible in every response' in prompt
+                assert 'let a resolved concern rest unless something changes' in prompt
+                assert 'do not independently assert an unconfirmed diagnosis as established fact' in prompt
+                assert profile['conversation_behavior'][2] in prompt
                 assert profile['identity']['name'] in prompt
                 if persona == 'anxious':
                     assert 'Occasionally volunteer one known, directly related clinical detail' in prompt

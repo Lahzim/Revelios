@@ -42,8 +42,8 @@ def test_conversation_survives_restart_and_preserves_fragments(tmp_path, monkeyp
         core._SESSIONS.pop(sid)
         conversation = client.get(f'/sessions/{sid}/conversation').json()
         assert conversation['session']['student']['id'] == 'learner-42'
-        assert conversation['session']['patient']['name'] == 'James Carter'
-        assert conversation['session']['patient']['age'] == 61
+        assert conversation['session']['patient']['name'] == 'Sarah Carter'
+        assert conversation['session']['patient']['age'] == 40
         assert 'persona_id' not in conversation['session']['patient']
         assert 'persona_label' not in conversation['session']['patient']
         assert store.get_session_record(sid)['persona_id'] == 'anxious'

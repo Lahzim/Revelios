@@ -8,7 +8,7 @@ from db import store
 from engine import core
 
 
-def test_both_personas_and_text_use_the_same_private_biography(tmp_path, monkeypatch):
+def test_personas_and_text_use_their_private_biographies(tmp_path, monkeypatch):
     monkeypatch.setenv('DB_PATH', str(tmp_path / 'test.sqlite'))
     monkeypatch.delenv('MEDLEARN_STUDENT_TOKENS', raising=False)
     monkeypatch.setattr(store, '_conn', None)
@@ -20,10 +20,11 @@ def test_both_personas_and_text_use_the_same_private_biography(tmp_path, monkeyp
             sid = response['session_id']
             voice_prompt = core.patient_instructions(sid)
             assert response['instructions'] == ''
-            for detail in case['everyday_background'].values():
+            patient_case = core.get_session(sid)['case']
+            for detail in patient_case['everyday_background'].values():
                 assert detail in voice_prompt
                 assert detail not in str(response)
-            with patch('engine.core.llm.complete', return_value='I have two adult children.') as model:
+            with patch('engine.core.llm.complete', return_value='Yes, I have children.') as model:
                 assert client.post(f'/sessions/{sid}/text_turn', json={'text':'Do you have children?'}).status_code == 200
                 assert model.call_args.args[0][0]['content'] == voice_prompt
     store._conn.close()

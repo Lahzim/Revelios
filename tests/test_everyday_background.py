@@ -16,9 +16,10 @@ def test_personas_share_case_background_without_exposing_private_prompt(tmp_path
             response = client.post('/sessions', json={'student_id':'learner','persona_id':persona}).json()
             prompt = core.patient_instructions(response['session_id'])
             assert response['instructions'] == ''
-            assert case['everyday_background']['basketball'] in prompt
-            assert case['everyday_background']['leisure'] in prompt
-            assert case['facts']['smoking']['text'] in prompt
+            patient_case = core.get_session(response['session_id'])['case']
+            assert patient_case['everyday_background']['basketball'] in prompt
+            assert patient_case['everyday_background']['leisure'] in prompt
+            assert patient_case['facts']['smoking']['text'] in prompt
             assert 'alcohol or drug use' in prompt
             assert 'basketball' not in str(response)
             # Older cases without everyday background still produce a usable prompt.
