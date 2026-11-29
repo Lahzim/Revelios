@@ -66,6 +66,7 @@ def debrief(snapshot: dict, report: dict) -> dict:
             **({key: resource.model_dump() for key, resource in release.reference_context.items()} if release else {}),
         },
         "transcript_complete": report.get("transcript_complete", snapshot.get("transcript_complete")),
+        "transcript_policy": release.transcript_policy if release else "verified",
         "diagnosis_given": report.get("diagnosis_given", ""),
         "assessment_context": {
             "profile": snapshot.get("assessment_profile"),

@@ -48,6 +48,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
     policy = grading_policy(cards)
     reasons = []
     publishable = False
+    as_recorded = release_data.get("transcript_policy") == "as_recorded"
     if report is None:
         reasons.append("Run the assessment to receive grades.")
     elif report.get("mock") or snapshot.get("mock"):
@@ -78,7 +79,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
             ):
                 raise ValueError("Scores must be integers")
             # Recheck the excerpt rule at this boundary as well as in the assessor.
-            if snapshot.get("transcript_complete") is not True and any(
+            if not as_recorded and snapshot.get("transcript_complete") is not True and any(
                 rating.score == 0 for rating in findings.criteria.values()
             ):
                 raise ValueError("Unverified absence-based zero")
@@ -91,7 +92,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         key: rating["score"] * 50 if rating.get("status") == "rated" else None
         for key, rating in ratings.items()
     }
-    complete = snapshot.get("transcript_complete") is True
+    complete = as_recorded or snapshot.get("transcript_complete") is True
     sections = []
     exact = {}
     for section in policy["sections"]:
@@ -113,7 +114,10 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         else:
             exact[section["id"]] = Fraction(100 * sum(ratings[key]["score"] for key in rated), 2 * len(rated))
             percentage = rounded(exact[section["id"]])
-            status, reason = "available", "Based on equally weighted applicable criteria in this section."
+            status, reason = "available", (
+                "Based on what the saved transcript demonstrates, including interrupted fragments."
+                if as_recorded else "Based on equally weighted applicable criteria in this section."
+            )
         sections.append({
             **section, "status": status, "percentage": percentage, "reason": reason,
             "rated_count": len(rated), "applicable_count": len(applicable), "not_applicable_count": len(excluded),
@@ -145,4 +149,5 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         "reason": "Weighted from section scores before rounding." if overall is not None else " ".join(reasons),
         "formula": "Closure × 60% + communication × 15% + history-taking × 25%",
         "formative": True,
+        "basis": "as_recorded" if as_recorded else "verified",
     }

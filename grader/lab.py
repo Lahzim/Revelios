@@ -157,16 +157,16 @@ def preview(body: PreviewInput) -> dict:
             or type(turn.get("id")) is not int
             or turn["id"] in seen
             or turn.get("role") not in ("student", "patient")
-            or type(turn.get("idx")) is not int
+            or (turn.get("idx") is not None and type(turn.get("idx")) is not int)
             or not isinstance(turn.get("text"), str)
             or not turn["text"].strip()
         ):
-            raise HTTPException(422, "Each turn needs a unique integer id, integer idx, student/patient role and text.")
+            raise HTTPException(422, "Each turn needs a unique integer id, integer or null idx, student/patient role and text.")
         seen.add(turn["id"])
     run_id = "lab-" + uuid.uuid4().hex
     snapshot = {**body.snapshot, "source_session_id": body.snapshot.get("session_id"), "session_id": run_id}
     try:
-        prepared = prepare(snapshot, body.profile)
+        prepared = prepare({**snapshot, "transcript_policy": "as_recorded"}, body.profile)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     store.create_lab_run(run_id, prepared)

@@ -5,14 +5,16 @@ from copy import deepcopy
 UNRELIABLE_QUALITY = frozenset({"interrupted_or_unverified", "unreliable", "inaudible"})
 
 
-def excluded_turn_ids(turns: list[dict]) -> set[int]:
+def excluded_turn_ids(turns: list[dict], *, as_recorded: bool = False) -> set[int]:
+    if as_recorded:
+        return set()
     return {turn["id"] for turn in turns if isinstance(turn.get("transcription_quality"), str)
             and turn["transcription_quality"] in UNRELIABLE_QUALITY}
 
 
-def grading_transcript(turns: list[dict]) -> list[dict]:
-    """Retain every position/ID, masking explicitly unreliable content for grading only."""
-    excluded = excluded_turn_ids(turns)
+def grading_transcript(turns: list[dict], *, as_recorded: bool = False) -> list[dict]:
+    """Preserve every position/ID; only the legacy verified policy masks text."""
+    excluded = excluded_turn_ids(turns, as_recorded=as_recorded)
     return [
         {**turn, "text": "[Unverified speech excluded from grading]", "excluded_from_assessment": True}
         if turn["id"] in excluded else dict(turn)

@@ -43,7 +43,7 @@ export default function FinishScreen() {
     <MeshBackground {...MESH.finish} />
     <header className="relative mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-5"><span className="text-xl font-medium">Revelios</span><span className="text-sm text-ink-secondary">{pending.patientName || 'Patient'} · {phase === 'diagnosis' ? 'Diagnosis' : 'Reflection'}</span></header>
     <main className="relative mx-auto flex max-w-[1040px] flex-col gap-4 px-6 py-10">
-      {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">Some of the transcript may be incomplete. Your assessment will be marked for review.</p>}
+      {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}
       {pending.body ? <div className="glass rounded-card p-8"><p>The assessment has already been submitted. Retry with the same answers.</p><Button onClick={() => void submit()} disabled={submitting}>{submitting ? 'Submitting…' : 'Retry assessment'}</Button></div>

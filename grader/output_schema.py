@@ -34,7 +34,11 @@ def output_schema(
     result = deepcopy(schema)
     definitions = result.setdefault("$defs", {})
     criteria = list(release.criteria)
-    eligible = turns if stage == "integrity" else [turn for turn in turns if turn["id"] not in excluded_turn_ids(turns)]
+    as_recorded = getattr(release, "transcript_policy", "verified") == "as_recorded"
+    complete = complete or as_recorded
+    eligible = turns if stage == "integrity" else [
+        turn for turn in turns if turn["id"] not in excluded_turn_ids(turns, as_recorded=as_recorded)
+    ]
     students = [turn["id"] for turn in eligible if turn["role"] == "student"]
     patients = [turn["id"] for turn in eligible if turn["role"] == "patient"]
     conversation = release.assessment_scope == "conversation"
@@ -44,6 +48,10 @@ def output_schema(
     for name in ("Flag", "TranscriptFlag"):
         if name in definitions:
             definitions[name]["properties"]["affected"]["maxItems"] = len(criteria)
+            if as_recorded and conversation:
+                # Recording defects are provenance notes in this policy, not
+                # student-performance failures. Actual contradictions still block.
+                definitions[name]["properties"]["reason"]["enum"] = ["contradiction"]
     if "Feedback" in definitions:
         definitions["Feedback"]["properties"]["evidence"]["maxItems"] = 1
     if "DiagnosisClaim" in definitions:
@@ -128,7 +136,7 @@ def output_schema(
         # Missing patient answers do not make an omitted question unassessable.
         observable_complete = (conversation and release.rubric_version.startswith("automatic-flow-")
                                and complete and bool(students)
-                               and not any(t["role"] == "student" and t["id"] in excluded_turn_ids(turns)
+                               and not any(t["role"] == "student" and t["id"] in excluded_turn_ids(turns, as_recorded=as_recorded)
                                            for t in turns))
         definitions["RequiredRating"] = {"anyOf": [rating("rated")] + (
             [] if observable_complete else [rating("unable_to_assess")]

@@ -270,7 +270,7 @@
     "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
   },
   "assessment_profile": "chest_discomfort",
-  "policy_sha256": "d60dae5ee76058f6f69a1560ecd38a270fd9b0ea5aae56e71f52cd11526bfd2a",
+  "policy_sha256": "3cd99a7fadb95df59ad71fa09df68259c1eabf3315d60cc277125f1b2b9903fa",
   "release": {
     "case_id": null,
     "case_version": null,
@@ -278,7 +278,7 @@
     "persona_version": "1",
     "rubric_version": "automatic-flow-5-chest_discomfort",
     "source_version": "source-backed-2026-11-28.2",
-    "prompt_version": "automatic-flow-11",
+    "prompt_version": "automatic-flow-12",
     "approver": null,
     "calibration_record": null,
     "objective": "Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
@@ -506,7 +506,7 @@
         ]
       }
     },
-    "assessor_prompt": "Apply the fixed cards to the full ordered transcript; return output_schema.\nThese authored formative anchors are not clinically validated. Judge connected questions, follow-up,\nclarification and reasoning from previously elicited evidence; no fixed question order is required.\nInterpret brief answers, recall and jargon requests within the supplied persona, without stereotypes.\nOnly saved text is observed. Interrupted/unverified text is unreliable; missing timestamps prohibit timing judgments.\nFor complete interviews with reliable student speech, rate every required inquiry. An omitted inquiry scores 0,\nnot unable_to_assess or not_applicable. Cite relevant student speech defining the checked scope and explain\nthe omission; the citation does not pretend the missing question occurred. Negative or unknown patient\nanswers permit appropriate inquiry credit. Missing case details alone cannot become student penalties.\nIf transcript_complete is not true, do not issue zero scores. Credit observed behavior; withhold judgments\nrequiring absent context, especially closure. Genuine unreliable evidence still requires abstention.\nApply each card's exact observable. Smoking chronology is not chest-discomfort episode timing.\nA reason-for-visit question or volunteered complaint alone does not explore location, quality or severity.\nClosure needs the student's interview summary and invitation to correct that summary. A continuing history\nquestion, smoking-detail confirmation or 'right?' on one detail is not interview closure.\nCredit patient perspective only for a student response AFTER the concern. An earlier opening cannot explore it.\nOpening covers establishing the presenting concern, not just greeting. Ordinary understandable questions\nare not jargon. A jargon penalty needs an identifiable technical term and the barrier in that exact anchor.\nList only explicit student disease proposals in diagnosis_claims, using their exact statement citation;\notherwise return []. Patient symptoms, routine questions and smoking summaries are not diagnoses.\nA supported_hypothesis needs earlier student inquiry, earlier patient information and a clinical source.\nAn isolated diagnosis earns no reasoning credit. Profiles are learning targets; patient disease requires\nexplicit case truth. Sources cannot supply patient facts; clinical certainty may require diagnostic tests.\nThese whole-interview ratings omit question_turn_id (server sets null). Select literal student quotations\nin student_evidence and optional patient context in evidence, using the correct turn's choices. Patient\nstatements alone cannot prove listening, empathy or exploration. Feedback must reuse that criterion's\nstudent citation. Empty patient-context evidence is allowed; do not put student quotes there.\nUse not_applicable only when permitted. For unrated statuses omit score and question_turn_id (server\nsets null) and return empty evidence/student_evidence. Give no feedback without proper student evidence.\n",
+    "assessor_prompt": "Grade the full saved record against each fixed card; return output_schema.\nThis is formative feedback, not clinical validation. Include every recorded fragment literally.\nZero means not demonstrated in the saved record; never reconstruct missing speech or penalize recording defects.\nCredit appropriate inquiry despite negative/unknown answers. No fixed question order or preferred personality.\nJudge exact topics: smoking chronology is not symptom timing; a broad complaint question is not specific symptom exploration.\nClosure requires an interview summary and invitation to correct it; one smoking check or 'right?' is not closure.\nPatient-perspective credit requires responding AFTER the concern; an earlier opening cannot explore a later cue.\nOrdinary history questions are not jargon. A penalty needs the exact anchor's technical term and language barrier.\nDiagnoses require explicit student disease proposals; otherwise diagnosis_claims=[]. Symptoms/questions are not diagnoses.\nSupported reasoning needs earlier student inquiry, earlier patient evidence and a clinical source, not a guessed label.\nUse exact student_evidence and optional patient context in evidence. Patient words alone prove no student behavior.\nFeedback must reuse that criterion's student citation. Omit question_turn_id and unrated score; server supplies nulls.\nUse not_applicable only when allowed; omitted required inquiries are not inapplicable. No evidence-free feedback.\n",
     "reviewer_prompt": null,
     "resource_pack": null,
     "assessment_scope": "conversation",
@@ -599,7 +599,8 @@
         "Sorry, what do you mean by that?"
       ],
       "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
-    }
+    },
+    "transcript_policy": "as_recorded"
   },
   "grading_policy": {
     "version": "bedside-weighted-closure-60-v1",
@@ -640,5 +641,6 @@
     "unweighted_criteria": [],
     "unmapped_criteria": []
   },
-  "assessment_evidence": "transcript"
+  "assessment_evidence": "transcript",
+  "transcript_policy": "as_recorded"
 }

@@ -258,8 +258,11 @@ def _report_view(row: dict) -> dict:
     try:
         snapshot = json.loads(snapshot_raw) if snapshot_raw else None
         turns = snapshot.get("turns") if isinstance(snapshot, dict) else None
-        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or assessment_turns_unreliable(
-            turns, transcript_only=snapshot.get("assessment_evidence") == "transcript",
+        as_recorded = isinstance(snapshot, dict) and (snapshot.get("release") or {}).get("transcript_policy") == "as_recorded"
+        unreliable = (snapshot_raw is not None and (not isinstance(turns, list) or (
+            not as_recorded and assessment_turns_unreliable(
+                turns, transcript_only=snapshot.get("assessment_evidence") == "transcript",
+            )
         )))
     except (TypeError, ValueError, AttributeError):
         unreliable = True

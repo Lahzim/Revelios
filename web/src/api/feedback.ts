@@ -40,6 +40,7 @@ export interface FeedbackView {
   reason_codes: string[]
   transcript: Turn[]
   transcript_complete: boolean | null
+  transcript_policy?: 'verified' | 'as_recorded'
   criteria: FeedbackCriterion[]
   rubric: Record<string, Card>
   sources: Record<string, Resource>

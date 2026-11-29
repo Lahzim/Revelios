@@ -173,12 +173,13 @@ def build_context(snapshot: dict):
         }
         for key, resource in references.items()
     }
-    return Release(
+    release = Release(
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
         assessment_scope="conversation",
+        transcript_policy=snapshot.get("transcript_policy", "verified"),
         rubric_version="automatic-flow-5-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-11",
+        prompt_version="automatic-flow-12",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
@@ -192,13 +193,18 @@ def build_context(snapshot: dict):
 These authored formative anchors are not clinically validated. Judge connected questions, follow-up,
 clarification and reasoning from previously elicited evidence; no fixed question order is required.
 Interpret brief answers, recall and jargon requests within the supplied persona, without stereotypes.
-Only saved text is observed. Interrupted/unverified text is unreliable; missing timestamps prohibit timing judgments.
+Only saved text is observed. Under verified policy, interrupted/unverified text is unreliable.
+Under as_recorded policy, every saved fragment is eligible verbatim; score only what the saved words demonstrate.
+Recording gaps and interruptions are limitations, not student errors; never complete a fragment or infer missing speech.
+Missing timestamps prohibit timing judgments.
 For complete interviews with reliable student speech, rate every required inquiry. An omitted inquiry scores 0,
 not unable_to_assess or not_applicable. Cite relevant student speech defining the checked scope and explain
 the omission; the citation does not pretend the missing question occurred. Negative or unknown patient
 answers permit appropriate inquiry credit. Missing case details alone cannot become student penalties.
-If transcript_complete is not true, do not issue zero scores. Credit observed behavior; withhold judgments
+Under verified policy, if transcript_complete is not true, do not issue zero scores. Credit observed behavior; withhold judgments
 requiring absent context, especially closure. Genuine unreliable evidence still requires abstention.
+Under as_recorded policy the grading scope is the complete saved record regardless of capture completeness.
+A zero then means not demonstrated in that record, not proof about unsaved speech or the whole encounter.
 Apply each card's exact observable. Smoking chronology is not chest-discomfort episode timing.
 A reason-for-visit question or volunteered complaint alone does not explore location, quality or severity.
 Closure needs the student's interview summary and invitation to correct that summary. A continuing history
@@ -219,6 +225,22 @@ Use not_applicable only when permitted. For unrated statuses omit score and ques
 sets null) and return empty evidence/student_evidence. Give no feedback without proper student evidence.
 """,
     )
+    if release.transcript_policy == "as_recorded":
+        release.assessor_prompt = """Grade the full saved record against each fixed card; return output_schema.
+This is formative feedback, not clinical validation. Include every recorded fragment literally.
+Zero means not demonstrated in the saved record; never reconstruct missing speech or penalize recording defects.
+Credit appropriate inquiry despite negative/unknown answers. No fixed question order or preferred personality.
+Judge exact topics: smoking chronology is not symptom timing; a broad complaint question is not specific symptom exploration.
+Closure requires an interview summary and invitation to correct it; one smoking check or 'right?' is not closure.
+Patient-perspective credit requires responding AFTER the concern; an earlier opening cannot explore a later cue.
+Ordinary history questions are not jargon. A penalty needs the exact anchor's technical term and language barrier.
+Diagnoses require explicit student disease proposals; otherwise diagnosis_claims=[]. Symptoms/questions are not diagnoses.
+Supported reasoning needs earlier student inquiry, earlier patient evidence and a clinical source, not a guessed label.
+Use exact student_evidence and optional patient context in evidence. Patient words alone prove no student behavior.
+Feedback must reuse that criterion's student citation. Omit question_turn_id and unrated score; server supplies nulls.
+Use not_applicable only when allowed; omitted required inquiries are not inapplicable. No evidence-free feedback.
+"""
+    return release
 
 
 def prepare(snapshot: dict, profile: str) -> dict:
