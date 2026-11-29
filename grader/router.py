@@ -8,16 +8,19 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-import llm
+import llm  # noqa: F401 - Retain the shared module alias for integration instrumentation.
 from db import store
 from engine import core
+from engine.router import authorize_session, authorize_student
 from grader.assessment import assess, capture, fingerprint
 from grader.coaching import compare, debrief
-from engine.router import authorize_session, authorize_student
+from grader.lab import router as lab_router
+from grader.status import processing_status
 
 _session_locks = [Lock() for _ in range(64)]
 
 router = APIRouter(tags=["grader (P3)"])
+router.include_router(lab_router)
 _WEB = Path(__file__).resolve().parents[1] / "web"
 
 
@@ -83,9 +86,8 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                     snapshot = store.freeze_assessment(session_id, context)
             if snapshot is None:
                 raise HTTPException(404, "No frozen assessment input is available")
-            if session is None:
-                if snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
-                    cleanup = snapshot["voice_cleanup"]
+            if session is None and snapshot.get("voice_cleanup") in {"requested", "not_applicable"}:
+                cleanup = snapshot["voice_cleanup"]
             end_request = snapshot.get("end_request")
             if not isinstance(end_request, dict):
                 end_request = {"diagnosis": body.diagnosis, "reflection": body.reflection}
@@ -122,7 +124,7 @@ def end_session(session_id: str, body: EndIn, request: Request) -> dict:
                     else "Assessment requires review."
                 ),
             )
-            if "provider_unavailable" in report["reason_codes"]:
+            if {"provider_unavailable", "provider_timeout", "provider_output_limit", "provider_incomplete_response"} & set(report["reason_codes"]):
                 raise HTTPException(503, "Assessment provider unavailable. Retry this completed session.")
             published = store.publish_assessment(session_id, report)
             # A call can finish its delayed setup between building and publishing the report.
@@ -195,7 +197,24 @@ def coach_config() -> dict:
 @router.get("/sessions/{session_id}/debrief")
 def session_debrief(session_id: str, request: Request) -> dict:
     snapshot, report = _completed(session_id, request)
-    return _student_report({**debrief(snapshot, report), "reflection": store.get_reflection(session_id) or report.get("reflection", {})})
+    record = store.get_session_record(session_id)
+    return _student_report({
+        **debrief(snapshot, report),
+        "patient": {"name": record.get("patient_name"), "age": record.get("patient_age")},
+        "reflection": store.get_reflection(session_id) or report.get("reflection", {}),
+    })
+
+
+@router.get("/sessions/{session_id}/assessment-status")
+def session_assessment_status(session_id: str, request: Request) -> dict:
+    authorize_session(request, session_id)
+    snapshot = store.get_assessment_input(session_id)
+    report = store.get_report(session_id)
+    if snapshot is not None and report is not None:
+        return debrief(snapshot, report)["processing"]
+    completed = [stage["stage"] for stage in store.get_assessment_trace(session_id)
+                 if isinstance(stage["output"], dict) and not stage["output"].get("error_type")]
+    return processing_status(snapshot, report, completed, active=session_id in store.active_assessment_ids())
 
 
 @router.post("/sessions/{session_id}/reflection")

@@ -18,10 +18,13 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import closing
+from pathlib import Path
 from typing import Any
 
 from db import store
@@ -35,19 +38,51 @@ class LLMError(Exception):
     """A text-LLM call failed after the client's own retries. The message is safe to show (no secrets)."""
 
 
+class MissingKeyError(LLMError, KeyError):
+    """No API key configured. Also a KeyError, as on main (os.environ[...] raised KeyError there), so the
+    grader keeps classifying it the same way."""
+
+    def __str__(self) -> str:  # KeyError would quote the message
+        return str(self.args[0]) if self.args else ""
+
+
 class IncompleteResponse(LLMError, ValueError):
     """The model stopped early (finish_reason != "stop"). Also a ValueError, as on main."""
 
 
 _client = None
 _client_key: tuple | None = None
+_provider = None  # main: provider of the cached client (reset by reload_text_configuration)
+_client_lock = threading.RLock()
+
+
+class IncompleteResponseError(IncompleteResponse):
+    """A provider stopped generation; incomplete text must never become grading JSON.
+    (main's class; also an LLMError and a ValueError via IncompleteResponse.)"""
+
+    def __init__(self, finish_reason: str | None, max_tokens: int, output_tokens: int | None, content: str = ""):
+        super().__init__("Incomplete model response")
+        self.finish_reason = finish_reason if finish_reason in {"length", "content_filter", "tool_calls", "function_call", "whitespace_loop"} else "other"
+        self.max_tokens = max_tokens
+        self.output_tokens = output_tokens
+        self._audit = ({"output_characters": len(content), "partial_response_preview": {
+            "prefix": content[:1000], "suffix": content[-500:] if len(content) > 1000 else "",
+        }} if self.finish_reason in {"length", "whitespace_loop"} and content else {})
+
+    def diagnostics(self) -> dict:
+        # Only code-owned labels and numeric usage. Never retain partial output or provider error text.
+        return {"finish_reason": self.finish_reason, "max_tokens": self.max_tokens, "output_tokens": self.output_tokens}
+
+    def audit_details(self) -> dict:
+        """Bounded, untrusted response excerpt for the restricted stage audit, never grading evidence."""
+        return self._audit
 
 
 def _mock() -> bool:
     return os.getenv("MOCK", "0") == "1"
 
 
-def _provider() -> str:
+def _provider_name() -> str:
     p = os.getenv("LLM_PROVIDER", "openai").strip().lower()
     if p not in ("openai", "openrouter", "grok"):
         raise LLMError(f"Unknown LLM_PROVIDER '{p}' (use openai, openrouter or grok).")
@@ -57,7 +92,13 @@ def _provider() -> str:
 def _get_client(http_client=None):
     """Create (or reuse) the client. `http_client` is only for tests (fake transport, no network)."""
     global _client, _client_key
-    provider = _provider()
+    with _client_lock:
+        return _get_client_locked(http_client)
+
+
+def _get_client_locked(http_client=None):
+    global _client, _client_key, _provider
+    provider = _provider_name()
     timeout = float(os.getenv("LLM_TIMEOUT_S", "60"))  # main: 60 s
     retries = int(os.getenv("LLM_MAX_RETRIES", "0"))  # main: no retries (assessment lease 300 s)
     key = (provider, timeout, retries, id(http_client))
@@ -76,10 +117,37 @@ def _get_client(http_client=None):
         else:
             api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
-            raise LLMError(f"No API key for provider '{provider}' in .env.")
+            raise MissingKeyError(f"No API key for provider '{provider}' in .env.")
         _client = OpenAI(api_key=api_key, **kwargs)
         _client_key = key
+        _provider = provider
     return _client, provider
+
+
+def reload_text_configuration() -> None:
+    """Explicit local setup action. Reload only provider settings from the project .env."""
+    from dotenv import dotenv_values
+
+    global _client, _client_key, _provider
+    values = dotenv_values(Path(__file__).resolve().parent / ".env")
+    names = (
+        "LLM_PROVIDER",
+        "OPENAI_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_BASE_URL",
+        "OPENAI_TEXT_MODEL",
+        "OPENROUTER_TEXT_MODEL",
+        "GROK_API_KEY",
+        "GROK_BASE_URL",
+        "GROK_TEXT_MODEL",
+    )
+    with _client_lock:
+        for name in names:
+            if name in values:
+                os.environ[name] = values[name] or ""
+        _client = None
+        _client_key = None
+        _provider = None
 
 
 def _default_model(provider: str) -> str:
@@ -99,6 +167,54 @@ def estimate_cost(input_tokens: int, output_tokens: int) -> float | None:
     return round(input_tokens / 1e6 * float(pin) + output_tokens / 1e6 * float(pout), 6)
 
 
+def _guarded_stream(response, *, purpose, session_id, provider, model, max_tokens, request_timeout, started):
+    """Consume one response and close it early if JSON generation stalls into whitespace."""
+    parts = []
+    usage = None
+    finish = None
+    whitespace = 0
+    quoted = escaped = False
+    try:
+        with closing(response):
+            for chunk in response:
+                if time.perf_counter() - started >= request_timeout:
+                    raise TimeoutError("Assessment stream exceeded its request deadline")
+                model = getattr(chunk, "model", None) or model
+                usage = getattr(chunk, "usage", None) or usage
+                for choice in chunk.choices:
+                    text = getattr(choice.delta, "content", None) or ""
+                    parts.append(text)
+                    for char in text:
+                        if quoted:
+                            if escaped:
+                                escaped = False
+                            elif char == "\\":
+                                escaped = True
+                            elif char == '"':
+                                quoted = False
+                            whitespace = 0
+                        elif char == '"':
+                            quoted = True
+                            whitespace = 0
+                        elif char in " \t\r\n":
+                            whitespace += 1
+                        else:
+                            whitespace = 0
+                        if whitespace >= 128:
+                            raise IncompleteResponseError("whitespace_loop", max_tokens, None, "".join(parts))
+                    finish = choice.finish_reason or finish
+        content = "".join(parts)
+        if finish != "stop":
+            raise IncompleteResponseError(finish, max_tokens, getattr(usage, "completion_tokens", None), content)
+        return content
+    finally:
+        # An interrupted stream may never supply its final usage chunk. NULL is
+        # unknown usage, not a fabricated zero-token/billing claim.
+        store.log_llm_call(
+            session_id, purpose, provider, model,
+            getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
+            (time.perf_counter() - started) * 1000,
+        )
 def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
                      model: str | None, temperature: float, max_tokens: int) -> str:
     """Call Bedrock through the installed AWS CLI using a private temporary request file."""
@@ -122,18 +238,23 @@ def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
                "additionalModelRequestFields": {"thinking": {"type": "disabled"}}}
     env = {**os.environ, "AWS_MAX_ATTEMPTS": "1", "AWS_PAGER": ""}
     started = time.perf_counter()
+    request_path = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json") as request_file:
+        # Windows does not allow the CLI to reopen an open NamedTemporaryFile.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", delete=False) as request_file:
+            request_path = request_file.name
             json.dump(payload, request_file)
-            request_file.flush()
-            process = subprocess.run(
-                ["aws", "bedrock-runtime", "converse", "--region", region, "--output", "json",
-                 "--no-cli-pager", "--cli-input-json", "file://" + request_file.name],
-                text=True, capture_output=True, timeout=65, env=env, check=False)
+        process = subprocess.run(
+            ["aws", "bedrock-runtime", "converse", "--region", region, "--output", "json",
+             "--no-cli-pager", "--cli-input-json", "file://" + request_path],
+            text=True, capture_output=True, timeout=65, env=env, check=False)
     except FileNotFoundError as exc:
         raise ModelError("AWS CLI is not installed or not on the server PATH.") from exc
     except subprocess.TimeoutExpired as exc:
         raise ModelError("Bedrock request timed out. Check connectivity and retry.") from exc
+    finally:
+        if request_path is not None:
+            Path(request_path).unlink(missing_ok=True)
     if process.returncode:
         # Do not expose CLI stderr: it may contain request or credential details.
         error = process.stderr or ""
@@ -169,10 +290,20 @@ def _bedrock_patient(messages: list[dict[str, str]], *, session_id: str | None,
         raise ModelError("Bedrock returned an invalid patient response.") from exc
 
 
-
-def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | None = None,
-             model: str | None = None, temperature: float = 0.7, max_tokens: int = 400,
-             json_mode: bool = False, _http_client=None) -> str:
+def complete(
+    messages: list[dict[str, str]],
+    *,
+    purpose: str,
+    session_id: str | None = None,
+    model: str | None = None,
+    temperature: float = 0.7,
+    max_tokens: int = 400,
+    json_mode: bool = False,
+    response_schema: dict | None = None,
+    request_timeout: float = 60.0,
+    stream_guard: bool = False,
+    _http_client=None,
+) -> str:
     """Return the assistant text.
 
     `purpose` is required, one of PURPOSES. Raises LLMError on failure (after the client's retries).
@@ -200,14 +331,29 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    if json_mode:
+    if response_schema is not None:
+        kwargs["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "bedside_assessment", "strict": True, "schema": response_schema},
+        }
+    elif json_mode:
         kwargs["response_format"] = {"type": "json_object"}
 
     import openai
 
     t0 = time.perf_counter()
+    retries = int(os.getenv("LLM_MAX_RETRIES", "0"))
+    if stream_guard:
+        # main's grader path: provider errors stay raw, the grader classifies them by type and status.
+        response = client.with_options(timeout=request_timeout, max_retries=0).chat.completions.create(
+            **kwargs, stream=True, stream_options={"include_usage": True},
+        )
+        return _guarded_stream(
+            response, purpose=purpose, session_id=session_id, provider=provider, model=model,
+            max_tokens=max_tokens, request_timeout=request_timeout, started=t0,
+        )
     try:
-        resp = client.chat.completions.create(**kwargs)
+        resp = client.with_options(timeout=request_timeout, max_retries=retries).chat.completions.create(**kwargs)
     except openai.APITimeoutError as exc:
         _TLOG.warning("LLM timeout purpose=%s provider=%s model=%s", purpose, provider, model)
         raise LLMError("The language model timed out. Try again.") from exc
@@ -231,9 +377,10 @@ def complete(messages: list[dict[str, str]], *, purpose: str, session_id: str | 
     if not resp.choices:
         raise LLMError("The language model returned no answer.")
     if resp.choices[0].finish_reason != "stop":
-        # main: a cut-off answer is not used. Subclass of ValueError, so callers that catch
-        # ValueError (grader: unsupported_assessment) behave exactly as on main.
-        raise IncompleteResponse("Incomplete model response")
+        raise IncompleteResponseError(
+            resp.choices[0].finish_reason, max_tokens, getattr(usage, "completion_tokens", 0) or 0,
+            resp.choices[0].message.content or "",
+        )
     return resp.choices[0].message.content or ""
 
 
@@ -247,8 +394,9 @@ def complete_json(messages: list[dict[str, str]], *, purpose: str, **kw) -> dict
 
 
 def text_model() -> tuple[str, str]:
-    provider = _provider()
-    return provider, _default_model(provider)
+    with _client_lock:
+        provider = _provider_name()
+        return provider, _default_model(provider)
 
 
 # --- Realtime voice (added on main by Hazem, kept verbatim) ---------------------------------------
@@ -307,7 +455,7 @@ class RealtimeBenchmark:
         for manager in list(self._sessions.values()):
             try:
                 await manager.__aexit__(None, None, None)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - Continue closing the remaining benchmark sessions.
                 LOG.warning("Benchmark Realtime close failed: %s", type(exc).__name__)
         self._sessions.clear()
         await self.client.close()

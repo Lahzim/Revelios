@@ -1,0 +1,52 @@
+@scope (.feedback-assessment) {
+  .assessment-grades { display:flex; flex-direction:column; gap:20px; min-width:0; }
+  .grades-heading,.dive-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .grades-heading h3,.dive-heading h3 { margin:0; font-size:20px; font-weight:400; }
+  .grades-heading p { margin:6px 0 0; color:var(--color-ink-secondary); font-size:14px; }
+  .grades-heading>span,.dive-heading>span { color:var(--color-ink-mute); font-size:12px; }
+  .section-grades { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  .section-grade { display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-width:0; cursor:pointer; padding:22px; text-align:left; border:1px solid var(--color-hairline); border-radius:var(--radius-card); background:rgb(255 255 255 / .85); color:var(--color-ink); box-shadow:var(--shadow-card); }
+  .section-grade.selected { border-color:var(--color-primary); box-shadow:0 0 0 1px var(--color-primary); }
+  .section-grade strong { font-size:38px; line-height:1.15; font-weight:300; overflow-wrap:anywhere; }
+  .section-title { font-weight:500; font-size:16px; }
+  .section-weight,.section-link { color:var(--color-primary-deep); font-size:12px; }
+  .section-grade>span:not([class]) { font-size:12px; color:var(--color-ink-mute); }
+  .section-deep-dive,.additional-criteria { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .inline-note { margin:0; border-radius:var(--radius-input); background:var(--color-pale-soft); padding:12px 16px; color:var(--color-ink-secondary); font-size:13px; }
+  .criterion-dive { overflow:hidden; border:1px solid var(--color-hairline); border-radius:var(--radius-card); background:rgb(255 255 255 / .8); }
+  .criterion-dive>summary { display:flex; align-items:center; justify-content:space-between; gap:16px; cursor:pointer; padding:18px; font-size:14px; }
+  .criterion-dive>summary strong { font-size:14px; font-weight:500; text-align:right; }
+  .criterion-body { padding:0 18px 18px; font-size:14px; color:var(--color-ink-secondary); }
+  .criterion-body h4 { margin:18px 0 8px; font-size:13px; font-weight:500; color:var(--color-ink); }
+  .criterion-body p { margin:8px 0; }
+  .matched-anchor,.dive-feedback { border-radius:var(--radius-input); padding:12px; background:var(--color-canvas-soft); }
+  .quote { display:block; width:100%; margin:8px 0; padding:14px; text-align:left; border:1px solid var(--color-hairline); border-radius:var(--radius-input); background:white; color:var(--color-ink-secondary); cursor:pointer; overflow-wrap:anywhere; }
+  .quote small { display:block; margin-top:8px; color:var(--color-primary); font-size:12px; }
+  .dive-rubric { margin-top:16px; }
+  .dive-rubric>summary { cursor:pointer; font-weight:400; color:var(--color-primary-deep); }
+  .anchors { display:flex; flex-direction:column; gap:8px; padding-left:22px; }
+  .current-anchor { font-weight:500; color:var(--color-primary-deep); }
+  .dive-source { margin-top:14px; padding-top:14px; border-top:1px solid var(--color-hairline); }
+  .dive-source a { color:var(--color-primary); }
+  .dive-source small,.scope,.subtle { color:var(--color-ink-mute); font-size:12px; }
+  .next-steps { border-radius:var(--radius-card); padding:20px; background:var(--color-pale-soft); }
+  .next-steps h3 { margin:0 0 12px; font-weight:400; }
+  .next-steps ul { margin:0; padding-left:20px; }
+  .next-steps li { margin:8px 0; font-size:14px; }
+  .final-grade { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; border-radius:var(--radius-panel); padding:26px; background:var(--color-brand-dark); color:white; }
+  .final-grade h3 { margin:0 0 8px; font-size:24px; font-weight:300; }
+  .final-grade p { margin:0; font-size:13px; color:var(--color-pale-soft); }
+  .final-grade>strong { font-size:56px; line-height:1.1; font-weight:300; }
+  .final-grade.grade-unavailable>strong { font-size:24px; }
+  .final-grade .grade-formula { margin-top:10px; font-size:12px; }
+  .grade-reason { grid-column:1 / -1; border-top:1px solid rgb(255 255 255 / .2); padding-top:14px; }
+  .feedback-transcript summary { list-style-position:inside; }
+  @media(max-width:700px) {
+    .section-grades { grid-template-columns:1fr; }
+    .grades-heading { align-items:flex-start; flex-direction:column; }
+    .section-grade { padding:18px; }
+    .section-grade strong { font-size:32px; }
+    .final-grade { grid-template-columns:1fr; padding:20px; }
+    .final-grade>strong { font-size:46px; }
+  }
+}

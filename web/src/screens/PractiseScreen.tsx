@@ -25,6 +25,7 @@ export default function PractiseScreen() {
   const [messages, setMessages] = useState<TranscriptLine[]>([])
   const [logs, setLogs] = useState<string[]>([])
   const [latestError, setLatestError] = useState('')
+  const [transcriptionNotice, setTranscriptionNotice] = useState('')
   const [text, setText] = useState('')
   const [canStart, setCanStart] = useState(false)
   const [canEnd, setCanEnd] = useState(false)
@@ -61,11 +62,13 @@ export default function PractiseScreen() {
     setSavedSession(saved?.value || '')
     setLogs(Array.from(d.querySelectorAll('#log > div'), (node) => node.textContent || '').slice(0, 30))
     setLatestError(d.querySelector('#log > div.error')?.textContent || '')
+    const notice = d.getElementById('transcription-notice')
+    setTranscriptionNotice(notice && !notice.hidden ? notice.textContent || '' : '')
     setMessages(Array.from(d.querySelectorAll('#conversation > div'), (node) => {
       const value = node.textContent || ''
       const cut = value.indexOf(': ')
       const who = cut < 0 ? '' : value.slice(0, cut)
-      return { role: who.startsWith('Student') ? 'student' : 'patient', text: cut < 0 ? value : value.slice(cut + 2), t: (node as HTMLElement).dataset.live === 'true' ? 'live' : who.startsWith('Patient') ? 'unverified' : who.includes('unmatched') ? 'unmatched' : '' }
+      return { role: who.startsWith('Student') ? 'student' : 'patient', text: cut < 0 ? value : value.slice(cut + 2), t: (node as HTMLElement).dataset.live === 'true' ? 'live' : who.includes('partial transcript') ? 'partial transcript' : who.startsWith('Patient') ? 'unverified' : who.includes('unmatched') ? 'unmatched' : '' }
     }))
   }
   const attach = () => {
@@ -125,6 +128,7 @@ export default function PractiseScreen() {
           {last && <p aria-live="polite" className="glass m-0 max-w-[600px] rounded-panel px-6 py-4 text-xl">{`${last.role === 'patient' ? patient.name : 'You'}: ${last.text}`}</p>}
           <p role="status" className="m-0 text-sm text-ink-secondary">{status}</p>
           {latestError && <p role="alert" className="m-0 text-sm text-red-700">{latestError}</p>}
+          {transcriptionNotice && <div role="status" className="max-w-[600px] rounded-card bg-amber-50 px-4 py-3 text-sm text-amber-900"><p className="m-0">{transcriptionNotice}</p><button type="button" className="mt-2 cursor-pointer underline" onClick={() => { const notice = doc()?.getElementById('transcription-notice'); if (notice) notice.hidden = true; setTranscriptionNotice('') }}>Dismiss message</button></div>}
           <div className="flex flex-wrap justify-center gap-2">
             <Button size="lg" onClick={() => button('connect')?.click()} disabled={!loaded || !canStart}>Start conversation</Button>
             <Button variant="secondary" onClick={() => button('mic')?.click()} disabled={!canSend}>{muted ? 'Unmute microphone' : 'Mute microphone'}</Button>

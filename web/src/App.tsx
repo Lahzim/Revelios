@@ -1,3 +1,4 @@
+import AssessmentLab from './AssessmentLab'
 import type { JSX } from 'react'
 import { DEV_NAV, navigate, ROUTES, useRoute, type Route } from './app/router'
 import ChooseScreen from './screens/ChooseScreen'
@@ -19,6 +20,7 @@ function PractiseRoute() { return readSelection()?.mode === 'text' ? <BedrockTex
 
 const SCREENS: Record<Route, () => JSX.Element> = {
   home: HomeScreen,
+  assessment: AssessmentLab,
   login: LoginScreen,
   profile: ProfileScreen,
   choose: ChooseScreen,
@@ -54,6 +56,7 @@ function DevNav({ current }: { current: Route }) {
 
 export default function App() {
   const route = useRoute()
+  if (window.location.pathname === "/assessment-lab" || new URLSearchParams(window.location.search).has("run")) return <AssessmentLab />
   const Screen = SCREENS[route]
   return (
     <>

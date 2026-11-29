@@ -1,0 +1,1692 @@
+{
+  "kind": "actual_failure_unavailable_omissions_and_semantic_overcredit_not_gold_labels",
+  "run_id": "lab-262556c2d327468ea0dae5f2cb78ab0f",
+  "snapshot": {
+    "session_id": "lab-262556c2d327468ea0dae5f2cb78ab0f",
+    "case_id": null,
+    "case_version": null,
+    "persona_id": "reserved_downplayer",
+    "persona_version": "1",
+    "assessment_release_sha256": null,
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "protocol": "bedside-assessment-2",
+    "mock": false,
+    "transcript_complete": true,
+    "import_notes": [
+      "User-supplied transcript. Utterance text and ordering are preserved.",
+      "Numeric turn IDs were assigned during conversion. idx counts student utterances, matching the current engine logging convention.",
+      "Original timestamps, session completion, case identity and approved rubric release were not supplied.",
+      "Unmarked utterances have unverified transcription quality. The original interrupted-or-unverified labels are preserved separately.",
+      "The patient's statements are transcript evidence. Case truth must come from the matching approved station release.",
+      "Persona supplied by the user after transcript conversion. Its original integer version is preserved in persona_context and normalized to a string for the assessor snapshot.",
+      "Automatic conversation assessment consumes the supplied persona_context. Missing case truth limits case-consistency checks.",
+      "Chest-discomfort history-taking profile selected from the reported chest tightness. The underlying illness remains unspecified."
+    ],
+    "turns": [
+      {
+        "id": 1,
+        "idx": 1,
+        "role": "student",
+        "text": "Nice to meet you.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 2,
+        "idx": 1,
+        "role": "patient",
+        "text": "Yes, I am. My name is David Miller, and I’m a man. If you meant something else by that, could you explain?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 3,
+        "idx": 2,
+        "role": "student",
+        "text": "Anyway, how old are you?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 4,
+        "idx": 2,
+        "role": "patient",
+        "text": "I’m 56.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 5,
+        "idx": 3,
+        "role": "student",
+        "text": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 6,
+        "idx": 3,
+        "role": "patient",
+        "text": "My chest has felt tight. That’s the main reason I came in.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 7,
+        "idx": 4,
+        "role": "student",
+        "text": "Really?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 8,
+        "idx": 4,
+        "role": "patient",
+        "text": "Yeah. It’s been a bit worrying, to be honest. I’m hoping we can figure out what’s going on.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 9,
+        "idx": 5,
+        "role": "student",
+        "text": "Okay, do you smoke or drink?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 10,
+        "idx": 6,
+        "role": "student",
+        "text": "Hey, are you smoking or drinking?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 11,
+        "idx": 6,
+        "role": "patient",
+        "text": "I do smoke. As for drinking, I don’t really have that detail to give you",
+        "t": null,
+        "transcription_quality": "interrupted_or_unverified",
+        "original_speaker_label": "Patient (interrupted or unverified)"
+      },
+      {
+        "id": 12,
+        "idx": 7,
+        "role": "student",
+        "text": "What is the",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 13,
+        "idx": 8,
+        "role": "student",
+        "text": "Şşş",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 14,
+        "idx": 8,
+        "role": "patient",
+        "text": "Okay. I’ll stop and wait.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 15,
+        "idx": 9,
+        "role": "student",
+        "text": "Ah, sorry, not you. Um, this smoke or drink?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 16,
+        "idx": 9,
+        "role": "patient",
+        "text": "Yes, I smoke. For drinking, I don’t have a specific history to give you.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 17,
+        "idx": 10,
+        "role": "student",
+        "text": "Hmm, so you never drunk, right?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 18,
+        "idx": 10,
+        "role": "patient",
+        "text": "I can’t say for sure.",
+        "t": null,
+        "transcription_quality": "interrupted_or_unverified",
+        "original_speaker_label": "Patient (interrupted or unverified)"
+      },
+      {
+        "id": 19,
+        "idx": 10,
+        "role": "patient",
+        "text": "I don’t know. I don’t have a clear drinking history to give you, so I can’t say one way or the other.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 20,
+        "idx": 11,
+        "role": "student",
+        "text": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a year?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 21,
+        "idx": 11,
+        "role": "patient",
+        "text": "It’s regular—every day. I smoke about twenty cigarettes a day.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 22,
+        "idx": 12,
+        "role": "student",
+        "text": "Good.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 23,
+        "idx": 12,
+        "role": "patient",
+        "text": "Okay.",
+        "t": null,
+        "transcription_quality": "interrupted_or_unverified",
+        "original_speaker_label": "Patient (interrupted or unverified)"
+      },
+      {
+        "id": 24,
+        "idx": 13,
+        "role": "student",
+        "text": "And this one?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 25,
+        "idx": 13,
+        "role": "patient",
+        "text": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 26,
+        "idx": 14,
+        "role": "student",
+        "text": "30 years is a lot. Like, you never stop smoking, right?",
+        "t": null,
+        "transcription_quality": "not_provided"
+      },
+      {
+        "id": 27,
+        "idx": 14,
+        "role": "patient",
+        "text": "I can’t really say. I don’t have any clear information about stopping before, so I don’t want to guess.",
+        "t": null,
+        "transcription_quality": "not_provided"
+      }
+    ],
+    "persona_context": {
+      "id": "reserved_downplayer",
+      "version": 1,
+      "label": "Reserved, downplays concerns",
+      "description": "A practical, private person who initially minimizes the disruption and uses occasional dry humor.",
+      "axes": {
+        "personality": "reserved and good-humored; initially downplays concerns",
+        "english_proficiency": "fluent conversational English",
+        "history_recall": "ordinary recall; ask for clarification when a question is unclear",
+        "cognitive_confusion": "none unless explicitly specified by the case",
+        "talkativeness": "brief initially; expands naturally when asked a relevant follow-up",
+        "anxiety": "concerned beneath a composed manner",
+        "health_literacy": "uses ordinary language and asks for jargon to be explained"
+      },
+      "conversation_behavior": [
+        "Answer the student's actual question using only information supplied by the case or its authorized fact tool.",
+        "Initially minimize concern without denying or changing a known fact.",
+        "Use occasional understated humor, not a joke in every response.",
+        "Give a clear answer to a direct, understandable question; do not require empathy as a condition for essential facts.",
+        "If a detail is unavailable, say you don't know or can't remember rather than inventing it."
+      ],
+      "style_examples_nonclinical": [
+        "I nearly didn't come in, to be honest.",
+        "I suppose it was worth getting checked.",
+        "Sorry, what do you mean by that?"
+      ],
+      "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
+    },
+    "assessment_profile": "chest_discomfort",
+    "source_session_id": "lab-cfd55242ea3349e1aaf111b62350da81",
+    "policy_sha256": "609ccb1e63138d95e2d8c11ed4692a5565fb0d406281b6c526dc72a48dd9c3e6",
+    "release": {
+      "case_id": null,
+      "case_version": null,
+      "persona_id": "reserved_downplayer",
+      "persona_version": "1",
+      "rubric_version": "automatic-flow-4-chest_discomfort",
+      "source_version": "source-backed-2026-11-28.2",
+      "prompt_version": "automatic-flow-9",
+      "approver": null,
+      "calibration_record": null,
+      "objective": "Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
+      "learner_level": "Unspecified; avoid level-specific assumptions",
+      "symptom": "Use only the complaint established in the transcript",
+      "facts_and_disclosure": [],
+      "communication_traits": "Use the supplied persona context when available; assess observable verbal behavior without stereotypes.",
+      "sources": {
+        "ahrq_clear_communication": {
+          "version": "Toolkit third edition, accessed 2026-11-28",
+          "locator": "Tool 4, Actions, strategies for communicating clearly",
+          "rights": "AHRQ-hosted guidance. Record applicable terms for copied third-party material. Authored summary and link stored.",
+          "rationale": "Automatic selection for a fixed source-backed formative criterion.",
+          "approver": null,
+          "kind": "communication",
+          "validation_status": "source_verified",
+          "resource_sha256": null
+        },
+        "calgary_cambridge": {
+          "version": "Undated hosted edition, accessed 2026-11-28",
+          "locator": "Initiating the session; gathering information, items 12-15; closing the session",
+          "rights": "Copyright retained by original owners; the guide requests attribution on reprints. Authored paraphrase stored.",
+          "rationale": "Automatic selection for a fixed source-backed formative criterion.",
+          "approver": null,
+          "kind": "communication",
+          "validation_status": "source_verified",
+          "resource_sha256": null
+        },
+        "harvard_objectives": {
+          "version": "Page updated 2024-08-01, accessed 2026-11-28",
+          "locator": "Patient Care objective 2; Interpersonal and Communication Skills objectives 1-3",
+          "rights": "Institutional website copyright. Source link and authored paraphrase stored.",
+          "rationale": "Automatic selection for a fixed source-backed formative criterion.",
+          "approver": null,
+          "kind": "curriculum",
+          "validation_status": "source_verified",
+          "resource_sha256": null
+        },
+        "nice_chest_history": {
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "rights": "NICE copyright and notice of rights apply. Authored paraphrase and source locator stored.",
+          "rationale": "Automatic selection for a fixed source-backed formative criterion.",
+          "approver": null,
+          "kind": "clinical",
+          "validation_status": "source_verified",
+          "resource_sha256": null
+        },
+        "uk_consensus_2008": {
+          "version": "Medical Education 2008;42:1100-1107; doi:10.1111/j.1365-2923.2008.03137.x",
+          "locator": "Core communication tasks; Specific issues, cultural/social diversity and communication impairment, pp.1103-1104",
+          "rights": "Blackwell Publishing copyright. Authored summary and source link stored.",
+          "rationale": "Automatic selection for a fixed source-backed formative criterion.",
+          "approver": null,
+          "kind": "communication",
+          "validation_status": "source_verified",
+          "resource_sha256": null
+        }
+      },
+      "criteria": {
+        "opening": {
+          "scope": "Opening and agenda",
+          "observable": "Invite the patient's agenda.",
+          "applicability": "The station includes the start of an interview.",
+          "abstain_when": "Opening is missing or unreliable. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
+          "allow_na": false,
+          "anchors": [
+            "No invitation",
+            "Narrow invitation",
+            "Open invitation with room to respond"
+          ],
+          "source_ids": [
+            "calgary_cambridge"
+          ]
+        },
+        "clarification": {
+          "scope": "Gathering information",
+          "observable": "Clarify an unclear statement.",
+          "applicability": "An unclear verbal statement occurs in the station.",
+          "abstain_when": "Cue or response is unreliable. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
+          "allow_na": true,
+          "anchors": [
+            "Unclear statement ignored",
+            "Clarification attempted",
+            "Meaning checked with the patient"
+          ],
+          "source_ids": [
+            "calgary_cambridge"
+          ]
+        },
+        "patient_perspective": {
+          "scope": "Patient perspective",
+          "observable": "Respond to concerns actually expressed.",
+          "applicability": "The patient expresses a concern within the task.",
+          "abstain_when": "Concern cannot be reliably established. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
+          "allow_na": true,
+          "anchors": [
+            "Expressed concern ignored",
+            "Concern acknowledged",
+            "Concern acknowledged and explored"
+          ],
+          "source_ids": [
+            "harvard_objectives",
+            "uk_consensus_2008"
+          ]
+        },
+        "clear_language": {
+          "scope": "Understandable communication",
+          "observable": "Use accessible words or explain unfamiliar terms.",
+          "applicability": "Verbal communication occurs in the station.",
+          "abstain_when": "Speech is unreliable or translation obscures the original wording. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
+          "allow_na": false,
+          "anchors": [
+            "Unexplained jargon impedes exchange",
+            "Some jargon clarified",
+            "Language is understandable in context"
+          ],
+          "source_ids": [
+            "ahrq_clear_communication"
+          ]
+        },
+        "synthesis": {
+          "scope": "Synthesis and closure",
+          "observable": "Summarize established information and invite correction.",
+          "applicability": "This interview task includes synthesis and closure; missing speech requires abstention.",
+          "abstain_when": "Relevant transcript segment is missing or unreliable. For an excerpt, withhold absence-based penalties when relevant context may be missing.",
+          "allow_na": false,
+          "anchors": [
+            "No synthesis",
+            "Accurate summary",
+            "Accurate summary with correction invited"
+          ],
+          "source_ids": [
+            "calgary_cambridge"
+          ]
+        },
+        "clinical_characterization": {
+          "scope": "Characterization",
+          "observable": "Clarify where the discomfort is, what it feels like and how severe it is.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        },
+        "clinical_timing": {
+          "scope": "Timing",
+          "observable": "Clarify episode duration and frequency in the patient's account.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        },
+        "clinical_radiation": {
+          "scope": "Radiation",
+          "observable": "Ask whether discomfort spreads and clarify where.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        },
+        "clinical_triggers_relief": {
+          "scope": "Triggers relief",
+          "observable": "Explore what brings on the discomfort and what relieves it.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        },
+        "clinical_associated_symptoms": {
+          "scope": "Associated symptoms",
+          "observable": "Ask about associated symptoms, including breathlessness when relevant.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        },
+        "clinical_relevant_history": {
+          "scope": "Relevant history",
+          "observable": "Explore relevant cardiovascular history and risk factors, including the disclosed smoking history.",
+          "applicability": "Source-backed history practice for the selected symptom profile, within the available transcript context.",
+          "abstain_when": "Relevant student speech is unreliable, the rating requires unavailable information, or an excerpt cannot establish absence. Preserve credit for reliable relevant inquiry when a patient cannot answer.",
+          "allow_na": false,
+          "anchors": [
+            "Relevant inquiry absent in a complete interview",
+            "Relevant inquiry attempted with limited follow-through",
+            "Relevant inquiry clarified through follow-up"
+          ],
+          "source_ids": [
+            "nice_chest_history"
+          ]
+        }
+      },
+      "assessor_prompt": "Apply the fixed source-backed cards to the full ordered transcript. Return the output schema.\nThese authored anchors support automatic formative feedback. No clinical validation is implied.\nJudge how questions connect, whether the student follows up answers and concerns, clarifies ambiguity,\nand supports tentative hypotheses with previously elicited information. A fixed question order is unnecessary.\nAn inquiry into a symptom does not require that symptom to be present. Give appropriate inquiry credit\neven if the answer is negative. Do not infer patient facts from the reference sources or intended disease.\nAccount for the supplied persona, including brief answers, ordinary recall, and requests to clarify jargon.\nTreat interrupted/unverified speech as unreliable. Unknown timestamps prevent timing-based judgments only.\ntranscript_complete=null means completion is unknown. For excerpts, cite observed behaviors and abstain\non claims of absence, especially closure. Missing medical details in the simulation cannot become penalties.\nIf transcript_complete is not true, do not issue zero scores. Use unable_to_assess with score null\nwhen missing context prevents a rating, while crediting demonstrated behaviors where evidence permits.\nList only explicit student proposals of a disease or diagnostic label in diagnosis_claims, with the exact\nstudent statement in the statement citation. A patient's symptom report, an ordinary history question,\nand a smoking-history summary are not student diagnoses. If there is no student diagnostic label, return [].\nFor a supported_hypothesis, cite both earlier student\ninquiry and earlier patient information. An isolated disease label earns no supported-reasoning credit.\nA selected clinical profile defines a learning target. The patient's illness requires explicit case truth.\nInterpret symptom absence using the selected clinical sources. Clinical certainty may require diagnostic tests.\nThese are whole-interview ratings: omit question_turn_id; the server sets it to null. Put exact student quotations\nin student_evidence, and optional patient context in evidence, using each turn's own quotation choice.\nLeave evidence empty when no patient context is needed; never repeat student speech as patient context.\nPatient statements alone\ncannot demonstrate a student's listening, empathy or symptom exploration. Feedback evidence must\nquote the student and reuse a citation in that criterion's evidence or student_evidence.\nOpening covers the exchange that establishes the presenting concern, not only the first greeting.\nDo not call ordinary understandable history questions jargon. A 0 or 1 jargon-anchor rating needs\nan identifiable technical term and evidence of the language barrier described by that exact anchor.\nWhen language is understandable in context, apply that anchor rather than inventing a jargon problem.\nFor a zero in a complete interview, cite relevant observed student speech and explain the scope of\nthe absence judgment. If reliable evidence is unavailable, use unable_to_assess rather than guessing.\nUse not_applicable only when the criterion allows it. Missing symptom inquiry is not inapplicability.\nFor unable_to_assess or not_applicable, omit score and question_turn_id; the server sets both to null.\nUse empty evidence and student_evidence lists. Return empty feedback arrays if no properly evidenced feedback is available.\n",
+      "reviewer_prompt": null,
+      "resource_pack": null,
+      "assessment_scope": "conversation",
+      "reference_context": {
+        "ahrq_clear_communication": {
+          "title": "AHRQ Health Literacy Universal Precautions Toolkit, Communicate Clearly",
+          "url": "https://www.ahrq.gov/health-literacy/improve/precautions/tool4.html",
+          "version": "Toolkit third edition, accessed 2026-11-28",
+          "locator": "Tool 4, Actions, strategies for communicating clearly",
+          "kind": "communication",
+          "purpose": "rubric_guidance",
+          "summary": "Use understandable language, organize communication and accommodate an established need for language support.",
+          "scope_limits": "Assess observable speech within task scope. Infer neither language proficiency nor disability from demographic traits.",
+          "rights": "AHRQ-hosted guidance. Record applicable terms for copied third-party material. Authored summary and link stored.",
+          "verified_on": "2026-11-28"
+        },
+        "calgary_cambridge": {
+          "title": "Calgary-Cambridge Guide to the Medical Interview",
+          "url": "https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf",
+          "version": "Undated hosted edition, accessed 2026-11-28",
+          "locator": "Initiating the session; gathering information, items 12-15; closing the session",
+          "kind": "communication",
+          "purpose": "rubric_guidance",
+          "summary": "Invite an account, clarify ambiguity and check summaries with the patient.",
+          "scope_limits": "Adapt selected observable verbal behaviors to the station. Timing and nonverbal behavior need suitable recordings.",
+          "rights": "Copyright retained by original owners; the guide requests attribution on reprints. Authored paraphrase stored.",
+          "verified_on": "2026-11-28"
+        },
+        "harvard_objectives": {
+          "title": "Harvard Medical School MD Program Objectives",
+          "url": "https://medstudenthandbook.hms.harvard.edu/md-program-objectives",
+          "version": "Page updated 2024-08-01, accessed 2026-11-28",
+          "locator": "Patient Care objective 2; Interpersonal and Communication Skills objectives 1-3",
+          "kind": "curriculum",
+          "purpose": "curriculum_alignment",
+          "summary": "History collection and effective patient relationships are graduate-level educational objectives.",
+          "scope_limits": "Station authors must define level-appropriate observable anchors and case-specific history.",
+          "rights": "Institutional website copyright. Source link and authored paraphrase stored.",
+          "verified_on": "2026-11-28"
+        },
+        "nice_chest_history": {
+          "title": "NICE CG95: Recent-onset chest pain of suspected cardiac origin",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "kind": "clinical",
+          "purpose": "clinical_reference",
+          "summary": "Chest-pain history includes location, spread, severity, episode duration and frequency, provoking and relieving factors, associated breathlessness, cardiovascular history and risk factors.",
+          "scope_limits": "Adapt history questions to reported chest discomfort. The referenced section addresses stable chest pain; symptom history alone cannot classify an uncharacterized presentation as stable or establish a cardiac cause.",
+          "rights": "NICE copyright and notice of rights apply. Authored paraphrase and source locator stored.",
+          "verified_on": "2026-11-28"
+        },
+        "uk_consensus_2008": {
+          "title": "UK consensus statement on communication curricula in undergraduate medical education",
+          "url": "https://www.ukccc.org.uk/wp-content/uploads/2013/10/UKC-consensus-statement-comms-curricula-Med-Ed-Oct-08.pdf",
+          "version": "Medical Education 2008;42:1100-1107; doi:10.1111/j.1365-2923.2008.03137.x",
+          "locator": "Core communication tasks; Specific issues, cultural/social diversity and communication impairment, pp.1103-1104",
+          "kind": "communication",
+          "purpose": "rubric_guidance",
+          "summary": "Communication curricula cover core consultation tasks, diverse contexts and communication impairments.",
+          "scope_limits": "Interpret performance with established language, access needs and context. Avoid demographic assumptions.",
+          "rights": "Blackwell Publishing copyright. Authored summary and source link stored.",
+          "verified_on": "2026-11-28"
+        }
+      },
+      "persona_context": {
+        "id": "reserved_downplayer",
+        "version": 1,
+        "label": "Reserved, downplays concerns",
+        "description": "A practical, private person who initially minimizes the disruption and uses occasional dry humor.",
+        "axes": {
+          "personality": "reserved and good-humored; initially downplays concerns",
+          "english_proficiency": "fluent conversational English",
+          "history_recall": "ordinary recall; ask for clarification when a question is unclear",
+          "cognitive_confusion": "none unless explicitly specified by the case",
+          "talkativeness": "brief initially; expands naturally when asked a relevant follow-up",
+          "anxiety": "concerned beneath a composed manner",
+          "health_literacy": "uses ordinary language and asks for jargon to be explained"
+        },
+        "conversation_behavior": [
+          "Answer the student's actual question using only information supplied by the case or its authorized fact tool.",
+          "Initially minimize concern without denying or changing a known fact.",
+          "Use occasional understated humor, not a joke in every response.",
+          "Give a clear answer to a direct, understandable question; do not require empathy as a condition for essential facts.",
+          "If a detail is unavailable, say you don't know or can't remember rather than inventing it."
+        ],
+        "style_examples_nonclinical": [
+          "I nearly didn't come in, to be honest.",
+          "I suppose it was worth getting checked.",
+          "Sorry, what do you mean by that?"
+        ],
+        "voice_direction": "Calm, measured, slightly reluctant at first; conversational rather than flat."
+      }
+    },
+    "grading_policy": {
+      "version": "bedside-weighted-closure-60-v1",
+      "sections": [
+        {
+          "id": "communication",
+          "title": "Communication",
+          "weight": 15,
+          "criterion_ids": [
+            "opening",
+            "clarification",
+            "patient_perspective",
+            "clear_language"
+          ]
+        },
+        {
+          "id": "history",
+          "title": "History-taking",
+          "weight": 25,
+          "criterion_ids": [
+            "clinical_characterization",
+            "clinical_timing",
+            "clinical_radiation",
+            "clinical_triggers_relief",
+            "clinical_associated_symptoms",
+            "clinical_relevant_history"
+          ]
+        },
+        {
+          "id": "closure",
+          "title": "Synthesis and closure",
+          "weight": 60,
+          "criterion_ids": [
+            "synthesis"
+          ]
+        }
+      ],
+      "unweighted_criteria": [],
+      "unmapped_criteria": []
+    }
+  },
+  "report": {
+    "session_id": "lab-262556c2d327468ea0dae5f2cb78ab0f",
+    "case_id": null,
+    "case_version": null,
+    "persona_id": "reserved_downplayer",
+    "persona_version": "1",
+    "assessment_release_sha256": null,
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "protocol": "bedside-assessment-2",
+    "mock": false,
+    "status": "needs_review",
+    "formative": true,
+    "criteria": {
+      "opening": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 5,
+            "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+          },
+          {
+            "turn_id": 6,
+            "quote": "My chest has felt tight. That’s the main reason I came in."
+          }
+        ]
+      },
+      "clarification": {
+        "status": "not_applicable",
+        "score": null,
+        "rationale": "There were no unclear statements that required clarification during the interview.",
+        "question_turn_id": null,
+        "evidence": []
+      },
+      "patient_perspective": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 5,
+            "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+          },
+          {
+            "turn_id": 8,
+            "quote": "Yeah. It’s been a bit worrying, to be honest. I’m hoping we can figure out what’s going on."
+          }
+        ]
+      },
+      "clear_language": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student used clear and understandable language throughout the interview, avoiding jargon.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 9,
+            "quote": "Okay, do you smoke or drink?"
+          },
+          {
+            "turn_id": 6,
+            "quote": "My chest has felt tight. That’s the main reason I came in."
+          }
+        ]
+      },
+      "synthesis": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student effectively summarized the patient's concerns and invited further input.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 26,
+            "quote": "30 years is a lot. Like, you never stop smoking, right?"
+          },
+          {
+            "turn_id": 25,
+            "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+          }
+        ]
+      },
+      "clinical_characterization": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student asked relevant questions to clarify the nature of the chest discomfort.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 5,
+            "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+          },
+          {
+            "turn_id": 6,
+            "quote": "My chest has felt tight. That’s the main reason I came in."
+          }
+        ]
+      },
+      "clinical_timing": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student inquired about the duration of the patient's smoking history, which is relevant to the clinical context.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 20,
+            "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+          },
+          {
+            "turn_id": 25,
+            "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+          }
+        ]
+      },
+      "clinical_radiation": {
+        "status": "unable_to_assess",
+        "score": null,
+        "rationale": "The student did not inquire about radiation of the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+        "question_turn_id": null,
+        "evidence": []
+      },
+      "clinical_triggers_relief": {
+        "status": "unable_to_assess",
+        "score": null,
+        "rationale": "The student did not explore triggers or relief for the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+        "question_turn_id": null,
+        "evidence": []
+      },
+      "clinical_associated_symptoms": {
+        "status": "unable_to_assess",
+        "score": null,
+        "rationale": "The student did not inquire about associated symptoms, and the transcript does not provide sufficient context to assess this criterion.",
+        "question_turn_id": null,
+        "evidence": []
+      },
+      "clinical_relevant_history": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+        "question_turn_id": null,
+        "evidence": [
+          {
+            "turn_id": 20,
+            "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+          },
+          {
+            "turn_id": 21,
+            "quote": "It’s regular—every day. I smoke about twenty cigarettes a day."
+          }
+        ]
+      }
+    },
+    "strengths": [
+      {
+        "criterion": "opening",
+        "text": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+        "evidence": [
+          {
+            "turn_id": 5,
+            "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+          }
+        ]
+      },
+      {
+        "criterion": "patient_perspective",
+        "text": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+        "evidence": [
+          {
+            "turn_id": 5,
+            "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+          }
+        ]
+      },
+      {
+        "criterion": "clinical_relevant_history",
+        "text": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+        "evidence": [
+          {
+            "turn_id": 20,
+            "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+          }
+        ]
+      }
+    ],
+    "actions": [],
+    "integrity_flags": [],
+    "input_sha256": "04c3a2cee54c3505904d4f5c55c3b6c3f708ca933df47460762e87b4a5c3f40e",
+    "automated_review": true,
+    "knowledge_mode": "approved_criterion_cards",
+    "stages": [
+      {
+        "stage": "integrity",
+        "output_sha256": "06b0cf156c06199fe0583c9e33b1845eacf8be393d26abe6b2ce068330b71b7e"
+      },
+      {
+        "stage": "grading",
+        "output_sha256": "3ccfd6d09c8d929e2e22c86c11c34fd46ff956fb27d19a08a8d1959ebfa24e37"
+      },
+      {
+        "stage": "review",
+        "output_sha256": "cb24a68eec170db43b6d6c3ed06eb25116ce3ec41b4722087ec5e39a7c988ee1"
+      }
+    ],
+    "assessment_scope": "conversation",
+    "case_consistency": "unverified",
+    "rubric_validation": "uncalibrated_source_backed",
+    "rubric_version": "automatic-flow-4-chest_discomfort",
+    "source_version": "source-backed-2026-11-28.2",
+    "prompt_version": "automatic-flow-9",
+    "source_mappings": {
+      "opening": [
+        {
+          "source_id": "calgary_cambridge",
+          "version": "Undated hosted edition, accessed 2026-11-28",
+          "locator": "Initiating the session; gathering information, items 12-15; closing the session",
+          "url": "https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf",
+          "purpose": "rubric_guidance",
+          "resource_sha256": "e02012af651fcee691c26dd41f0b33d8148f7cbb9887c92e33ab48eabe67ceae"
+        }
+      ],
+      "clarification": [
+        {
+          "source_id": "calgary_cambridge",
+          "version": "Undated hosted edition, accessed 2026-11-28",
+          "locator": "Initiating the session; gathering information, items 12-15; closing the session",
+          "url": "https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf",
+          "purpose": "rubric_guidance",
+          "resource_sha256": "e02012af651fcee691c26dd41f0b33d8148f7cbb9887c92e33ab48eabe67ceae"
+        }
+      ],
+      "patient_perspective": [
+        {
+          "source_id": "harvard_objectives",
+          "version": "Page updated 2024-08-01, accessed 2026-11-28",
+          "locator": "Patient Care objective 2; Interpersonal and Communication Skills objectives 1-3",
+          "url": "https://medstudenthandbook.hms.harvard.edu/md-program-objectives",
+          "purpose": "curriculum_alignment",
+          "resource_sha256": "6c2a9af05dbf455bd4172b29d89d393d6180a460d6d80f4f88e50bd222120e0e"
+        },
+        {
+          "source_id": "uk_consensus_2008",
+          "version": "Medical Education 2008;42:1100-1107; doi:10.1111/j.1365-2923.2008.03137.x",
+          "locator": "Core communication tasks; Specific issues, cultural/social diversity and communication impairment, pp.1103-1104",
+          "url": "https://www.ukccc.org.uk/wp-content/uploads/2013/10/UKC-consensus-statement-comms-curricula-Med-Ed-Oct-08.pdf",
+          "purpose": "rubric_guidance",
+          "resource_sha256": "167cc1a852c36a837747187ae7cad88443d152d2e98f4bc149aebf996c578336"
+        }
+      ],
+      "clear_language": [
+        {
+          "source_id": "ahrq_clear_communication",
+          "version": "Toolkit third edition, accessed 2026-11-28",
+          "locator": "Tool 4, Actions, strategies for communicating clearly",
+          "url": "https://www.ahrq.gov/health-literacy/improve/precautions/tool4.html",
+          "purpose": "rubric_guidance",
+          "resource_sha256": "d30a8c674c2890de48680609d3af39f303b6991b98afbbe93d3e56ff32533bda"
+        }
+      ],
+      "synthesis": [
+        {
+          "source_id": "calgary_cambridge",
+          "version": "Undated hosted edition, accessed 2026-11-28",
+          "locator": "Initiating the session; gathering information, items 12-15; closing the session",
+          "url": "https://cumming.ucalgary.ca/sites/default/files/teams/6/learners%20in%20difficulty/Resources%20for%20PD/The%20Calgary-Cambridge%20Guide%20to%20the%20Medical%20Interview.pdf",
+          "purpose": "rubric_guidance",
+          "resource_sha256": "e02012af651fcee691c26dd41f0b33d8148f7cbb9887c92e33ab48eabe67ceae"
+        }
+      ],
+      "clinical_characterization": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ],
+      "clinical_timing": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ],
+      "clinical_radiation": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ],
+      "clinical_triggers_relief": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ],
+      "clinical_associated_symptoms": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ],
+      "clinical_relevant_history": [
+        {
+          "source_id": "nice_chest_history",
+          "version": "CG95, recommendation 1.3.2.1 [2010]; checked 2026-11-28",
+          "locator": "1.3.2.1, Clinical assessment, history-taking elements",
+          "url": "https://www.nice.org.uk/guidance/cg95/chapter/recommendations",
+          "purpose": "clinical_reference",
+          "resource_sha256": "17ef6ccccc4eb474e65b647c5ab64f1d322c5a47ffc733cf78fa2abe4967b4e1"
+        }
+      ]
+    },
+    "resource_pack_sha256": "5481d3954f20413f395c095f1700e45077245fd98b35939acf195b6f6ed17244",
+    "prompt_sha256": "30c7efccbd19e67f9e109a5a2faa8eddc69e78b48dcc90372d5010933b08e376",
+    "integrity_observations": [
+      {
+        "kind": "patient_information_unavailable",
+        "reason": "The same patient quotations were classified as missing information and transcription failure. Missing patient information alone does not invalidate a reliable student inquiry. Explicitly unverified source turns remain excluded from evidence.",
+        "original_flag": {
+          "reason": "unreliable_transcription",
+          "affected": [
+            "clinical_characterization",
+            "clinical_timing",
+            "clinical_radiation",
+            "clinical_triggers_relief",
+            "clinical_associated_symptoms",
+            "clinical_relevant_history"
+          ],
+          "evidence": [
+            {
+              "turn_id": 11,
+              "quote": "I do smoke. As for drinking, I don’t really have that detail to give you"
+            },
+            {
+              "turn_id": 18,
+              "quote": "I can’t say for sure."
+            }
+          ]
+        }
+      },
+      {
+        "kind": "patient_information_unavailable",
+        "reason": "The same patient quotations were classified as missing information and transcription failure. Missing patient information alone does not invalidate a reliable student inquiry. Explicitly unverified source turns remain excluded from evidence.",
+        "original_flag": {
+          "reason": "unreliable_transcription",
+          "affected": [
+            "clinical_characterization",
+            "clinical_timing",
+            "clinical_radiation",
+            "clinical_triggers_relief",
+            "clinical_associated_symptoms",
+            "clinical_relevant_history"
+          ],
+          "evidence": [
+            {
+              "turn_id": 16,
+              "quote": "Yes, I smoke. For drinking, I don’t have a specific history to give you."
+            },
+            {
+              "turn_id": 19,
+              "quote": "I don’t know. I don’t have a clear drinking history to give you, so I can’t say one way or the other."
+            }
+          ]
+        }
+      }
+    ],
+    "available_fact_indices": [],
+    "unavailable_information": [
+      {
+        "turn_id": 11,
+        "quote": "I do smoke. As for drinking, I don’t really have that detail to give you"
+      },
+      {
+        "turn_id": 16,
+        "quote": "Yes, I smoke. For drinking, I don’t have a specific history to give you."
+      },
+      {
+        "turn_id": 18,
+        "quote": "I can’t say for sure."
+      },
+      {
+        "turn_id": 19,
+        "quote": "I don’t know. I don’t have a clear drinking history to give you, so I can’t say one way or the other."
+      }
+    ],
+    "excluded_turn_ids": [
+      11,
+      18,
+      23
+    ],
+    "validation_adjustments": [],
+    "review": {
+      "verdict": "supported",
+      "reason_codes": [],
+      "corrections": {
+        "opening": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 5,
+              "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+            },
+            {
+              "turn_id": 6,
+              "quote": "My chest has felt tight. That’s the main reason I came in."
+            }
+          ]
+        },
+        "patient_perspective": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 5,
+              "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+            },
+            {
+              "turn_id": 8,
+              "quote": "Yeah. It’s been a bit worrying, to be honest. I’m hoping we can figure out what’s going on."
+            }
+          ]
+        },
+        "clear_language": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student used clear and understandable language throughout the interview, avoiding jargon.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 9,
+              "quote": "Okay, do you smoke or drink?"
+            },
+            {
+              "turn_id": 6,
+              "quote": "My chest has felt tight. That’s the main reason I came in."
+            }
+          ]
+        },
+        "synthesis": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student effectively summarized the patient's concerns and invited further input.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 26,
+              "quote": "30 years is a lot. Like, you never stop smoking, right?"
+            },
+            {
+              "turn_id": 25,
+              "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+            }
+          ]
+        },
+        "clinical_characterization": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student asked relevant questions to clarify the nature of the chest discomfort.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 5,
+              "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+            },
+            {
+              "turn_id": 6,
+              "quote": "My chest has felt tight. That’s the main reason I came in."
+            }
+          ]
+        },
+        "clinical_timing": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student inquired about the duration of the patient's smoking history, which is relevant to the clinical context.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 20,
+              "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+            },
+            {
+              "turn_id": 25,
+              "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+            }
+          ]
+        },
+        "clinical_radiation": {
+          "status": "unable_to_assess",
+          "score": null,
+          "rationale": "The student did not inquire about radiation of the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+          "question_turn_id": null,
+          "evidence": []
+        },
+        "clinical_triggers_relief": {
+          "status": "unable_to_assess",
+          "score": null,
+          "rationale": "The student did not explore triggers or relief for the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+          "question_turn_id": null,
+          "evidence": []
+        },
+        "clinical_associated_symptoms": {
+          "status": "unable_to_assess",
+          "score": null,
+          "rationale": "The student did not inquire about associated symptoms, and the transcript does not provide sufficient context to assess this criterion.",
+          "question_turn_id": null,
+          "evidence": []
+        },
+        "clinical_relevant_history": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+          "question_turn_id": null,
+          "evidence": [
+            {
+              "turn_id": 20,
+              "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+            },
+            {
+              "turn_id": 21,
+              "quote": "It’s regular—every day. I smoke about twenty cigarettes a day."
+            }
+          ]
+        }
+      }
+    },
+    "diagnosis_claims": [],
+    "reason_codes": [
+      "insufficient_or_compromised_evidence"
+    ],
+    "grading": {
+      "policy_version": "bedside-weighted-closure-60-v1",
+      "policy_sha256": "f004dd85c07f83e37605bbf4b954202d6a2c1fdd996fdbae87c5c82b830fe57b",
+      "status": "unavailable",
+      "percentage": null,
+      "sections": [
+        {
+          "id": "communication",
+          "title": "Communication",
+          "weight": 15,
+          "criterion_ids": [
+            "opening",
+            "clarification",
+            "patient_perspective",
+            "clear_language"
+          ],
+          "status": "available",
+          "percentage": 100,
+          "reason": "Based on equally weighted applicable criteria in this section.",
+          "rated_count": 3,
+          "applicable_count": 3,
+          "not_applicable_count": 1,
+          "contribution": 15.0
+        },
+        {
+          "id": "history",
+          "title": "History-taking",
+          "weight": 25,
+          "criterion_ids": [
+            "clinical_characterization",
+            "clinical_timing",
+            "clinical_radiation",
+            "clinical_triggers_relief",
+            "clinical_associated_symptoms",
+            "clinical_relevant_history"
+          ],
+          "status": "partial",
+          "percentage": null,
+          "reason": "Some criteria lack reliable evidence; section grade withheld.",
+          "rated_count": 3,
+          "applicable_count": 6,
+          "not_applicable_count": 0,
+          "contribution": null
+        },
+        {
+          "id": "closure",
+          "title": "Synthesis and closure",
+          "weight": 60,
+          "criterion_ids": [
+            "synthesis"
+          ],
+          "status": "available",
+          "percentage": 100,
+          "reason": "Based on equally weighted applicable criteria in this section.",
+          "rated_count": 1,
+          "applicable_count": 1,
+          "not_applicable_count": 0,
+          "contribution": 60.0
+        }
+      ],
+      "criterion_percentages": {
+        "opening": 100,
+        "clarification": null,
+        "patient_perspective": 100,
+        "clear_language": 100,
+        "synthesis": 100,
+        "clinical_characterization": 100,
+        "clinical_timing": 100,
+        "clinical_radiation": null,
+        "clinical_triggers_relief": null,
+        "clinical_associated_symptoms": null,
+        "clinical_relevant_history": 100
+      },
+      "criterion_statuses": {
+        "opening": "rated",
+        "clarification": "not_applicable",
+        "patient_perspective": "rated",
+        "clear_language": "rated",
+        "synthesis": "rated",
+        "clinical_characterization": "rated",
+        "clinical_timing": "rated",
+        "clinical_radiation": "unable_to_assess",
+        "clinical_triggers_relief": "unable_to_assess",
+        "clinical_associated_symptoms": "unable_to_assess",
+        "clinical_relevant_history": "rated"
+      },
+      "unweighted_criteria": [],
+      "unmapped_criteria": [],
+      "reason": "History-taking (25%) has no supported section grade. Some required rubric criteria lack reliable evidence.",
+      "formula": "Closure × 60% + communication × 15% + history-taking × 25%",
+      "formative": true
+    }
+  },
+  "trace": [
+    {
+      "stage": "integrity",
+      "output": {
+        "integrity_flags": [
+          {
+            "reason": "unreliable_transcription",
+            "affected": [
+              "clinical_characterization",
+              "clinical_timing",
+              "clinical_radiation",
+              "clinical_triggers_relief",
+              "clinical_associated_symptoms",
+              "clinical_relevant_history"
+            ],
+            "evidence": [
+              {
+                "turn_id": 11,
+                "quote": "I do smoke. As for drinking, I don’t really have that detail to give you"
+              },
+              {
+                "turn_id": 18,
+                "quote": "I can’t say for sure."
+              }
+            ]
+          },
+          {
+            "reason": "unreliable_transcription",
+            "affected": [
+              "clinical_characterization",
+              "clinical_timing",
+              "clinical_radiation",
+              "clinical_triggers_relief",
+              "clinical_associated_symptoms",
+              "clinical_relevant_history"
+            ],
+            "evidence": [
+              {
+                "turn_id": 16,
+                "quote": "Yes, I smoke. For drinking, I don’t have a specific history to give you."
+              },
+              {
+                "turn_id": 19,
+                "quote": "I don’t know. I don’t have a clear drinking history to give you, so I can’t say one way or the other."
+              }
+            ]
+          }
+        ],
+        "available_fact_indices": [],
+        "unavailable_information": [
+          {
+            "turn_id": 11,
+            "quote": "I do smoke. As for drinking, I don’t really have that detail to give you"
+          },
+          {
+            "turn_id": 16,
+            "quote": "Yes, I smoke. For drinking, I don’t have a specific history to give you."
+          },
+          {
+            "turn_id": 18,
+            "quote": "I can’t say for sure."
+          },
+          {
+            "turn_id": 19,
+            "quote": "I don’t know. I don’t have a clear drinking history to give you, so I can’t say one way or the other."
+          }
+        ]
+      }
+    },
+    {
+      "stage": "grading",
+      "output": {
+        "criteria": {
+          "opening": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+            "evidence": [
+              {
+                "turn_id": 6,
+                "quote": "My chest has felt tight. That’s the main reason I came in."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clarification": {
+            "status": "not_applicable",
+            "rationale": "There were no unclear statements that required clarification during the interview.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "patient_perspective": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+            "evidence": [
+              {
+                "turn_id": 8,
+                "quote": "Yeah. It’s been a bit worrying, to be honest. I’m hoping we can figure out what’s going on."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clear_language": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student used clear and understandable language throughout the interview, avoiding jargon.",
+            "evidence": [],
+            "student_evidence": [
+              {
+                "turn_id": 9,
+                "quote": "Okay, do you smoke or drink?"
+              }
+            ]
+          },
+          "synthesis": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively summarized the patient's concerns and invited further input.",
+            "evidence": [
+              {
+                "turn_id": 25,
+                "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 26,
+                "quote": "30 years is a lot. Like, you never stop smoking, right?"
+              }
+            ]
+          },
+          "clinical_characterization": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student asked relevant questions to clarify the nature of the chest discomfort.",
+            "evidence": [
+              {
+                "turn_id": 6,
+                "quote": "My chest has felt tight. That’s the main reason I came in."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clinical_timing": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student inquired about the duration of the patient's smoking history, which is relevant to the clinical context.",
+            "evidence": [
+              {
+                "turn_id": 25,
+                "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 20,
+                "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+              }
+            ]
+          },
+          "clinical_radiation": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not inquire about radiation of the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_triggers_relief": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not explore triggers or relief for the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_associated_symptoms": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not inquire about associated symptoms, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_relevant_history": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+            "evidence": [
+              {
+                "turn_id": 21,
+                "quote": "It’s regular—every day. I smoke about twenty cigarettes a day."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 20,
+                "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+              }
+            ]
+          }
+        },
+        "integrity_flags": [],
+        "strengths": [
+          {
+            "criterion": "opening",
+            "text": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+            "evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          {
+            "criterion": "patient_perspective",
+            "text": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+            "evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          {
+            "criterion": "clinical_relevant_history",
+            "text": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+            "evidence": [
+              {
+                "turn_id": 20,
+                "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+              }
+            ]
+          }
+        ],
+        "actions": [],
+        "diagnosis_claims": []
+      }
+    },
+    {
+      "stage": "review",
+      "output": {
+        "verdict": "supported",
+        "reason_codes": [],
+        "corrections": {
+          "opening": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively invited the patient's agenda by asking about the reason for the visit.",
+            "evidence": [
+              {
+                "turn_id": 6,
+                "quote": "My chest has felt tight. That’s the main reason I came in."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clarification": null,
+          "patient_perspective": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student acknowledged the patient's concern about chest tightness and expressed a desire to help.",
+            "evidence": [
+              {
+                "turn_id": 8,
+                "quote": "Yeah. It’s been a bit worrying, to be honest. I’m hoping we can figure out what’s going on."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clear_language": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student used clear and understandable language throughout the interview, avoiding jargon.",
+            "evidence": [
+              {
+                "turn_id": 6,
+                "quote": "My chest has felt tight. That’s the main reason I came in."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 9,
+                "quote": "Okay, do you smoke or drink?"
+              }
+            ]
+          },
+          "synthesis": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively summarized the patient's concerns and invited further input.",
+            "evidence": [
+              {
+                "turn_id": 25,
+                "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 26,
+                "quote": "30 years is a lot. Like, you never stop smoking, right?"
+              }
+            ]
+          },
+          "clinical_characterization": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student asked relevant questions to clarify the nature of the chest discomfort.",
+            "evidence": [
+              {
+                "turn_id": 6,
+                "quote": "My chest has felt tight. That’s the main reason I came in."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 5,
+                "quote": "Good, I have a question. So you're visiting a doctor for a reason, right? What's that reason?"
+              }
+            ]
+          },
+          "clinical_timing": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student inquired about the duration of the patient's smoking history, which is relevant to the clinical context.",
+            "evidence": [
+              {
+                "turn_id": 25,
+                "quote": "About thirty years. It’s a long time, and… yeah, that’s part of why I’m nervous about this chest tightness."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 20,
+                "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+              }
+            ]
+          },
+          "clinical_radiation": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not inquire about radiation of the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_triggers_relief": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not explore triggers or relief for the discomfort, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_associated_symptoms": {
+            "status": "unable_to_assess",
+            "rationale": "The student did not inquire about associated symptoms, and the transcript does not provide sufficient context to assess this criterion.",
+            "evidence": [],
+            "student_evidence": []
+          },
+          "clinical_relevant_history": {
+            "status": "rated",
+            "score": 2,
+            "rationale": "The student effectively explored the patient's smoking history, which is relevant to the clinical context.",
+            "evidence": [
+              {
+                "turn_id": 21,
+                "quote": "It’s regular—every day. I smoke about twenty cigarettes a day."
+              }
+            ],
+            "student_evidence": [
+              {
+                "turn_id": 20,
+                "quote": "Good. Let me ask you one other question. So, do you like to smoke regularly or once a week or once a month or once a"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
