@@ -92,7 +92,7 @@ class FeedbackIntegration(unittest.TestCase):
         self.assertEqual(view["reflection"], body["reflection"])
         self.assertEqual(view["assessment_context"], {"profile": "chest_discomfort", "case_context_included": True,
                                                      "persona_context_included": True})
-        self.assertEqual([s["weight"] for s in view["grading"]["sections"]], [15, 25, 60])
+        self.assertEqual([s["weight"] for s in view["grading"]["sections"]], [25, 15, 60])
         self.assertEqual(len(view["rubric"]), 11)
         self.assertIn("nice_chest_history", view["sources"])
         self.assertIsNone(view["grading"]["percentage"])

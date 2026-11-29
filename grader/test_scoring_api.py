@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from db import store
 from grader.coaching import debrief
+from grader.evidence import OMISSION_CRITERIA
 from grader.test_pipeline import station
 from grader.test_scoring import assessment_fixture, result
 
@@ -26,13 +27,14 @@ class GradingIntegration(unittest.TestCase):
             prepared = client.post("/assessment-lab/preview", json={
                 "snapshot": snapshot, "profile": "chest_discomfort",
             }).json()
-            self.assertEqual([s["weight"] for s in prepared["prepared"]["grading_policy"]["sections"]], [15, 25, 60])
+            self.assertEqual([s["weight"] for s in prepared["prepared"]["grading_policy"]["sections"]], [25, 15, 60])
             self.assertIsNone(prepared["grading"]["percentage"])
             replies = [
                 {"integrity_flags": [], "available_fact_indices": []},
                 {"criteria": {
-                    key: {"status": "rated", "score": 1, "rationale": "Offline API test artifact",
-                          "question_turn_id": 4, "evidence": [{"turn_id": 4, "quote": "Where shall we start?"}]}
+                    key: {"status": "rated", "score": 0 if key in OMISSION_CRITERIA else 1,
+                          "rationale": "Offline API test artifact", "question_turn_id": None,
+                          "evidence": [{"turn_id": 4, "quote": "Where shall we start?"}]}
                     for key in prepared["prepared"]["release"]["criteria"]
                 }, "integrity_flags": [], "strengths": [], "actions": []},
                 {"verdict": "supported", "reason_codes": []},
@@ -43,9 +45,12 @@ class GradingIntegration(unittest.TestCase):
                 })
             self.assertEqual(response.status_code, 200)
             self.assertEqual(model.call_count, 3)
-            self.assertEqual(response.json()["grading"]["percentage"], 50)
-            self.assertEqual(response.json()["report"]["grading"]["percentage"], 50)
-            self.assertEqual(store.get_lab_run(prepared["run_id"])["report"]["grading"]["percentage"], 50)
+            # The broad opening earns no history or closure points. The expected
+            # result is 50% communication × 25% = 12.5%, rounded to 13%.
+            self.assertEqual([s["percentage"] for s in response.json()["grading"]["sections"]], [50, 0, 0])
+            self.assertEqual(response.json()["grading"]["percentage"], 13)
+            self.assertEqual(response.json()["report"]["grading"]["percentage"], 13)
+            self.assertEqual(store.get_lab_run(prepared["run_id"])["report"]["grading"]["percentage"], 13)
 
     def test_learner_debrief_shares_the_identical_scoring_policy(self):
         snapshot, report = assessment_fixture(2, 2, 1)

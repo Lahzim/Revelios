@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../app/router'
 import { readSelection } from '../api/patients'
-import { loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
+import { FeedbackRequestError, loadAssessmentStatus, submitAssessment, transcriptCompleteness } from '../api/feedback'
 import type { ProcessingStatus } from '../api/feedback'
+import AssessmentLoadingScreen from '../components/feedback/AssessmentLoadingScreen'
 import { DiagnosisForm, ReflectionForm } from '../components/feedback/FinishForms'
 import { getAnswers } from '../components/feedback/answers'
 import Button from '../components/ui/Button'
@@ -11,6 +12,13 @@ import MeshBackground, { MESH } from '../components/ui/MeshBackground'
 type Pending = { sessionId: string; patientName?: string; transcriptComplete: boolean | null; voiceCleanup?: string; body?: { diagnosis: string; reflection: Record<string, string>; transcript_complete: boolean | null } }
 function readPending(): Pending | null {
   try { const p = JSON.parse(sessionStorage.getItem('medlearn-assessment-session') || 'null') as Pending | null; return p?.sessionId ? p : null } catch { return null }
+}
+
+function openFeedback(sessionId: string) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('session', sessionId)
+  history.replaceState(null, '', url)
+  navigate('feedback')
 }
 
 export default function FinishScreen() {
@@ -39,22 +47,26 @@ export default function FinishScreen() {
   const submit = async () => {
     if (submitting) return
     setSubmitting(true); setError(''); setProcessing(null)
+    let requestStarted = false
     try {
       const a = getAnswers()
       const body = pending.body || { diagnosis: a.diagnosis, reflection: { evidence: a.evidence, went_well: a.well, differently: a.differently, confidence: String(a.conf) }, transcript_complete: await transcriptCompleteness(pending.sessionId, pending.transcriptComplete, readSelection()?.accessToken || '') }
       const frozen = { ...pending, body }
       sessionStorage.setItem('medlearn-assessment-session', JSON.stringify(frozen))
       setPending(frozen)
+      requestStarted = true
       const report = await submitAssessment(pending.sessionId, body, readSelection()?.accessToken || '')
       sessionStorage.setItem('medlearn-assessment-report', JSON.stringify({ sessionId: pending.sessionId, patientName: pending.patientName, report }))
       sessionStorage.removeItem('medlearn-assessment-session')
-      const feedbackUrl = new URL(window.location.href)
-      feedbackUrl.searchParams.set('session', pending.sessionId)
-      history.replaceState(null, '', feedbackUrl)
-      navigate('feedback')
-    } catch (e) { setError(`Could not finish the assessment: ${e instanceof Error ? e.message : 'Unknown error'}. You can retry.`) }
+      openFeedback(pending.sessionId)
+    } catch (e) {
+      if (requestStarted && e instanceof FeedbackRequestError && e.status === 503) openFeedback(pending.sessionId)
+      else setError(`Could not finish the assessment: ${e instanceof Error ? e.message : 'Unknown error'}. You can retry.`)
+    }
     finally { setSubmitting(false) }
   }
+
+  if (submitting) return <AssessmentLoadingScreen submitting status={processing} patient={pending.patientName} />
 
   return <div className="relative min-h-screen overflow-hidden">
     <MeshBackground {...MESH.finish} />
@@ -63,10 +75,9 @@ export default function FinishScreen() {
       {pending.transcriptComplete === false && <p role="status" className="rounded-card bg-white/80 p-4">The recording may contain gaps or interrupted answers. Assessment will use all saved words as recorded and will not assume missing speech.</p>}
       {(pending.voiceCleanup === 'unavailable' || pending.voiceCleanup === 'failed') && <p role="alert" className="rounded-card bg-white/80 p-4">The local voice connection closed, but server-side call cleanup could not be confirmed. Submitting will retry cleanup; check server logs and usage.</p>}
       {error && <p role="alert" className="rounded-card bg-white/80 p-4 text-red-700">{error}</p>}
-      {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">{submitting ? processing?.title || 'Assessment request in progress' : 'Your answers are saved'}</h2><p>{submitting ? processing?.message || 'Waiting for the server to assess your saved transcript. Your answers are saved for this request.' : 'No request is running in this page. Continue with the same saved answers to retrieve a result or retry an unfinished assessment.'}</p>{processing?.completed_stages.length ? <p className="text-sm text-ink-secondary">Finished: {processing.completed_stages.join(' → ')}</p> : null}<Button onClick={() => void submit()} disabled={submitting}>{submitting ? 'Waiting for result…' : error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
+      {pending.body ? <div className="glass rounded-card p-8"><h2 className="mt-0 text-xl font-normal">Your answers are saved</h2><p>Continue with the same saved answers to retrieve a result or retry an unfinished assessment.</p><Button onClick={() => void submit()}>{error ? 'Retry assessment' : 'Continue assessment'}</Button></div>
         : phase === 'diagnosis' ? <DiagnosisForm finish onNext={() => setPhase('reflection')} />
         : <><Button variant="secondary" className="self-start" onClick={() => setPhase('diagnosis')} disabled={submitting}>Edit diagnosis</Button><fieldset disabled={submitting} className="m-0 border-0 p-0"><ReflectionForm finish onNext={() => void submit()} /></fieldset></>}
-      {submitting && <p role="status">{processing?.terminal ? 'Opening the saved assessment result…' : 'Please wait for the server result. Each assessment stage can take up to five minutes.'}</p>}
     </main>
   </div>
 }

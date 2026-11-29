@@ -5,8 +5,13 @@ from grader.scoring import summarize
 from grader.status import processing_status
 
 
-def debrief(snapshot: dict, report: dict) -> dict:
-    release = Release.model_validate(snapshot["release"]) if snapshot.get("release") else None
+def debrief(snapshot: dict, report: dict, *, practice_grade: bool = False) -> dict:
+    try:
+        release = Release.model_validate(snapshot["release"]) if snapshot.get("release") else None
+    except ValueError:
+        if not practice_grade:
+            raise
+        release = None
     turns = snapshot["turns"]
     valid = False
     if release and not report.get("mock"):
@@ -44,7 +49,7 @@ def debrief(snapshot: dict, report: dict) -> dict:
                     "strengths": [a for a in report.get("strengths", []) if a["criterion"] == key] if valid else [],
                 }
             )
-    grading = summarize(snapshot, report)
+    grading = summarize(snapshot, report, practice_grade=practice_grade)
     return {
         "session_id": snapshot["session_id"],
         "case_id": snapshot.get("case_id"),
