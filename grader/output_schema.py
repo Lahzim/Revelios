@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from grader.evidence import INQUIRY_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
+from grader.evidence import INQUIRY_CRITERIA, OMISSION_CRITERIA, bare_opening_turn_ids, excluded_turn_ids
 
 
 def closed(properties):
@@ -138,7 +138,7 @@ def output_schema(
         return closed(properties)
 
     if stage in {"grading", "review"}:
-        if stage == "review":
+        if stage == "review" and "reason_codes" in result["properties"]:
             reasons = ["unsupported_evidence", "rubric_misapplication", "unresolved_contradiction", "incomplete_assessment"]
             if (as_recorded and graded_criteria and set(graded_criteria) == set(release.criteria)
                     and not compromised and all(
@@ -164,23 +164,57 @@ def output_schema(
         definitions["OptionalRating"] = {"anyOf": [rating("rated"), rating("unable_to_assess"), rating("not_applicable")]}
         definitions["WithheldRating"] = rating("unable_to_assess")
         only_opening = (as_recorded and observable_complete and set(students) <= bare_opening_turn_ids(release, turns))
+        explicit_omissions = as_recorded and release.prompt_version == "automatic-flow-16"
+        known_omission_keys = OMISSION_CRITERIA if explicit_omissions else INQUIRY_CRITERIA
         if only_opening:
             zero = rating("rated")
             zero["properties"]["score"]["enum"] = [0]
             definitions["NoInquiryRating"] = zero
         properties = {
             key: {"$ref": "#/$defs/WithheldRating" if key in compromised else
-                  "#/$defs/NoInquiryRating" if only_opening and key in INQUIRY_CRITERIA else
+                  "#/$defs/NoInquiryRating" if only_opening and key in known_omission_keys else
                   "#/$defs/OptionalRating" if card.allow_na else "#/$defs/RequiredRating"}
             for key, card in release.criteria.items()
         }
         if stage == "grading":
             result["properties"]["criteria"] = closed(properties)
         else:
-            # Strict outputs require fixed object keys. Null means no correction for that key.
-            result["properties"]["corrections"] = closed({
-                key: {"anyOf": [value, {"type": "null"}]} for key, value in properties.items()
-            })
+            if "criterion_reviews" in result["properties"]:
+                # A correction belongs to its decision. Parallel maps allowed a
+                # real response to accept/withhold a criterion while replacing it.
+                # Make those contradictory combinations impossible to generate.
+                result["properties"].pop("corrections", None)
+                definitions["CriterionDecision"]["properties"]["decision"]["enum"] = ["accept", "withhold"]
+                definitions["CriterionDecision"]["properties"]["rationale"]["maxLength"] = 160
+                definitions["ContentDecision"]["properties"]["rationale"]["maxLength"] = 160
+                definitions["AcceptedCriterionDecision"] = deepcopy(definitions["CriterionDecision"])
+                definitions["AcceptedCriterionDecision"]["properties"]["decision"]["enum"] = ["accept"]
+                current_scope = as_recorded and release.prompt_version in {"automatic-flow-15", "automatic-flow-16"}
+                definitions["OmittedCriterionDecision"] = deepcopy(definitions["CriterionDecision"])
+                definitions["OmittedCriterionDecision"]["properties"]["decision"]["enum"] = ["omitted"]
+                decisions = {}
+                for key, value in properties.items():
+                    if current_scope and only_opening and key in known_omission_keys and key not in compromised:
+                        decisions[key] = {"$ref": "#/$defs/AcceptedCriterionDecision"}
+                        continue
+                    name = "Corrected" + value["$ref"].split("/")[-1]
+                    definitions[name] = closed({
+                        "decision": {"type": "string", "enum": ["correct"]},
+                        "rationale": {"type": "string", "minLength": 1, "maxLength": 160},
+                        "correction": value,
+                    })
+                    decision_type = "AcceptedCriterionDecision" if current_scope and release.criteria[key].allow_na else "CriterionDecision"
+                    decisions[key] = {"anyOf": [
+                        {"$ref": "#/$defs/" + decision_type}, {"$ref": "#/$defs/" + name},
+                    ]}
+                    if explicit_omissions and observable_complete and key in OMISSION_CRITERIA and key not in compromised:
+                        decisions[key]["anyOf"].append({"$ref": "#/$defs/OmittedCriterionDecision"})
+                result["properties"]["criterion_reviews"] = closed(decisions)
+            else:
+                # Legacy strict outputs use fixed keys; null means unchanged.
+                result["properties"]["corrections"] = closed({
+                    key: {"anyOf": [value, {"type": "null"}]} for key, value in properties.items()
+                })
 
     def strict(node):
         if isinstance(node, dict):
@@ -238,6 +272,17 @@ def decode_output(stage: str, output: dict) -> dict:
     if not isinstance(output, dict):
         raise TypeError("Assessment response must be a JSON object")
     result = deepcopy(output)
+    if stage == "review" and isinstance(result.get("criterion_reviews"), dict):
+        linked = {key: decision for key, decision in result["criterion_reviews"].items()
+                  if isinstance(decision, dict) and "correction" in decision}
+        if linked:
+            if "corrections" in result:
+                raise ValueError("Ambiguous linked and parallel review corrections")
+            result["corrections"] = {}
+            for key, decision in linked.items():
+                if decision.get("decision") != "correct":
+                    raise ValueError("Only a correct decision may contain a replacement")
+                result["corrections"][key] = decision.pop("correction")
     field = "criteria" if stage == "grading" else "corrections" if stage == "review" else None
     if field and isinstance(result.get(field), dict):
         for key, rating in list(result[field].items()):

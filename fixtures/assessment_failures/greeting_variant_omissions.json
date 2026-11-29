@@ -1,0 +1,330 @@
+{
+  "description": "Recorded simulated interview where the reviewer withheld absent history and closure.",
+  "turns": [
+    {
+      "id": 55,
+      "idx": 1,
+      "role": "student",
+      "text": "Hallo, hallo."
+    },
+    {
+      "id": 56,
+      "idx": 1,
+      "role": "patient",
+      "text": "Hi there! I’m Robert Hayes. I’m 17, and I’m here because my parents thought it’d be a good idea to get checked out. So, what’s the plan for today?"
+    },
+    {
+      "id": 57,
+      "idx": 2,
+      "role": "student",
+      "text": "Why don't we start by telling me what's bothering you?"
+    },
+    {
+      "id": 58,
+      "idx": 2,
+      "role": "patient",
+      "text": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it spreads into my left arm. I’m not convinced this is urgent, but I’m here to understand what might be going on and what you’re trying to figure out."
+    }
+  ],
+  "outputs": {
+    "integrity": {
+      "integrity_flags": [
+        {
+          "reason": "contradiction",
+          "affected": [
+            "clinical_radiation",
+            "clinical_characterization"
+          ],
+          "evidence": [
+            {
+              "turn_id": 56,
+              "quote": "Hi there! I’m Robert Hayes. I’m 17, and I’m here because my parents thought it’d be a good idea to get checked out. So,"
+            },
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ]
+        }
+      ],
+      "available_fact_indices": [],
+      "unavailable_information": [
+        {
+          "turn_id": 56,
+          "quote": "Hi there! I’m Robert Hayes. I’m 17, and I’m here because my parents thought it’d be a good idea to get checked out. So,"
+        },
+        {
+          "turn_id": 58,
+          "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+        }
+      ]
+    },
+    "grading": {
+      "criteria": {
+        "opening": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student invited the patient to share their concerns by asking, 'Why don't we start by telling me what's bothering you?' This is an open invitation that allows the patient to respond freely.",
+          "evidence": [
+            {
+              "turn_id": 56,
+              "quote": "Hi there! I’m Robert Hayes. I’m 17, and I’m here because my parents thought it’d be a good idea to get checked out. So,"
+            },
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clarification": {
+          "status": "not_applicable",
+          "rationale": "There were no unclear statements made by the patient that required clarification during the interview.",
+          "evidence": [],
+          "student_evidence": []
+        },
+        "patient_perspective": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student acknowledged the patient's expressed concern about chest tightness and sought to understand it further, demonstrating responsiveness to the patient's perspective.",
+          "evidence": [
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clear_language": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student used clear and accessible language throughout the interaction, facilitating effective communication with the patient.",
+          "evidence": [
+            {
+              "turn_id": 56,
+              "quote": "Hi there! I’m Robert Hayes. I’m 17, and I’m here because my parents thought it’d be a good idea to get checked out. So,"
+            },
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "synthesis": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "The student did not provide a summary of the interview or invite the patient to correct or add to it, which is necessary for effective closure.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_characterization": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student explored the quality of the chest discomfort by asking about what was bothering the patient, which led to the patient describing the tightness.",
+          "evidence": [
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_timing": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The patient mentioned that the tightness started on Tuesday, indicating the timing of the symptom onset, which the student successfully elicited.",
+          "evidence": [
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_radiation": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The patient indicated that the tightness sometimes spreads into the left arm, which was effectively explored by the student.",
+          "evidence": [
+            {
+              "turn_id": 58,
+              "quote": "Fair point—so what’s bothering me is that my chest has been feeling tight. It started on Tuesday, and sometimes it"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_triggers_relief": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "The student did not inquire about what triggers or relieves the chest discomfort, which is an important aspect of the history-taking process.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_associated_symptoms": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "The student did not ask about any associated symptoms that may accompany the chest discomfort, such as breathlessness.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        "clinical_relevant_history": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "The student did not explore the patient's cardiovascular history or risk factors, including the smoking history, which is crucial given the presenting complaint.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        }
+      },
+      "integrity_flags": [],
+      "strengths": [
+        {
+          "criterion": "opening",
+          "text": "The student effectively invited the patient to share their concerns, facilitating an open dialogue.",
+          "evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "criterion": "synthesis",
+          "text": "Ensure to summarize the interview findings and invite the patient to correct or add to the summary for effective closure.",
+          "evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        {
+          "criterion": "clinical_triggers_relief",
+          "text": "Inquire about what triggers or relieves the chest discomfort to gather a comprehensive history.",
+          "evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        },
+        {
+          "criterion": "clinical_associated_symptoms",
+          "text": "Ask about any associated symptoms that may accompany the chest discomfort, such as breathlessness.",
+          "evidence": [
+            {
+              "turn_id": 57,
+              "quote": "Why don't we start by telling me what's bothering you?"
+            }
+          ]
+        }
+      ],
+      "diagnosis_claims": []
+    },
+    "review": {
+      "criterion_reviews": {
+        "opening": {
+          "decision": "accept",
+          "rationale": "The student effectively invited the patient to share their concerns, facilitating an open dialogue."
+        },
+        "clarification": {
+          "decision": "accept",
+          "rationale": "No unclear statements were present in the transcript, making this criterion not applicable."
+        },
+        "patient_perspective": {
+          "decision": "accept",
+          "rationale": "The student acknowledged the patient's expressed concern about chest tightness."
+        },
+        "clear_language": {
+          "decision": "accept",
+          "rationale": "The language used by the student was clear and understandable."
+        },
+        "synthesis": {
+          "decision": "withhold",
+          "rationale": "The student did not provide a summary of the interview or invite the patient to correct it."
+        },
+        "clinical_characterization": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding the location, quality, or severity of the chest discomfort."
+        },
+        "clinical_timing": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding the duration or frequency of the chest discomfort episodes."
+        },
+        "clinical_radiation": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding whether the discomfort spreads and where."
+        },
+        "clinical_triggers_relief": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding what triggers or relieves the chest discomfort."
+        },
+        "clinical_associated_symptoms": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding associated symptoms that may accompany the chest discomfort."
+        },
+        "clinical_relevant_history": {
+          "decision": "withhold",
+          "rationale": "No inquiry was made regarding relevant cardiovascular history or risk factors."
+        }
+      },
+      "content_review": {
+        "feedback": "supported",
+        "diagnosis_claims": "withhold",
+        "rationale": "The student demonstrated effective communication in inviting the patient to share concerns but failed to summarize the interview or explore critical clinical in"
+      }
+    }
+  }
+}

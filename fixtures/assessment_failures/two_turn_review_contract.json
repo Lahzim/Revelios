@@ -1,0 +1,215 @@
+{
+  "description": "Actual two-turn review contract failure; model outputs are not reference grades.",
+  "source_session_id": "93d8841ad63f455c8477051d89f09bfd",
+  "run_id": "lab-65417e4bd6314f01b71a76d17b526a11",
+  "turns": [
+    {
+      "id": 49,
+      "idx": 1,
+      "role": "student",
+      "text": "This is Hello.",
+      "t": "2026-11-29 01:35:08",
+      "source": "voice",
+      "delivery_status": "final",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T01:35:08.791Z",
+      "recorded_at": "2026-11-29T01:35:08.799Z"
+    },
+    {
+      "id": 50,
+      "idx": 1,
+      "role": "patient",
+      "text": "Hi there. Thanks for asking. I’m James Carter, and I’m here because I’ve been feeling some tightness in my chest. It started earlier this week. I’m glad to be here, even if it’s a bit nerve-wracking. Ready when you are.",
+      "t": "2026-11-29 01:35:10",
+      "source": "voice",
+      "delivery_status": "generated_unverified",
+      "association_status": "matched",
+      "occurred_at": "2026-11-29T01:35:10.569Z",
+      "recorded_at": "2026-11-29T01:35:10.579Z"
+    }
+  ],
+  "review_output": {
+    "criterion_reviews": {
+      "opening": {
+        "decision": "correct",
+        "rationale": "The student did not invite the patient's agenda, resulting in a score of zero."
+      },
+      "clarification": {
+        "decision": "withhold",
+        "rationale": "No unclear statements were made by the patient that required clarification."
+      },
+      "patient_perspective": {
+        "decision": "withhold",
+        "rationale": "The patient did not express any concerns that were ignored."
+      },
+      "clear_language": {
+        "decision": "accept",
+        "rationale": "The language used was understandable, with no jargon present."
+      },
+      "synthesis": {
+        "decision": "correct",
+        "rationale": "The student did not provide a summary or closure, resulting in a score of zero."
+      },
+      "clinical_characterization": {
+        "decision": "correct",
+        "rationale": "The student did not inquire about the characteristics of the chest discomfort, resulting in a score of zero."
+      },
+      "clinical_timing": {
+        "decision": "correct",
+        "rationale": "The student did not ask about the timing of the chest discomfort, resulting in a score of zero."
+      },
+      "clinical_radiation": {
+        "decision": "correct",
+        "rationale": "The student did not inquire about the radiation of the discomfort, resulting in a score of zero."
+      },
+      "clinical_triggers_relief": {
+        "decision": "correct",
+        "rationale": "The student did not explore triggers or relief for the chest discomfort, resulting in a score of zero."
+      },
+      "clinical_associated_symptoms": {
+        "decision": "correct",
+        "rationale": "The student did not ask about associated symptoms, resulting in a score of zero."
+      },
+      "clinical_relevant_history": {
+        "decision": "correct",
+        "rationale": "The student did not explore relevant cardiovascular history or risk factors, resulting in a score of zero."
+      }
+    },
+    "corrections": {
+      "opening": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No invitation to the patient's agenda was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clarification": {
+        "status": "not_applicable",
+        "rationale": "No unclear statements were made by the patient that required clarification.",
+        "evidence": [],
+        "student_evidence": []
+      },
+      "patient_perspective": {
+        "status": "not_applicable",
+        "rationale": "The patient did not express any concerns that were ignored.",
+        "evidence": [],
+        "student_evidence": []
+      },
+      "clear_language": {
+        "status": "rated",
+        "score": 2,
+        "rationale": "The language used was understandable, with no jargon present.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "synthesis": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No summary or closure was provided, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_characterization": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No inquiry about the characteristics of the chest discomfort was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_timing": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No inquiry about the timing of the chest discomfort was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_radiation": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No inquiry about the radiation of the discomfort was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_triggers_relief": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No exploration of triggers or relief for the chest discomfort was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_associated_symptoms": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No inquiry about associated symptoms was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      },
+      "clinical_relevant_history": {
+        "status": "rated",
+        "score": 0,
+        "rationale": "No exploration of relevant cardiovascular history or risk factors was made, resulting in a score of zero.",
+        "evidence": [],
+        "student_evidence": [
+          {
+            "turn_id": 49,
+            "quote": "This is Hello."
+          }
+        ]
+      }
+    },
+    "content_review": {
+      "feedback": "withhold",
+      "diagnosis_claims": "withhold",
+      "rationale": "No clinical diagnosis was made or supported by the interview."
+    }
+  },
+  "validation_failure": {
+    "stage": "review",
+    "issues": [
+      {
+        "type": "ValueError",
+        "message": "Review corrections must match the criteria marked correct"
+      }
+    ]
+  }
+}

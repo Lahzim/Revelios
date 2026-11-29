@@ -181,7 +181,7 @@ export default function AssessmentLab() {
           <select id="profile" value={profile} disabled={!!busy} onChange={(event) => setProfile(event.target.value)}>
             {profiles.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
-          {profile === 'general' && <p className="profile-notice">General assesses communication and closure only. Select a matching clinical-history profile to include history-taking in the 60% / 15% / 25% final grade.</p>}
+          {profile === 'general' && <p className="profile-notice">General assesses communication and closure only. Select a matching clinical-history profile to include history-taking in the final grade.</p>}
           <div className="completion-setting"><label><input type="checkbox" checked={completeInterview} disabled={!!busy || !validInput} onChange={event => {
             setInput(pretty({ ...JSON.parse(input), transcript_complete: event.target.checked ? true : null }));
           }} />This is the complete interview</label><p>Leave unchecked for excerpts. Section and final percentages require a complete interview with supported ratings.</p></div>

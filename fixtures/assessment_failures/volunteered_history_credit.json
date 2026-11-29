@@ -1,0 +1,309 @@
+{
+  "description": "Recorded simulated interview and failed model outputs. The scores are not reference grades.",
+  "turns": [
+    {
+      "id": 51,
+      "idx": 1,
+      "role": "student",
+      "text": "Hello, hello."
+    },
+    {
+      "id": 52,
+      "idx": 1,
+      "role": "patient",
+      "text": "Hello there! Nice to meet you. I’m Robert Hayes. I’m here because my chest feels tight sometimes, and my parents were worried and wanted me checked out. It’s a bit odd, honestly, but I’ll answer honestly and try to understand why we’re going through all this."
+    },
+    {
+      "id": 53,
+      "idx": 2,
+      "role": "student",
+      "text": "Good. Why don't you tell me what's really bothering you?"
+    },
+    {
+      "id": 54,
+      "idx": 2,
+      "role": "patient",
+      "text": "What’s really bothering me is the chest tightness itself. It started on Tuesday and I’m not exactly sure why it happens. It only shows up when I’m climbing stairs, and sometimes it spreads into my left arm. I smoke, a lot actually, and I’m just trying to understand what you’re asking and why it matters."
+    }
+  ],
+  "outputs": {
+    "integrity": {
+      "integrity_flags": [
+        {
+          "reason": "contradiction",
+          "affected": [
+            "clinical_radiation",
+            "clinical_triggers_relief"
+          ],
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "It only shows up when I’m climbing stairs, and sometimes it spreads into my left arm. I smoke, a lot actually, and I’m"
+            },
+            {
+              "turn_id": 52,
+              "quote": "Hello there! Nice to meet you. I’m Robert Hayes. I’m here because my chest feels tight sometimes, and my parents were"
+            }
+          ]
+        }
+      ],
+      "available_fact_indices": [],
+      "unavailable_information": []
+    },
+    "grading": {
+      "criteria": {
+        "opening": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "No invitation to the patient's agenda was made in the recorded dialogue.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 51,
+              "quote": "Hello, hello."
+            }
+          ]
+        },
+        "clarification": {
+          "status": "not_applicable",
+          "rationale": "There were no unclear statements that required clarification in the dialogue.",
+          "evidence": [],
+          "student_evidence": []
+        },
+        "patient_perspective": {
+          "status": "rated",
+          "score": 1,
+          "rationale": "The student acknowledged the patient's concern about chest tightness but did not explore it further.",
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "What’s really bothering me is the chest tightness itself. It started on Tuesday and I’m not exactly sure why it happens."
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "clear_language": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student used clear and understandable language throughout the interaction.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "synthesis": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "There was no summary of the interview or invitation for correction provided by the student.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "clinical_characterization": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student explored the location, quality, and severity of the chest discomfort effectively.",
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "What’s really bothering me is the chest tightness itself. It started on Tuesday and I’m not exactly sure why it happens."
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "clinical_timing": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student clarified the duration and frequency of the chest discomfort episodes.",
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "It only shows up when I’m climbing stairs, and sometimes it spreads into my left arm. I smoke, a lot actually, and I’m"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "clinical_radiation": {
+          "status": "unable_to_assess",
+          "rationale": "There was no inquiry into whether the discomfort spreads or where it radiates.",
+          "evidence": [],
+          "student_evidence": []
+        },
+        "clinical_triggers_relief": {
+          "status": "unable_to_assess",
+          "rationale": "There was no inquiry into what provokes or relieves the chest discomfort.",
+          "evidence": [],
+          "student_evidence": []
+        },
+        "clinical_associated_symptoms": {
+          "status": "rated",
+          "score": 0,
+          "rationale": "There was no inquiry into associated symptoms such as breathlessness.",
+          "evidence": [],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        "clinical_relevant_history": {
+          "status": "rated",
+          "score": 2,
+          "rationale": "The student explored relevant cardiovascular history, including the smoking history.",
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "It only shows up when I’m climbing stairs, and sometimes it spreads into my left arm. I smoke, a lot actually, and I’m"
+            }
+          ],
+          "student_evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        }
+      },
+      "integrity_flags": [
+        {
+          "reason": "contradiction",
+          "affected": [
+            "clinical_radiation",
+            "clinical_triggers_relief"
+          ],
+          "evidence": [
+            {
+              "turn_id": 54,
+              "quote": "It only shows up when I’m climbing stairs, and sometimes it spreads into my left arm. I smoke, a lot actually, and I’m"
+            },
+            {
+              "turn_id": 52,
+              "quote": "Hello there! Nice to meet you. I’m Robert Hayes. I’m here because my chest feels tight sometimes, and my parents were"
+            }
+          ]
+        }
+      ],
+      "strengths": [
+        {
+          "criterion": "clear_language",
+          "text": "The student used clear and understandable language throughout the interaction.",
+          "evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "criterion": "opening",
+          "text": "Make sure to invite the patient to share their agenda at the beginning of the interview.",
+          "evidence": [
+            {
+              "turn_id": 51,
+              "quote": "Hello, hello."
+            }
+          ]
+        },
+        {
+          "criterion": "synthesis",
+          "text": "Provide a summary of the interview findings and invite the patient to correct or add to it at the end of the interaction.",
+          "evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        },
+        {
+          "criterion": "clinical_associated_symptoms",
+          "text": "Inquire about any associated symptoms, such as breathlessness, to gather a more comprehensive history.",
+          "evidence": [
+            {
+              "turn_id": 53,
+              "quote": "Good. Why don't you tell me what's really bothering you?"
+            }
+          ]
+        }
+      ],
+      "diagnosis_claims": []
+    },
+    "review": {
+      "criterion_reviews": {
+        "opening": {
+          "decision": "accept",
+          "rationale": "The student did not invite the patient to share their agenda, which is necessary for a proper opening."
+        },
+        "clarification": {
+          "decision": "withhold",
+          "rationale": "There were no unclear statements made by the patient that required clarification."
+        },
+        "patient_perspective": {
+          "decision": "accept",
+          "rationale": "The student acknowledged the patient's concern about chest tightness."
+        },
+        "clear_language": {
+          "decision": "accept",
+          "rationale": "The student used clear and understandable language throughout the interaction."
+        },
+        "synthesis": {
+          "decision": "accept",
+          "rationale": "The student did not provide a summary of the interview findings or invite the patient to correct or add to it."
+        },
+        "clinical_characterization": {
+          "decision": "accept",
+          "rationale": "The student explored the location, quality, and severity of the chest discomfort."
+        },
+        "clinical_timing": {
+          "decision": "accept",
+          "rationale": "The student explored the timing of the chest discomfort episodes."
+        },
+        "clinical_radiation": {
+          "decision": "withhold",
+          "rationale": "The student did not inquire about the radiation of the discomfort."
+        },
+        "clinical_triggers_relief": {
+          "decision": "withhold",
+          "rationale": "The student did not explore what triggers or relieves the chest discomfort."
+        },
+        "clinical_associated_symptoms": {
+          "decision": "withhold",
+          "rationale": "The student did not inquire about any associated symptoms."
+        },
+        "clinical_relevant_history": {
+          "decision": "accept",
+          "rationale": "The student explored relevant cardiovascular history and risk factors."
+        }
+      },
+      "content_review": {
+        "feedback": "withhold",
+        "diagnosis_claims": "withhold",
+        "rationale": "The student did not demonstrate a complete understanding of the patient's concerns and did not provide adequate closure."
+      }
+    }
+  }
+}

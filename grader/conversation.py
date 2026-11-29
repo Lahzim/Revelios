@@ -75,10 +75,11 @@ def build_context(snapshot: dict):
             "The student gives an accurate interview summary and explicitly invites the patient to correct or add to it. A leading confirmation of one history detail does not meet this anchor.",
         ],
     )
-    for card in criteria.values():
-        card["abstain_when"] += (
-            " For an excerpt, withhold absence-based penalties when relevant context may be missing."
-        )
+    if snapshot.get("transcript_policy") != "as_recorded":
+        for card in criteria.values():
+            card["abstain_when"] += (
+                " For an excerpt, withhold absence-based penalties when relevant context may be missing."
+            )
     topics = {}
     if profile == "chest_discomfort":
         topics = {
@@ -159,6 +160,21 @@ def build_context(snapshot: dict):
         }
         for key, anchors in focused_anchors.items():
             criteria[key]["anchors"] = anchors
+    if snapshot.get("transcript_policy") == "as_recorded":
+        # These cards define the saved record as the entire grading scope. Legacy
+        # excerpt/delivery abstentions contradict that policy and confuse review.
+        abstentions = {
+            "opening": "Withhold only if the saved words cannot be interpreted. No invitation in this record scores zero.",
+            "clarification": "Withhold if a cue cannot be interpreted. No unclear cue is not applicable.",
+            "patient_perspective": "Withhold if a possible concern cannot be interpreted. Ignoring an expressed concern scores zero.",
+            "clear_language": "Withhold if wording cannot be interpreted or translation hides it. Do not judge audio delivery.",
+            "synthesis": "No summary in the saved record scores zero. Withhold only if its meaning cannot be established.",
+        }
+        criteria["synthesis"]["applicability"] = "This saved interview includes synthesis and closure assessment."
+        for key, card in criteria.items():
+            card["abstain_when"] = abstentions.get(key, "No matching inquiry in this record scores zero. Unknown patient answers do not erase inquiry credit.")
+            if key.startswith("clinical_"):
+                card["applicability"] = "History-taking within the complete saved grading scope."
     ids = {source for card in criteria.values() for source in card["source_ids"]}
     catalog = {**SOURCES, **CLINICAL_SOURCES}
     references = {key: Resource.model_validate(catalog[key]) for key in sorted(ids)}
@@ -177,9 +193,9 @@ def build_context(snapshot: dict):
         **{key: snapshot.get(key) for key in ("case_id", "case_version", "persona_id", "persona_version")},
         assessment_scope="conversation",
         transcript_policy=snapshot.get("transcript_policy", "verified"),
-        rubric_version="automatic-flow-5-" + profile,
+        rubric_version="automatic-flow-6-" + profile,
         source_version="source-backed-2026-11-28.2",
-        prompt_version="automatic-flow-13",
+        prompt_version="automatic-flow-16",
         objective="Assess observable question flow, communication, and synthesis/closure using the supplied transcript and fixed source-backed criteria.",
         learner_level=snapshot.get("learner_level") or "Unspecified; avoid level-specific assumptions",
         symptom="Use only the complaint established in the transcript",
@@ -231,9 +247,11 @@ This is formative feedback, not clinical validation. Include every recorded frag
 Zero means not demonstrated in the saved record; never reconstruct missing speech or penalize recording defects.
 Credit appropriate inquiry despite negative/unknown answers. No fixed question order or preferred personality.
 Judge exact topics: smoking chronology is not symptom timing; a broad complaint question is not specific symptom exploration.
+An open invitation to share a concern can earn opening credit after a greeting. Patient-volunteered details do not earn history credit.
 Closure requires an interview summary and invitation to correct it; one smoking check or 'right?' is not closure.
 Patient-perspective credit requires responding AFTER the concern; an earlier opening cannot explore a later cue.
-Ordinary history questions are not jargon. A penalty needs the exact anchor's technical term and language barrier.
+Ordinary history questions, brief greetings and awkward phrasing are not jargon. A penalty needs the exact
+anchor's technical term and language barrier; poor history coverage is scored in its own criteria.
 Diagnoses require explicit student disease proposals; otherwise diagnosis_claims=[]. Symptoms/questions are not diagnoses.
 Supported reasoning needs earlier student inquiry, earlier patient evidence and a clinical source, not a guessed label.
 Use exact student_evidence and optional patient context in evidence. Patient words alone prove no student behavior.
@@ -266,9 +284,9 @@ def prepare(snapshot: dict, profile: str) -> dict:
             "Use the pinned case release for this input, or explicitly prepare a separate conversation-only input"
         )
     prepared["release"] = build_context(prepared).model_dump()
-    from grader.scoring import grading_policy
+    from grader.scoring import CURRENT_VERSION, grading_policy
 
-    prepared["grading_policy"] = grading_policy(prepared["release"]["criteria"])
+    prepared["grading_policy"] = grading_policy(prepared["release"]["criteria"], version=CURRENT_VERSION)
     return prepared
 
 

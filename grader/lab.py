@@ -60,11 +60,24 @@ def historical_output_limit(run_id: str, report: dict) -> dict | None:
 
 
 def retry_prefix(run_id: str) -> tuple[dict, list[dict], str] | None:
-    """Only transport or output-limit failures may reuse a validated, contiguous prefix."""
+    """Reuse an exact prefix for transport failures or the obsolete parallel review format."""
     source = store.get_lab_run(run_id)
     if source is None or not source["report"]:
         return None
     if source["snapshot"].get("policy_sha256") != fingerprint(ASSESSMENT_POLICY):
+        return None
+    validation = source["report"].get("validation_failure") or {}
+    if validation == {"stage": "review", "issues": [{"type": "ValueError",
+            "message": "Review corrections must match the criteria marked correct"}]}:
+        trace = store.get_assessment_trace(run_id)
+        if (len(trace) == 3 and [item["stage"] for item in trace] == ["integrity", "grading", "review"]
+                and all(item.get("messages") and "error_type" not in item["output"] for item in trace)):
+            archived = json.loads(trace[2]["messages"][1]["content"]).get("output_schema", {}).get("properties", {})
+            if {"criterion_reviews", "corrections"} <= archived.keys():
+                # That exact schema has been replaced by linked decisions. The
+                # assessor rechecks BOTH cached requests before any new call.
+                # A semantic review rejection never enters this recovery path.
+                return source["snapshot"], trace[:2], "review"
         return None
     failure = source["report"].get("provider_failure") or historical_output_limit(run_id, source["report"]) or {}
     if not (failure.get("type") in {"APITimeoutError", "APIConnectionError"}
@@ -185,7 +198,7 @@ def retry_preview(run_id: str, body: RunInput) -> dict:
         raise HTTPException(409, "The input differs from the saved failed run.")
     plan = retry_prefix(run_id)
     if plan is None:
-        raise HTTPException(409, "Only a saved timeout, connection failure or output limit can resume completed stages.")
+        raise HTTPException(409, "This saved failure has no safe reusable assessment prefix.")
     snapshot, prefix, failed = plan
     child_id = "lab-" + uuid.uuid4().hex
     child = {
