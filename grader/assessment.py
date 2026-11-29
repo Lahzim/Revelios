@@ -27,6 +27,10 @@ from grader.output_schema import decode_output, output_schema
 
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 PROMPT_PROTOCOL = "bedside-assessment-2"
+# Request size bound per stage (policy + prompt + schema + transcript, which appears twice:
+# as text and as quotation choices). 48 KB stopped real ~15-exchange interviews; 200 KB is
+# ~60k tokens, well inside gpt-4o-mini's 128k context.
+CONTEXT_LIMIT_BYTES = 200_000
 STAGE_TIMEOUTS = {"integrity": 300.0, "grading": 300.0, "review": 300.0}
 STAGE_OUTPUT_TOKENS = {"integrity": 4000, "grading": 4000, "review": 4000}
 
@@ -836,7 +840,7 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
         ]
         # Conservative UTF-8 byte bound includes policy, prompt, schema and the full transcript.
         request_bytes = len(json.dumps(messages, ensure_ascii=False, separators=(",", ":")).encode())
-        if request_bytes > 48000 and stage == "review" and scoped_review and as_recorded:
+        if request_bytes > CONTEXT_LIMIT_BYTES and stage == "review" and scoped_review and as_recorded:
             # The review uses transcript order and words. Storage timestamps do
             # not support these judgments and remain in the frozen input. Omit
             # routine delivery fields only on matched, finalized text.
@@ -855,8 +859,8 @@ def _assess(snapshot: dict, *, cached_stages: list[dict] | None = None) -> dict:
             }}
             messages[1]["content"] = user_message({**data, "transcript": review_turns, "findings": review_findings})
             request_bytes = len(json.dumps(messages, ensure_ascii=False, separators=(",", ":")).encode())
-        if request_bytes > 48000:
-            report["context_failure"] = {"stage": stage, "request_bytes": request_bytes, "limit_bytes": 48000}
+        if request_bytes > CONTEXT_LIMIT_BYTES:
+            report["context_failure"] = {"stage": stage, "request_bytes": request_bytes, "limit_bytes": CONTEXT_LIMIT_BYTES}
             raise OverflowError("context_limit")
         cached = next((item for item in cached_stages or [] if item["stage"] == stage), None)
         if cached is not None:

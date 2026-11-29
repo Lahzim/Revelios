@@ -59,6 +59,9 @@ def test_progress_distinguishes_processing_interrupted_and_demo_attempts(client)
     assert client.get(path).json()["attempts"] == []
     for sid in ("interrupted", "demo", "analysis-only"):
         store.start_session(sid, "alice", "chest", "reserved", "eval" if sid == "analysis-only" else "text")
+        # Each attempt had a real question: the 70 % default never applies to an empty interview.
+        store.log_turn(sid, 1, "student", "Where does it hurt?", source="typed", delivery_status="final",
+                       association_status="matched", event_id=f"{sid}-q1")
         store.freeze_assessment(sid, {"mock": sid == "demo"})
     lease = store.claim_assessment("interrupted")
     by_id = {entry["session_id"]: entry for entry in client.get(path).json()["attempts"]}

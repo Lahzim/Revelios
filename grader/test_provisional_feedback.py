@@ -47,6 +47,9 @@ def test_provider_interruption_has_retryable_grade_through_the_feedback_api():
             with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)) as client:
                 sid = client.post("/sessions", json={"mode": "text"}).json()["session_id"]
                 endpoint = f"/sessions/{sid}"
+                # One real student question, so the interrupted attempt gets the provisional default.
+                store.log_turn(sid, 1, "student", "Where does it hurt?", source="typed", delivery_status="final",
+                               association_status="matched", event_id="q1")
                 assert client.get(f"{endpoint}/debrief").status_code == 409
                 timeout = {"status": "unable_to_assess", "mock": False, "reason_codes": ["provider_timeout"]}
                 with patch("grader.router.assess", return_value=timeout):
@@ -68,3 +71,19 @@ def test_provider_interruption_has_retryable_grade_through_the_feedback_api():
                 assert feedback["reason_codes"] == ["assessment_interrupted"]
                 assert client.get(f"{endpoint}/assessment-status").json() == feedback["processing"]
                 assert store.get_report(sid) is None
+
+
+def test_rate_limit_and_bad_key_are_retryable_not_saved():
+    """A 429 or auth error during grading must not lock the session at the default grade."""
+    for code in ("provider_rate_limited", "provider_authentication_failed"):
+        with sqlite3.connect(":memory:", check_same_thread=False) as conn:
+            conn.row_factory = sqlite3.Row
+            with patch.object(store, "_conn", conn), patch.dict(os.environ, MOCK="0"), \
+                 patch("llm._get_client", side_effect=AssertionError("No provider calls during this test")):
+                os.environ.pop("MEDLEARN_STUDENT_TOKENS", None)
+                with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)) as client:
+                    sid = client.post("/sessions", json={"mode": "text"}).json()["session_id"]
+                    failed = {"status": "unable_to_assess", "mock": False, "reason_codes": [code]}
+                    with patch("grader.router.assess", return_value=failed):
+                        assert client.post(f"/sessions/{sid}/end", json={}).status_code == 503, code
+                    assert store.get_report(sid) is None, code
