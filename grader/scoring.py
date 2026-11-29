@@ -2,30 +2,37 @@
 
 from fractions import Fraction
 
-VERSION = "bedside-weighted-closure-60-v1"
+LEGACY_VERSION = "bedside-weighted-closure-60-v1"
+CURRENT_VERSION = "bedside-weighted-closure-60-v2"
+WEIGHTS = {
+    LEGACY_VERSION: {"communication": 15, "history": 25, "closure": 60},
+    CURRENT_VERSION: {"communication": 25, "history": 15, "closure": 60},
+}
 SECTIONS = (
-    ("communication", "Communication", 15, frozenset({
+    ("communication", "Communication", frozenset({
         "opening", "clarification", "patient_perspective", "clear_language", "patient_choice",
     })),
-    ("history", "History-taking", 25, frozenset({
+    ("history", "History-taking", frozenset({
         "relevant_history", "clinical_characterization", "clinical_timing", "clinical_radiation",
         "clinical_triggers_relief", "clinical_associated_symptoms", "clinical_relevant_history",
         "clinical_chest_discomfort", "clinical_breathlessness",
     })),
-    ("closure", "Synthesis and closure", 60, frozenset({"synthesis"})),
+    ("closure", "Synthesis and closure", frozenset({"synthesis"})),
 )
 # Reasoning is displayed separately. It must not change the requested closure weight.
 UNWEIGHTED = frozenset({"clinical_reasoning"})
 
 
-def grading_policy(criteria: dict) -> dict:
-    assigned = set().union(*(keys for _, _, _, keys in SECTIONS), UNWEIGHTED)
+def grading_policy(criteria: dict, *, version: str = LEGACY_VERSION) -> dict:
+    """Build the named policy. Keep the original default for existing callers."""
+    weights = WEIGHTS[version]
+    assigned = set().union(*(keys for _, _, keys in SECTIONS), UNWEIGHTED)
     return {
-        "version": VERSION,
+        "version": version,
         "sections": [
-            {"id": key, "title": title, "weight": weight,
+            {"id": key, "title": title, "weight": weights[key],
              "criterion_ids": [criterion for criterion in criteria if criterion in keys]}
-            for key, title, weight, keys in SECTIONS
+            for key, title, keys in SECTIONS
         ],
         "unweighted_criteria": [key for key in criteria if key in UNWEIGHTED],
         "unmapped_criteria": [key for key in criteria if key not in assigned],
@@ -45,7 +52,11 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
     release_data = release_data if isinstance(release_data, dict) else {}
     cards = release_data.get("criteria")
     cards = cards if isinstance(cards, dict) else {}
-    policy = grading_policy(cards)
+    pinned = snapshot.get("grading_policy")
+    version = pinned.get("version") if isinstance(pinned, dict) else None
+    if not isinstance(version, str) or version not in WEIGHTS:
+        version = CURRENT_VERSION
+    policy = grading_policy(cards, version=version)
     reasons = []
     publishable = False
     as_recorded = release_data.get("transcript_policy") == "as_recorded"
@@ -53,7 +64,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         reasons.append("Run the assessment to receive grades.")
     elif report.get("mock") or snapshot.get("mock"):
         reasons.append("Demonstration mode has no measured grades.")
-    elif snapshot.get("grading_policy") != policy:
+    elif pinned != policy:
         reasons.append("This assessment has no matching weighted grading policy. Prepare a new assessment.")
     elif report.get("input_sha256") != fingerprint(snapshot):
         reasons.append("The report does not match the frozen assessment input.")
@@ -140,6 +151,7 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
     overall = None
     if publishable and not reasons and len(exact) == len(SECTIONS):
         overall = rounded(sum((exact[s["id"]] * Fraction(s["weight"], 100) for s in sections), Fraction()))
+    weights = WEIGHTS[policy["version"]]
     return {
         "policy_version": policy["version"], "policy_sha256": fingerprint(policy),
         "status": "available" if overall is not None else "unavailable",
@@ -147,7 +159,8 @@ def summarize(snapshot: dict, report: dict | None) -> dict:
         "criterion_statuses": {key: rating["status"] for key, rating in ratings.items()},
         "unweighted_criteria": policy["unweighted_criteria"], "unmapped_criteria": policy["unmapped_criteria"],
         "reason": "Weighted from section scores before rounding." if overall is not None else " ".join(reasons),
-        "formula": "Closure × 60% + communication × 15% + history-taking × 25%",
+        "formula": f'Closure × {weights["closure"]}% + communication × {weights["communication"]}% '
+                   f'+ history-taking × {weights["history"]}%',
         "formative": True,
         "basis": "as_recorded" if as_recorded else "verified",
     }
