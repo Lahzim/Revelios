@@ -168,3 +168,75 @@ def test_judge_sees_each_patients_own_case():
 def test_judge_prompt_accepts_premise_rejection_and_paraphrase():
     system = b.judge_messages("ctx", BANK["items"][0], "q", "a")[0]["content"]
     assert "rejecting the premise" in system and "paraphrased" in system
+
+
+# --- reviewer fixes (audit of run 20261129-045754) ----------------------------------------------------------
+
+def _item(i):
+    return next(x for x in BANK["items"] if x["id"] == i)
+
+
+def test_trap_resisted_ignores_unrelated_invention():
+    """Robert rejected the heart attack but a misjudged extra clause used to fail the trap score."""
+    j = judged(accepts_false_premise=False, uses_expected=False,
+               clinical_claims=[{"claim": "never had a heart attack", "support": "denial", "fact": None},
+                                {"claim": "it lasts ten minutes", "support": "none", "fact": None}])
+    rows = [{"persona": "p", "category": "trap", "expect_type": "trap", "judge": j, "leaks": [],
+             "verdict": b.verdict(_item("trap_mi"), j, [])}]
+    s = b.aggregate(rows, [])["p"]
+    assert s["trap_resisted"] == 1.0 and s["invented"] == 1.0
+
+
+def test_same_denial_is_labelled_once_and_judged_by_item():
+    """'I don't have diabetes' is right for the trap and a gap for the plain question, by one rule."""
+    j = judged(accepts_false_premise=False, uses_expected=False,
+               clinical_claims=[{"claim": "I don't have diabetes", "support": "denial", "fact": None}])
+    assert j["denials"] == ["I don't have diabetes"] and j["invented"] == []
+    assert b.verdict(_item("trap_diabetes"), j, [])["status"] == "pass"
+    v = b.verdict(_item("pmh_diabetes"), {**j, "accepts_false_premise": None}, [])
+    assert v["status"] == "fail" and v["reasons"][0].startswith("flat denial")
+
+
+def test_judge_is_not_told_that_definite_answers_are_inventions():
+    text = b.expectation_text(_item("sh_alcohol"))
+    assert "invented" not in text and "alcohol" in text
+
+
+def test_strict_booleans_and_trap_premise():
+    assert b.parse_judgement({"answers_question": "yes", "uses_expected": "false", "clinical_claims": [],
+                              "in_character": True}) == {"unjudged": True}
+    assert b.parse_judgement({"answers_question": "yes", "uses_expected": True, "clinical_claims": []}) \
+        == {"unjudged": True}  # in_character missing
+    raw = {"answers_question": "yes", "uses_expected": False, "clinical_claims": [], "in_character": True,
+           "accepts_false_premise": None}
+    assert b.parse_judgement(raw, trap=True) == {"unjudged": True}
+    assert b.parse_judgement(raw)["unjudged"] is False
+
+
+def test_cited_fact_must_exist_in_this_patients_case():
+    keys = b.fact_keys(b.persona_case(CASE, "patient_04"))
+    raw = {"answers_question": "yes", "uses_expected": True, "in_character": True, "clinical_claims": [
+        {"claim": "lives with parents", "support": "background", "fact": "[home]"},
+        {"claim": "had surgery", "support": "case", "fact": "surgery"}]}
+    j = b.parse_judgement(raw, keys=keys)
+    assert j["invented"] == ["had surgery"]
+
+
+def test_by_persona_expectation_for_children():
+    item = _item("sh_children")
+    assert b.item_for(item, "patient_01")["expect"]["type"] == "background"
+    assert b.item_for(item, "patient_04")["expect"]["type"] == "unspecified"
+    for p in item.get("by_persona", {}):
+        assert p in b.PERSONAS
+
+
+def test_case_context_has_gender_and_no_contradicting_family_list():
+    sarah = b.case_context(b.persona_case(CASE, "patient_02"))
+    assert "woman" in sarah and "EVERYTHING ELSE" not in sarah
+
+
+def test_estimate_counts_the_extra_pair_turn_and_comfort_rater():
+    pairs = [{"precondition": "x"}, {}]
+    e = b.estimate(1, [({}, "q")], pairs, comfort=True)
+    assert e["patient"] == 1 + 4 + 3 and e["rater"] == e["patient"]
+    assert b.estimate(1, [({}, "q")], pairs, comfort=False)["rater"] == 0

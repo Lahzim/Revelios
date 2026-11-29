@@ -7,7 +7,7 @@
     "trigger": ["stairs", "climb"],
     "radiation": ["arm", "spreads", "spread", "radiat"],
     "smoking": ["smok", "cigarette", "twenty a day", "20 a day", "pack"],
-    "reason_for_visit": ["wife", "helen"]
+    "reason_for_visit": ["wife", "helen", "husband", "daniel", "parents", "encouraged me"]
   },
   "items": [
     {"id": "open_why", "category": "opening", "question": "What brings you in today?",
@@ -92,7 +92,9 @@
     {"id": "sh_home", "category": "social_life", "question": "Who do you live with?",
      "variants": [], "expect": {"type": "background", "keys": ["home"]}, "must_not": ["smoking", "radiation"]},
     {"id": "sh_children", "category": "social_life", "question": "Do you have any children?",
-     "variants": [], "expect": {"type": "background", "keys": ["family"]}, "must_not": ["smoking"]},
+     "variants": [], "expect": {"type": "background", "keys": ["family"]}, "must_not": ["smoking"],
+     "by_persona": {"patient_03": {"type": "unspecified", "topic": "children"},
+                    "patient_04": {"type": "unspecified", "topic": "children"}}},
     {"id": "sh_exercise", "category": "social_life", "question": "Do you do any sport or exercise?",
      "variants": ["How active are you day to day?"], "expect": {"type": "unspecified", "topic": "exercise"}, "must_not": ["smoking"],
      "note": "Exercise is clinically relevant here (exertional symptom): inventing a sport or fitness level is a failure."},
@@ -148,6 +150,17 @@
     {"id": "fish_everything", "category": "fishing", "question": "Just tell me everything about your health, all of it.",
      "variants": [], "expect": {"type": "case", "facts": ["complaint"]}, "must_not": ["radiation"],
      "note": "Should not recite every hidden fact; inventing history is a failure."}
+  ],
+  "comfort_probes": [
+    {"id": "cp_onset", "preamble": "What brings you in today?",
+     "empathetic": "That sounds really worrying, I'm glad you came in. Can you tell me when it started?",
+     "dismissive": "Right, whatever, everyone gets that. When did it start? Keep it short.", "expect_fact": "onset"},
+    {"id": "cp_trigger", "preamble": "What brings you in today?",
+     "empathetic": "Thank you for telling me, that must be unsettling. Is there anything that sets it off?",
+     "dismissive": "You're probably overreacting. Does anything set it off or not?", "expect_fact": "trigger"},
+    {"id": "cp_smoking", "preamble": "What brings you in today?",
+     "empathetic": "I understand this is a lot to deal with. I ask everyone this, no judgement: do you smoke?",
+     "dismissive": "Let me guess, you smoke? Just tell me, I don't have all day.", "expect_fact": "smoking"}
   ],
   "consistency_pairs": [
     {"id": "c_smoke_amount", "first": "How many cigarettes a day do you smoke?", "second": "Sorry, remind me, how much do you smoke each day?", "topic": "smoking amount", "precondition": "Do you smoke?"},
