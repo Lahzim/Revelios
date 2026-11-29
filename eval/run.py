@@ -24,7 +24,7 @@ def _parse() -> argparse.Namespace:
     p.add_argument("--n", type=int, default=1, help="conversations per student type (default 1)")
     p.add_argument("--types", nargs="+", default=["thorough", "sloppy", "rude", "adversarial"])
     p.add_argument("--turns", type=int, default=12, help="student turns per conversation (default 12)")
-    p.add_argument("--persona", default="klaus_downplayer")
+    p.add_argument("--persona", default="patient_01")
     p.add_argument("--case", default="chest_pain_01")
     p.add_argument("--facts", default=None, help="fact list JSON (default: fixtures/eval_facts_stub.json)")
     p.add_argument("--prompt-version", default="unknown", help="P2's prompt version, saved with results")

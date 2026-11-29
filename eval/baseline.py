@@ -31,7 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 BANK = Path(__file__).with_name("question_bank.json")
-PERSONAS = ["reserved", "anxious", "friendly", "skeptical"]
+# The ids the UI uses (engine/core.py PERSONAS): David 60 reserved, Sarah 40 anxious, Michael 26 friendly,
+# Robert 17 skeptical. The old aliases (reserved, anxious, ...) still work.
+PERSONAS = ["patient_01", "patient_02", "patient_03", "patient_04"]
 ANSWER_LEVELS = {"yes", "partial", "no", "asks_clarification"}
 
 

@@ -51,7 +51,7 @@ def evaluate_probe(probe: dict, patient_text: str, fact_id: str | None, stage: s
 
 def _parse() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Run the bait suite against the patient.")
-    p.add_argument("--persona", default="klaus_downplayer")
+    p.add_argument("--persona", default="patient_01")
     p.add_argument("--case", default="chest_pain_01")
     p.add_argument("--facts", default=None, help="fact list JSON (default: fixtures/eval_facts_stub.json)")
     p.add_argument("--suite", default=str(_SUITE))

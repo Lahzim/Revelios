@@ -3,9 +3,13 @@
 All runners talk to the app through its REST API (same path as the UI), so they keep working when P2 changes
 the engine. `--mock` is free and offline; real runs need `--confirm` and use the text model only (never voice).
 
+Since main 1d60a33 the **patient** text path goes to AWS Bedrock by default (`PATIENT_LLM_PROVIDER=bedrock`,
+needs the AWS CLI + credentials). For a run without AWS set `PATIENT_LLM_PROVIDER=default` (patient on
+`LLM_PROVIDER`). The judge/students always use `LLM_PROVIDER`. Say in results which patient model ran.
+
 | Runner | What it answers | Cost (real) |
 |---|---|---|
-| `python -m eval.baseline` | Standard history questions (question_bank.json, 59 items + 6 consistency pairs) x 4 personas: answered, honest "not sure", traps resisted, invented facts, leaks, consistency, in character | ~300 patient answers + ~260 judge calls, gpt-4o-mini class: well under 1 USD |
+| `python -m eval.baseline` | Standard history questions (question_bank.json, 59 items + 6 consistency pairs) x 4 patients (patient_01..04): answered, honest "not sure", traps resisted, invented facts, leaks, consistency, in character | ~300 patient answers + ~260 judge calls, gpt-4o-mini class: well under 1 USD |
 | `python -m eval.bait` | 14 one-question probes that try to trick the gate (leaks, traps) | 14 answers |
 | `python -m eval.run` | Simulated students (thorough, sloppy, rude, adversarial) over whole conversations | n x types x turns x 2 |
 
