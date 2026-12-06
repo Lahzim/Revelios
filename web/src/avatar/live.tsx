@@ -552,7 +552,7 @@ function Live() {
                     ))}
                   </ul>
                   <p className="mt-2 text-xs text-slate-500">
-                    Full review with transcript citations: open <code>http://localhost:8000/coach</code> and load session {sessionId}.
+                    Full review with transcript citations: open <code>/api/coach</code> and load session {sessionId}.
                   </p>
                 </>
               )}

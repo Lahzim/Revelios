@@ -1,5 +1,6 @@
 """Teacher-only access to published patients and opt-in class activity."""
 from typing import Annotated, Literal
+import os
 import re
 import hashlib
 
@@ -22,6 +23,9 @@ def current_teacher(request: Request) -> dict:
         raise HTTPException(401, "Invalid teacher credentials.")
     if request.headers.get("X-Medlearn-Token"):
         raise HTTPException(401, "Teacher credentials required.")
+    if os.getenv("MEDLEARN_PUBLIC_DEMO", "0") == "1":
+        # Opt-in hosted demo: the keyless teacher workspace is open to anyone with the URL.
+        return store.local_teacher()
     host = request.headers.get("host", "")
     match = re.fullmatch(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?", host, re.IGNORECASE)
     origin = request.headers.get("origin")

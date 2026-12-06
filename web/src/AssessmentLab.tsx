@@ -152,7 +152,7 @@ export default function AssessmentLab() {
       <span className="connection">{config ? config.mock ? 'Mock mode · scores unavailable' : `${config.provider} / ${config.model}` : 'Connecting to backend…'}</span></header>
     <main>
       <div className="page-heading"><div><h1>Inspect an assessment.</h1><p>Choose an interview, inspect its context, then run the assessor.</p></div>
-        <a className="text-link" href="http://127.0.0.1:8000/coach" target="_blank" rel="noreferrer">Open interview review ↗</a></div>
+        <a className="text-link" href="/api/coach" target="_blank" rel="noreferrer">Open interview review ↗</a></div>
       {error && <div className="alert error" role="alert">{error}</div>}
       {config && !config.ready && <div className="alert setup-notice" role="status">
         <div><strong>Provider setup required</strong><p>{config.reason || `Add ${config.required_key} to the project .env file.`}</p>

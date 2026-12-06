@@ -1,6 +1,8 @@
 'use strict';
 
 const byId = (id) => document.getElementById(id);
+// Behind the /api prefix (Vercel, Vite proxy) the backend routes live under /api.
+const apiPath = (path) => (location.pathname.startsWith('/api/') ? '/api' : '') + path;
 const state = { sessionId: null, view: null, criterion: null, target: null, before: null,
   live: false, busy: false, config: null, pendingTurn: null };
 
@@ -20,7 +22,7 @@ async function api(path, body) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), body && path.endsWith('/end') ? 915000 : 210000);
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiPath(path), {
       method: body === undefined ? 'GET' : 'POST', signal: controller.signal,
       headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         'X-Medlearn-Token': byId('access-token').value },

@@ -1,0 +1,26 @@
+# Render blueprint for the FastAPI backend. The web frontend deploys on Vercel and proxies /api/* here.
+services:
+  - type: web
+    name: bedside-api
+    runtime: python
+    plan: free
+    # Editable install so code keeps reading cases/, personas/ and web/coach.html from the repo.
+    buildCommand: pip install -e .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # Hosted demo: anonymous students and the keyless teacher workspace. Anyone with the URL can use the key.
+      - key: MEDLEARN_PUBLIC_DEMO
+        value: "1"
+      # The Bedrock patient path needs the AWS CLI, which Render does not have.
+      - key: PATIENT_LLM_PROVIDER
+        value: default
+      - key: LLM_PROVIDER
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false
+      # The Vercel site URL, e.g. https://bedside.vercel.app (needed for the voice origin check).
+      - key: FRONTEND_ORIGIN
+        sync: false
