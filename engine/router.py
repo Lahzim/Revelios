@@ -95,6 +95,9 @@ def authorize_student(request: Request, student_id: str) -> None:
         supplied = request.headers.get("X-Medlearn-Token", "")
         if not expected or not hmac.compare_digest(expected.encode(), supplied.encode()):
             raise HTTPException(403, "Invalid student credentials")
+    elif os.getenv("MEDLEARN_PUBLIC_DEMO", "0") == "1":
+        # Opt-in hosted demo: anonymous students are accepted. Anyone with the URL can spend the API key.
+        return
     else:
         host = request.headers.get("host", "")
         match = re.fullmatch(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?", host, re.IGNORECASE)
